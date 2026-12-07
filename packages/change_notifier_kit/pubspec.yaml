@@ -1,0 +1,28 @@
+name: change_notifier_kit
+description: A Flutter toolkit built on ChangeNotifier and Listenable, providing reusable notifiers, reactive widgets, async state handling, mutations, caching, and resource management.
+version: 0.1.0
+
+topics:
+  - flutter
+  - state-management
+  - change-notifier
+  - async
+  - mutations
+
+environment:
+  sdk: '>=3.12.0 <4.0.0'
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  nested: ^1.0.0
+  rate_kit: ^0.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  fake_async: ^1.3.3
+  lints: ^6.1.0
+  material_ui: ^1.11.1
