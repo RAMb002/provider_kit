@@ -1,8 +1,11 @@
-/// Support for doing something awesome.
+/// Framework-independent asynchronous state models and execution tasks.
 ///
-/// More dartdocs go here.
+/// - `AsyncState` and its variants describe an asynchronous resource.
+/// - `FutureTask` and `StreamTask` execute work and publish `AsyncState`
+///   transitions to the owner of that state.
 library;
 
-export 'src/async_state_base.dart';
+export 'package:state_core/state_core.dart' show ErrorInfo, ErrorInfoMapper;
 
-// TODO: Export any libraries intended for clients of this package.
+export 'src/state/index.dart';
+export 'src/task/index.dart';
