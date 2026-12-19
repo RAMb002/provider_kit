@@ -1,6 +1,15 @@
 import 'package:state_core/state_core.dart';
 
 void main() {
-  var awesome = Awesome();
-  print('awesome: ${awesome.isAwesome}');
+  ErrorInfo mapper(Object error, StackTrace stackTrace) {
+    return const ErrorInfo(message: 'Something went wrong.', code: 'unknown');
+  }
+
+  final info = resolveErrorInfo(
+    StateError('boom'),
+    StackTrace.current,
+    mapper: mapper,
+  );
+
+  print(info);
 }

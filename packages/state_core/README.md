@@ -1,39 +1,35 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# state_core
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+Shared, framework-independent building blocks for Dart state-management
+packages.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/tools/pub/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
-
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
-
-## Features
-
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
-
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
+- `ErrorInfo`: a structured description of an error, with a `message` and an
+  optional machine-readable `code`.
+- `ErrorInfoMapper`: converts an error and its stack trace into `ErrorInfo`.
+- `resolveErrorInfo`: applies a mapper safely. If the mapper throws, the failure
+  is reported to the current `Zone` and `defaultErrorInfoMapper` is used.
 
 ```dart
-const like = 'sample';
+final info = resolveErrorInfo(
+  error,
+  stackTrace,
+  mapper: (error, stackTrace) => ErrorInfo(message: 'Something went wrong.'),
+);
 ```
 
-## Additional information
+`GenerationGuard` identifies stale asynchronous work. Start a generation before
+the work, and apply the result only if no newer generation has started:
 
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+```dart
+final guard = GenerationGuard();
+
+Future<void> load() async {
+  final token = guard.next();
+
+  final result = await fetch();
+
+  if (!guard.isCurrent(token)) return;
+
+  apply(result);
+}
+```
