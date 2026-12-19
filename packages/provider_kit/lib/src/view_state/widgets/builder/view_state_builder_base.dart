@@ -1,13 +1,16 @@
 part of 'view_state_builder.dart';
 
-/// Base class for single-view-state-notifier [ViewStateBuilder]
-/// implementations.
+/// Base class for Provider-backed [ViewStateBuilder] implementations.
 ///
-/// Stores the listenable configuration and delegates state tracking to
-/// [StateEngine].
-abstract class ViewStateBuilderBase<P extends ViewStateNotifier<T>, T>
-    extends ViewStateBuilder<T> {
-  const ViewStateBuilderBase({
+/// Resolves the listenable through [ProviderResolver] and delegates state
+/// tracking and rebuilding to ChangeNotifierKit.
+abstract class ProviderViewStateBuilderBase<
+  P extends core.ViewStateListenable<T>,
+  T
+>
+    extends ViewStateBuilder<T>
+    implements ProviderViewStateBuilderDelegate<T> {
+  const ProviderViewStateBuilderBase({
     super.key,
     this.listenable,
     this.rebuildWhen,
@@ -16,27 +19,29 @@ abstract class ViewStateBuilderBase<P extends ViewStateNotifier<T>, T>
     super.errorBuilder,
     super.loadingBuilder,
     super.emptyBuilder,
-    super.isSliver = false,
+    super.isSliver,
     super.child,
   }) : super.base();
 
-  /// {@macro provider_kit.view_state_widget.listenable}
+  /// {@macro change_notifier_kit.view_state_widget.listenable}
+  ///
+  /// When null, the listenable is resolved from the current [BuildContext].
   final P? listenable;
 
-  /// {@template provider_kit.view_state_builder.rebuild_when}
-  /// Determines whether the widget should rebuild when the view state changes.
-  ///
-  /// The callback receives the previous and current view states.
-  ///
-  /// When omitted, ProviderKit uses the state's `!=` comparison to determine
-  /// whether the state has changed.
-  /// {@endtemplate}
-  final RebuildWhen<ViewState<T>>? rebuildWhen;
+  /// {@macro change_notifier_kit.view_state_builder.rebuild_when}
+  final core.RebuildWhen<core.ViewState<T>>? rebuildWhen;
 
-  Widget _buildState(BuildContext context, ViewState<T> state, Widget? child) {
-    return ViewStateWidgetUtils.buildStateWidget<P, T>(
+  @override
+  Widget build(
+    BuildContext context,
+    core.ViewState<T> state,
+    Widget? child,
+    core.ViewStateListenable<T> resolvedListenable,
+  ) {
+    // ignore: invalid_use_of_internal_member
+    return ViewStateWidgetUtils.buildStateWidget<T>(
       context,
-      listenable,
+      resolvedListenable,
       state,
       initialBuilder,
       dataBuilder,
@@ -49,36 +54,51 @@ abstract class ViewStateBuilderBase<P extends ViewStateNotifier<T>, T>
   }
 
   @override
-  State<ViewStateBuilderBase<P, T>> createState() =>
-      _ViewStateBuilderBaseState<P, T>();
+  State<ProviderViewStateBuilderBase<P, T>> createState() =>
+      _ProviderViewStateBuilderBaseState<P, T>();
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties
-      ..add(
-        DiagnosticsProperty<P?>('listenable', listenable, defaultValue: null),
-      )
-      ..add(
-        ObjectFlagProperty<RebuildWhen<ViewState<T>>?>.has(
-          'rebuildWhen',
-          rebuildWhen,
-        ),
-      );
+
+    properties.add(
+      ObjectFlagProperty<core.RebuildWhen<core.ViewState<T>>?>.has(
+        'rebuildWhen',
+        rebuildWhen,
+      ),
+    );
   }
 }
 
-/// Delegates single-listenable state tracking to [StateEngine].
-class _ViewStateBuilderBaseState<P extends ViewStateNotifier<T>, T>
-    extends State<ViewStateBuilderBase<P, T>> {
+/// Connects [ProviderViewStateBuilderBase] to ProviderResolver and the shared
+/// ChangeNotifierKit [StateEngine].
+class _ProviderViewStateBuilderBaseState<
+  P extends core.ViewStateListenable<T>,
+  T
+>
+    extends State<ProviderViewStateBuilderBase<P, T>> {
   @override
   Widget build(BuildContext context) {
-    return StateEngine<P, ViewState<T>>(
+    return ProviderResolver<P, core.ViewState<T>>(
       listenable: widget.listenable,
-      rebuildWhen: widget.rebuildWhen,
-      builder: widget._buildState,
-      widgetName: widget.debugWidgetName,
-      child: widget.child,
+      builder: (context, resolved) {
+        final viewStateListenable = resolved as core.ViewStateListenable<T>;
+
+        return StateEngine<core.ViewState<T>>(
+          listenable: resolved,
+          rebuildWhen: widget.rebuildWhen,
+          builder: (context, state, child) {
+            return widget.build(
+              context,
+              state,
+              child,
+              viewStateListenable,
+            );
+          },
+          widgetName: widget.debugWidgetName,
+          child: widget.child,
+        );
+      },
     );
   }
 }

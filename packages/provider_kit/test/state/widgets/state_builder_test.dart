@@ -1,405 +1,328 @@
-import 'package:flutter/foundation.dart';
+// ignore_for_file: invalid_use_of_protected_member
+
+import 'package:flutter/foundation.dart'
+    show ChangeNotifier, DiagnosticLevel, DiagnosticPropertiesBuilder;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:provider_kit/provider_kit.dart';
 
-import '../../shared/mocks/notifiers.dart';
-import '../../shared/mocks/providers.dart';
+Widget _host(Widget child) {
+  return Directionality(textDirection: TextDirection.ltr, child: child);
+}
 
-// Keys used across the test environment setup
-const materialAppKey = Key('material_app');
-const swapButtonOneKey = Key('swap_button_1');
-const swapButtonTwoKey = Key('swap_button_2');
-const myCounterAppKey = Key('myCounterApp');
-const myCounterAppTextConditionKey = Key('myCounterAppTextCondition');
-const myCounterAppTextKey = Key('myCounterAppText');
-const myCounterAppIncrementButtonKey = Key('myCounterAppIncrementButton');
+class _CounterNotifier extends ChangeNotifier implements StateListenable<int> {
+  _CounterNotifier() : _state = 0;
 
-class _SelectableCounterProvider extends ChangeNotifier {
-  _SelectableCounterProvider() : selected = StateField<int>(10);
+  int _state;
+
+  @override
+  int get state => _state;
+
+  void increment() {
+    _state++;
+    notifyListeners();
+  }
+}
+
+class _SelectableOwner extends ChangeNotifier {
+  _SelectableOwner() : selected = StateField<int>(10);
 
   final StateField<int> selected;
 
-  void disposeResources() {
+  @override
+  void dispose() {
     selected.dispose();
-    dispose();
+    super.dispose();
   }
 }
 
-class MyThemeApp extends StatefulWidget {
-  const MyThemeApp({
-    super.key,
-    required this.themeProvider,
-    required this.onBuild,
-  });
-
-  final StateNotifier<ThemeData> themeProvider;
-  final VoidCallback onBuild;
+class _TestProviderStateBuilderBase
+    extends ProviderStateBuilderBase<Object, int> {
+  const _TestProviderStateBuilderBase({super.listenable, super.selector});
 
   @override
-  State<MyThemeApp> createState() => _MyThemeAppState();
-}
-
-class _MyThemeAppState extends State<MyThemeApp> {
-  late StateNotifier<ThemeData> _themeProvider;
-
-  @override
-  void initState() {
-    super.initState();
-    _themeProvider = widget.themeProvider;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return StateBuilder<ThemeData>(
-      listenable: _themeProvider,
-      builder: (context, theme, child) {
-        widget.onBuild();
-        return MaterialApp(
-          key: materialAppKey,
-          theme: theme,
-          home: Column(
-            children: [
-              ElevatedButton(
-                key: swapButtonOneKey,
-                child: const SizedBox(),
-                onPressed: () {
-                  setState(() => _themeProvider = DarkThemeProvider());
-                },
-              ),
-              ElevatedButton(
-                key: swapButtonTwoKey,
-                child: const SizedBox(),
-                onPressed: () {
-                  // ignore: no_self_assignments
-                  setState(() => _themeProvider = _themeProvider);
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
+  Widget build(BuildContext context, int state, Widget? child) {
+    return Container();
   }
 }
 
-class MyCounterApp extends StatefulWidget {
-  const MyCounterApp({super.key});
-
-  @override
-  State<MyCounterApp> createState() => _MyCounterAppState();
-}
-
-class _MyCounterAppState extends State<MyCounterApp> {
-  final CounterProvider _provider = CounterProvider();
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      home: Scaffold(
-        key: myCounterAppKey,
-        body: Column(
-          children: <Widget>[
-            StateBuilder<int>(
-              listenable: _provider,
-              rebuildWhen: (previousState, state) {
-                return (previousState + state) % 3 == 0;
-              },
-              builder: (context, count, child) {
-                return Text('$count', key: myCounterAppTextConditionKey);
-              },
-            ),
-            StateBuilder<int>(
-              listenable: _provider,
-              builder: (context, count, child) {
-                return Text('$count', key: myCounterAppTextKey);
-              },
-            ),
-            ElevatedButton(
-              key: myCounterAppIncrementButtonKey,
-              onPressed: _provider.increment,
-              child: const SizedBox(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+List<String> _diagnosticDescription(DiagnosticPropertiesBuilder builder) {
+  return builder.properties
+      .where((node) => !node.isFiltered(DiagnosticLevel.info))
+      .map((node) => node.toString())
+      .toList();
 }
 
 void main() {
-  group('StateBuilder', () {
-    testWidgets('passes initial state to widget', (tester) async {
-      final themeProvider = ThemeProvider();
-      var numBuilds = 0;
-      await tester.pumpWidget(
-        MyThemeApp(themeProvider: themeProvider, onBuild: () => numBuilds++),
-      );
+  group('StateBuilder Provider integration', () {
+    group('direct', () {
+      testWidgets(
+        'builds from the explicit listenable and forwards its public configuration',
+        (tester) async {
+          final notifier = _CounterNotifier();
+          final states = <int>[];
+          final transitions = <(int, int)>[];
 
-      final materialApp = tester.widget<MaterialApp>(
-        find.byKey(materialAppKey),
-      );
+          const builderKey = Key('direct_builder');
+          const childKey = Key('direct_builder_child');
 
-      expect(materialApp.theme, ThemeData.light());
-      expect(numBuilds, 1);
-    });
-
-    testWidgets('receives events and sends state updates to widget', (
-      tester,
-    ) async {
-      final themeProvider = ThemeProvider();
-      var numBuilds = 0;
-      await tester.pumpWidget(
-        MyThemeApp(themeProvider: themeProvider, onBuild: () => numBuilds++),
-      );
-
-      themeProvider.setDarkTheme();
-      await tester.pump();
-
-      final materialApp = tester.widget<MaterialApp>(
-        find.byKey(materialAppKey),
-      );
-
-      expect(materialApp.theme, ThemeData.dark());
-      expect(numBuilds, 2);
-    });
-
-    testWidgets('forwards rebuildWhen to filter widget updates', (
-      tester,
-    ) async {
-      final provider = CounterProvider();
-      final states = <int>[];
-
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: StateBuilder<int>(
-            listenable: provider,
-            rebuildWhen: (_, current) => current.isEven,
-            builder: (_, state, _) {
-              states.add(state);
-              return Text('State: $state');
-            },
-          ),
-        ),
-      );
-
-      expect(states, [0]);
-      expect(find.text('State: 0'), findsOneWidget);
-
-      // Odd state: rebuildWhen rejects it.
-      provider.increment();
-      await tester.pump();
-
-      expect(states, [0]);
-      expect(find.text('State: 0'), findsOneWidget);
-
-      // Even state: rebuildWhen accepts it.
-      provider.increment();
-      await tester.pump();
-
-      expect(states, [0, 2]);
-      expect(find.text('State: 2'), findsOneWidget);
-    });
-
-    testWidgets(
-      'preserves child across state updates and does not rebuild it',
-      (tester) async {
-        var builderBuildCount = 0;
-        var childBuildCount = 0;
-        final counterProvider = CounterProvider();
-
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: StateBuilder<int>(
-              listenable: counterProvider,
-              child: StatefulBuilder(
-                builder: (context, setChildState) {
-                  childBuildCount++;
-                  return const Text('Static Child');
+          await tester.pumpWidget(
+            _host(
+              StateBuilder<int>(
+                key: builderKey,
+                listenable: notifier,
+                rebuildWhen: (previous, current) {
+                  transitions.add((previous, current));
+                  return current.isEven;
                 },
-              ),
-              builder: (context, state, child) {
-                builderBuildCount++;
-                return Column(children: [Text('State: $state'), child!]);
-              },
-            ),
-          ),
-        );
-
-        expect(find.text('State: 0'), findsOneWidget);
-        expect(find.text('Static Child'), findsOneWidget);
-        expect(builderBuildCount, 1);
-        expect(childBuildCount, 1);
-
-        counterProvider.increment();
-        await tester.pump();
-
-        expect(find.text('State: 1'), findsOneWidget);
-        expect(find.text('Static Child'), findsOneWidget);
-
-        expect(builderBuildCount, 2);
-
-        expect(childBuildCount, 1);
-      },
-    );
-
-    testWidgets(
-      'infers the listenable from the context using StateBuilder.of',
-      (tester) async {
-        final themeProvider = ThemeProvider();
-        var numBuilds = 0;
-        await tester.pumpWidget(
-          ChangeNotifierProvider<ThemeProvider>.value(
-            value: themeProvider,
-            child: StateBuilder.of<ThemeProvider, ThemeData>(
-              builder: (context, theme, child) {
-                numBuilds++;
-                return MaterialApp(
-                  key: materialAppKey,
-                  theme: theme,
-                  home: const SizedBox(),
-                );
-              },
-            ),
-          ),
-        );
-
-        themeProvider.setDarkTheme();
-        await tester.pump();
-
-        var materialApp = tester.widget<MaterialApp>(
-          find.byKey(materialAppKey),
-        );
-        expect(materialApp.theme, ThemeData.dark());
-        expect(numBuilds, 2);
-
-        themeProvider.setLightTheme();
-        await tester.pump();
-
-        materialApp = tester.widget<MaterialApp>(find.byKey(materialAppKey));
-        expect(materialApp.theme, ThemeData.light());
-        expect(numBuilds, 3);
-      },
-    );
-
-    testWidgets(
-      'listens to a nested listenable using StateBuilder.select selector',
-      (tester) async {
-        final provider = _SelectableCounterProvider();
-        final states = <int>[];
-
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: ChangeNotifierProvider<_SelectableCounterProvider>.value(
-              value: provider,
-              child: StateBuilder.select<_SelectableCounterProvider, int>(
-                selector: (notifier) => notifier.selected,
-                builder: (_, state, _) {
+                builder: (context, state, child) {
                   states.add(state);
-                  return Text('$state');
+                  return Column(children: [Text('$state'), ?child]);
                 },
+                child: const SizedBox(key: childKey),
               ),
             ),
-          ),
+          );
+
+          expect(states, [0]);
+          expect(find.byKey(builderKey), findsOneWidget);
+          expect(find.byKey(childKey), findsOneWidget);
+          expect(find.text('0'), findsOneWidget);
+
+          notifier.increment();
+          await tester.pump();
+
+          // Odd values are rejected by rebuildWhen.
+          expect(transitions, [(0, 1)]);
+          expect(states, [0]);
+          expect(find.text('0'), findsOneWidget);
+
+          notifier.increment();
+          await tester.pump();
+
+          expect(transitions, [(0, 1), (1, 2)]);
+          expect(states, [0, 2]);
+          expect(find.text('2'), findsOneWidget);
+          expect(find.byKey(childKey), findsOneWidget);
+
+          await tester.pumpWidget(const SizedBox());
+          expect(notifier.hasListeners, isFalse);
+          notifier.dispose();
+        },
+      );
+    });
+
+    group('.of', () {
+      testWidgets(
+        'resolves the provider and forwards its public configuration',
+        (tester) async {
+          final notifier = _CounterNotifier();
+          final states = <int>[];
+          final transitions = <(int, int)>[];
+
+          const builderKey = Key('of_builder');
+          const childKey = Key('of_builder_child');
+
+          await tester.pumpWidget(
+            _host(
+              ChangeNotifierProvider<_CounterNotifier>.value(
+                value: notifier,
+                child: StateBuilder.of<_CounterNotifier, int>(
+                  key: builderKey,
+                  rebuildWhen: (previous, current) {
+                    transitions.add((previous, current));
+                    return current.isEven;
+                  },
+                  builder: (context, state, child) {
+                    states.add(state);
+                    return Column(children: [Text('$state'), ?child]);
+                  },
+                  child: const SizedBox(key: childKey),
+                ),
+              ),
+            ),
+          );
+
+          expect(states, [0]);
+          expect(find.byKey(builderKey), findsOneWidget);
+          expect(find.byKey(childKey), findsOneWidget);
+
+          notifier.increment();
+          await tester.pump();
+
+          expect(transitions, [(0, 1)]);
+          expect(states, [0]);
+
+          notifier.increment();
+          await tester.pump();
+
+          expect(transitions, [(0, 1), (1, 2)]);
+          expect(states, [0, 2]);
+          expect(find.text('2'), findsOneWidget);
+
+          await tester.pumpWidget(const SizedBox());
+          expect(notifier.hasListeners, isFalse);
+          notifier.dispose();
+        },
+      );
+    });
+
+    group('.select', () {
+      testWidgets(
+        'resolves the selected nested listenable and forwards its configuration',
+        (tester) async {
+          final owner = _SelectableOwner();
+          final states = <int>[];
+          final transitions = <(int, int)>[];
+
+          const builderKey = Key('select_builder');
+          const childKey = Key('select_builder_child');
+
+          await tester.pumpWidget(
+            _host(
+              ChangeNotifierProvider<_SelectableOwner>.value(
+                value: owner,
+                child: StateBuilder.select<_SelectableOwner, int>(
+                  key: builderKey,
+                  selector: (notifier) => notifier.selected,
+                  rebuildWhen: (previous, current) {
+                    transitions.add((previous, current));
+                    return current.isEven;
+                  },
+                  builder: (context, state, child) {
+                    states.add(state);
+                    return Column(children: [Text('$state'), ?child]);
+                  },
+                  child: const SizedBox(key: childKey),
+                ),
+              ),
+            ),
+          );
+
+          expect(states, [10]);
+          expect(find.byKey(builderKey), findsOneWidget);
+          expect(find.byKey(childKey), findsOneWidget);
+
+          owner.selected.state = 11;
+          await tester.pump();
+
+          // The odd value is rejected by rebuildWhen.
+          expect(transitions, [(10, 11)]);
+          expect(states, [10]);
+
+          owner.selected.state = 12;
+          await tester.pump();
+
+          expect(transitions, [(10, 11), (11, 12)]);
+          expect(states, [10, 12]);
+          expect(find.text('12'), findsOneWidget);
+
+          await tester.pumpWidget(const SizedBox());
+          expect(owner.selected.hasListeners, isFalse);
+          owner.dispose();
+        },
+      );
+    });
+
+    group('public API contract', () {
+      test('direct, of and select return StateBuilder widgets', () {
+        final notifier = _CounterNotifier();
+        final StateBuilder<int> direct = StateBuilder<int>(
+          listenable: notifier,
+          builder: (_, state, child) => child ?? const SizedBox(),
         );
 
-        expect(states, [10]);
+        final StateBuilder<int> of = StateBuilder.of<_CounterNotifier, int>(
+          builder: (_, state, child) => child ?? const SizedBox(),
+        );
 
-        provider.selected.state = 11;
-        await tester.pump();
+        final StateBuilder<int> select =
+            StateBuilder.select<_SelectableOwner, int>(
+              selector: (owner) => owner.selected,
+              builder: (_, state, child) => child ?? const SizedBox(),
+            );
 
-        expect(states, [10, 11]);
-        expect(find.text('11'), findsOneWidget);
+        expect(direct, isA<StateBuilder<int>>());
+        expect(of, isA<StateBuilder<int>>());
+        expect(select, isA<StateBuilder<int>>());
 
-        await tester.pumpWidget(const SizedBox());
-        provider.disposeResources();
-      },
-    );
-
-    test('of returns StateBuilder<T>', () {
-      final StateBuilder<int> builder = StateBuilder.of<CounterProvider, int>(
-        builder: (_, _, _) => const SizedBox(),
-      );
-
-      expect(builder, isA<StateBuilder<int>>());
+        notifier.dispose();
+      });
     });
 
-    testWidgets('shows latest state instead of initial state', (tester) async {
-      final themeProvider = ThemeProvider()..setDarkTheme();
+    group('StateBuilderBase', () {
+      test('asserts when both listenable and selector are provided', () {
+        final notifier = _CounterNotifier();
 
-      var numBuilds = 0;
-      await tester.pumpWidget(
-        MyThemeApp(themeProvider: themeProvider, onBuild: () => numBuilds++),
-      );
+        StateListenable<int> selector(Object _) => notifier;
 
-      final materialApp = tester.widget<MaterialApp>(
-        find.byKey(materialAppKey),
-      );
+        expect(
+          () => _TestProviderStateBuilderBase(
+            listenable: notifier,
+            selector: selector,
+          ),
+          throwsAssertionError,
+        );
 
-      expect(materialApp.theme, ThemeData.dark());
-      expect(numBuilds, 1);
+        notifier.dispose();
+      });
     });
 
-    testWidgets('overrides debugFillProperties', (tester) async {
-      final builder = DiagnosticPropertiesBuilder();
+    group('diagnostics', () {
+      test('direct exposes listenable, builder and rebuild configuration', () {
+        final notifier = _CounterNotifier();
+        final builder = DiagnosticPropertiesBuilder();
 
-      StateBuilder<int>(
-        listenable: CounterProvider(),
-        builder: (context, state, child) => const SizedBox(),
-        rebuildWhen: (previous, current) => previous != current,
-        child: const Text('Static Child'),
-      ).debugFillProperties(builder);
+        StateBuilder<int>(
+          listenable: notifier,
+          rebuildWhen: (previous, current) => previous != current,
+          builder: (_, state, child) => child ?? const SizedBox(),
+          child: const SizedBox(),
+        ).debugFillProperties(builder);
 
-      final description = builder.properties
-          .where((node) => !node.isFiltered(DiagnosticLevel.info))
-          .map((node) => node.toString())
-          .toList();
+        final description = _diagnosticDescription(builder);
 
-      expect(
-        description.any((e) => e.startsWith('listenable: CounterProvider')),
-        isTrue,
-      );
+        expect(
+          description.any((value) => value.startsWith('listenable:')),
+          isTrue,
+        );
+        expect(description, contains('has builder'));
+        expect(description, contains('has rebuildWhen'));
+        expect(description.any((value) => value.startsWith('child:')), isTrue);
 
-      expect(description, contains('has builder'));
+        notifier.dispose();
+      });
 
-      expect(description, contains('has rebuildWhen'));
+      test('of exposes builder and rebuild configuration diagnostics', () {
+        final builder = DiagnosticPropertiesBuilder();
 
-      expect(description.any((e) => e.startsWith('child: Text')), isTrue);
-    });
-    test('StateBuilder.of overrides debugFillProperties', () {
-      final builder = DiagnosticPropertiesBuilder();
+        StateBuilder.of<_CounterNotifier, int>(
+          rebuildWhen: (previous, current) => previous != current,
+          builder: (_, state, child) => child ?? const SizedBox(),
+        ).debugFillProperties(builder);
 
-      StateBuilder.of<ThemeProvider, ThemeData>(
-        builder: (context, state, child) => const SizedBox(),
-      ).debugFillProperties(builder);
+        final description = _diagnosticDescription(builder);
 
-      final description = builder.properties
-          .where((node) => !node.isFiltered(DiagnosticLevel.info))
-          .map((node) => node.toString())
-          .toList();
+        expect(description, contains('has builder'));
+        expect(description, contains('has rebuildWhen'));
+      });
 
-      expect(description, contains('has builder'));
-    });
+      test('select exposes builder, selector and rebuild diagnostics', () {
+        final builder = DiagnosticPropertiesBuilder();
 
-    test('StateBuilder.select overrides debugFillProperties', () {
-      final builder = DiagnosticPropertiesBuilder();
+        StateBuilder.select<_SelectableOwner, int>(
+          selector: (owner) => owner.selected,
+          rebuildWhen: (previous, current) => previous != current,
+          builder: (_, state, child) => child ?? const SizedBox(),
+        ).debugFillProperties(builder);
 
-      StateBuilder.select<ThemeProvider, ThemeData>(
-        selector: (provider) => provider,
-        builder: (context, state, child) => const SizedBox(),
-      ).debugFillProperties(builder);
+        final description = _diagnosticDescription(builder);
 
-      final description = builder.properties
-          .where((node) => !node.isFiltered(DiagnosticLevel.info))
-          .map((node) => node.toString())
-          .toList();
-
-      expect(description, contains('has builder'));
-      expect(description, contains('has selector'));
+        expect(description, contains('has builder'));
+        expect(description, contains('has selector'));
+        expect(description, contains('has rebuildWhen'));
+      });
     });
   });
 }

@@ -2,9 +2,12 @@ part of 'view_state_consumer.dart';
 
 /// Private implementation of [ViewStateConsumer.of].
 ///
-/// Resolves the [ViewStateNotifier] from the widget tree.
-class _ViewStateConsumerOf<P extends ViewStateNotifier<T>, T>
-    extends ViewStateConsumerBase<P, T> {
+/// Resolves a [core.ViewStateListenable] from the widget tree through
+/// [ProviderResolver].
+class _ViewStateConsumerOf<
+  P extends core.ViewStateListenable<T>,
+  T
+> extends ProviderViewStateConsumerBase<P, T> {
   const _ViewStateConsumerOf({
     super.key,
     required super.dataBuilder,

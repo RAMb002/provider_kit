@@ -1,6 +1,7 @@
 // ignore_for_file: invalid_use_of_protected_member
 
 import 'package:change_notifier_kit/change_notifier_kit.dart';
+import 'package:change_notifier_kit/change_notifier_kit_base.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 

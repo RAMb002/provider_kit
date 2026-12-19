@@ -1,411 +1,337 @@
-﻿import 'package:flutter/foundation.dart';
+// ignore_for_file: invalid_use_of_protected_member
+
+import 'package:flutter/foundation.dart'
+    show ChangeNotifier, DiagnosticLevel, DiagnosticPropertiesBuilder;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:nested/nested.dart';
 import 'package:provider/provider.dart';
 import 'package:provider_kit/provider_kit.dart';
 
-import '../../shared/mocks/notifiers.dart';
-import '../../shared/mocks/widgets.dart';
+Widget _host(Widget child) {
+  return Directionality(textDirection: TextDirection.ltr, child: child);
+}
 
-const listenerResetButtonKey = Key('listener_reset_button');
-const listenerNoopButtonKey = Key('listener_noop_button');
-const listenerIncrementButtonKey = Key('listener_increment_button');
+class _CounterNotifier extends ChangeNotifier implements StateListenable<int> {
+  _CounterNotifier() : _state = 0;
+
+  int _state;
+
+  @override
+  int get state => _state;
+
+  void increment() {
+    _state++;
+    notifyListeners();
+  }
+}
 
 class _SelectableOwner extends ChangeNotifier {
   _SelectableOwner() : selected = StateField<int>(10);
 
   final StateField<int> selected;
 
-  void disposeResources() {
+  @override
+  void dispose() {
     selected.dispose();
-    dispose();
+    super.dispose();
   }
 }
 
-class MyApp extends StatefulWidget {
-  const MyApp({
-    super.key,
-    required this.provider,
-    this.newProvider,
-    this.onListenerCalled,
-  });
-
-  final CounterProvider provider;
-  final CounterProvider? newProvider;
-  final ListenerCallback<int>? onListenerCalled;
+class _TestProviderStateListenerBase
+    extends ProviderStateListenerBase<Object, int> {
+  const _TestProviderStateListenerBase({super.listenable, super.selector});
 
   @override
-  State<MyApp> createState() => _MyAppState();
+  void onStateChange(BuildContext context, int state) {}
 }
 
-class _MyAppState extends State<MyApp> {
-  late CounterProvider _currentProvider;
-
-  @override
-  void initState() {
-    super.initState();
-    _currentProvider = widget.provider;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      home: Scaffold(
-        body: StateListener<int>(
-          listenable: _currentProvider,
-          listener: (context, state) {
-            widget.onListenerCalled?.call(context, state);
-          },
-          child: Column(
-            children: [
-              ElevatedButton(
-                key: listenerResetButtonKey,
-                child: const SizedBox(),
-                onPressed: () {
-                  setState(() => _currentProvider = widget.newProvider!);
-                },
-              ),
-              ElevatedButton(
-                key: listenerNoopButtonKey,
-                child: const SizedBox(),
-                onPressed: () {
-                  // ignore: no_self_assignments
-                  setState(() => _currentProvider = _currentProvider);
-                },
-              ),
-              ElevatedButton(
-                key: listenerIncrementButtonKey,
-                child: const SizedBox(),
-                onPressed: () => _currentProvider.increment(),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+List<String> _diagnosticDescription(DiagnosticPropertiesBuilder builder) {
+  return builder.properties
+      .where((node) => !node.isFiltered(DiagnosticLevel.info))
+      .map((node) => node.toString())
+      .toList();
 }
 
 void main() {
-  group('StateListener', () {
-    testWidgets('throws AssertionError when child is not specified', (
-      tester,
-    ) async {
-      const expectedMessage = 'StateListener<int> requires a child.';
-      await tester.pumpWidget(
-        StateListener<int>(
-          listenable: CounterProvider(),
-          listener: (context, state) {},
-        ),
-      );
+  group('StateListener Provider integration', () {
+    group('direct constructor', () {
+      testWidgets(
+        'uses the explicit listenable and forwards its public configuration',
+        (tester) async {
+          final notifier = _CounterNotifier();
+          final states = <int>[];
+          final transitions = <(int, int)>[];
 
-      expect(
-        tester.takeException(),
-        isA<AssertionError>().having(
-          (e) => e.message,
-          'message',
-          expectedMessage,
-        ),
-      );
-    });
+          const listenerKey = Key('direct_listener');
+          const childKey = Key('direct_child');
 
-    testWidgets('renders child when specified', (tester) async {
-      const targetKey = Key('listener_container');
-      await tester.pumpWidget(
-        StateListener<int>(
-          listenable: CounterProvider(),
-          listener: (_, _) {},
-          child: const SizedBox(key: targetKey),
-        ),
-      );
-      expect(find.byKey(targetKey), findsOneWidget);
-    });
-
-    testWidgets('calls listener on initialization when flag is true', (
-      tester,
-    ) async {
-      final provider = CounterProvider();
-      final states = <int>[];
-
-      await tester.pumpWidget(
-        StateListener<int>(
-          listenable: provider,
-          callListenerOnInit: true,
-          listener: (_, state) => states.add(state),
-          child: const SizedBox(),
-        ),
-      );
-
-      // Verification needs post frame loop processing
-      await tester.pump();
-      expect(states, [0]);
-    });
-
-    testWidgets('calls listener on single state change', (tester) async {
-      final provider = CounterProvider();
-      final states = <int>[];
-      const expectedStates = [1];
-      await tester.pumpWidget(
-        StateListener<int>(
-          listenable: provider,
-          listener: (_, state) => states.add(state),
-          child: const SizedBox(),
-        ),
-      );
-
-      provider.increment();
-      await tester.pump();
-      expect(states, expectedStates);
-    });
-
-    testWidgets(
-      'updates when the listenable is changed at runtime to a different listenable '
-      'and unsubscribes from old listenable',
-      (tester) async {
-        var listenerCallCount = 0;
-        int? latestState;
-
-        final providerOne = CounterProvider();
-        final providerTwo = CounterProvider(10); // initial value 10
-
-        final incrementFinder = find.byKey(listenerIncrementButtonKey);
-        final resetFinder = find.byKey(listenerResetButtonKey);
-
-        await tester.pumpWidget(
-          MyApp(
-            provider: providerOne,
-            newProvider: providerTwo,
-            onListenerCalled: (_, state) {
-              listenerCallCount++;
-              latestState = state;
-            },
-          ),
-        );
-
-        await tester.tap(incrementFinder);
-        await tester.pump();
-        expect(listenerCallCount, 1);
-        expect(latestState, 1);
-
-        await tester.tap(incrementFinder);
-        await tester.pump();
-        expect(listenerCallCount, 2);
-        expect(latestState, 2);
-
-        // Replace the listenable at runtime.
-        await tester.tap(resetFinder);
-        await tester.pump();
-
-        // Incrementing new instance channel
-        await tester.tap(incrementFinder);
-        await tester.pump();
-        expect(listenerCallCount, 3);
-        expect(latestState, 11);
-      },
-    );
-
-    testWidgets(
-      'filters queued notifications with listenWhen while advancing the baseline',
-      (tester) async {
-        final field = StateField(0);
-        final states = <int>[];
-        final previousStates = <int>[];
-        final currentStates = <int>[];
-
-        await tester.pumpWidget(
-          StateListener<int>(
-            listenable: field,
-            callListenerOnInit: true,
-            listenWhen: (previous, current) {
-              previousStates.add(previous);
-              currentStates.add(current);
-
-              // Only accept even values.
-              return current.isEven;
-            },
-            listener: (_, state) {
-              states.add(state);
-            },
-            child: StateChangeDuringInit(
-              onInit: () {
-                field
-                  ..state = 1
-                  ..state = 2
-                  ..state = 3;
-              },
-            ),
-          ),
-        );
-
-        expect(states, [0, 2]);
-        expect(previousStates, [0, 1, 2]);
-        expect(currentStates, [1, 2, 3]);
-      },
-    );
-
-    testWidgets(
-      'infers the listenable from the context using StateListener.of',
-      (tester) async {
-        final provider = CounterProvider();
-        int? latestPreviousState;
-        int listenWhenCallCount = 0;
-        final states = <int>[];
-        const expectedStates = [1];
-
-        await tester.pumpWidget(
-          ChangeNotifierProvider<CounterProvider>.value(
-            value: provider,
-            child: StateListener.of<CounterProvider, int>(
-              listenWhen: (previous, state) {
-                listenWhenCallCount++;
-                latestPreviousState = previous;
-                return true;
-              },
-              listener: (_, state) => states.add(state),
-              child: const SizedBox(),
-            ),
-          ),
-        );
-
-        provider.increment();
-        await tester.pump();
-        expect(states, expectedStates);
-        expect(listenWhenCallCount, 1);
-        expect(latestPreviousState, 0);
-      },
-    );
-
-    testWidgets(
-      'listens to a nested listenable using StateListener.select selector',
-      (tester) async {
-        final owner = _SelectableOwner();
-        final states = <int>[];
-
-        await tester.pumpWidget(
-          ChangeNotifierProvider<_SelectableOwner>.value(
-            value: owner,
-            child: StateListener.select<_SelectableOwner, int>(
-              selector: (notifier) => notifier.selected,
-              listener: (_, state) => states.add(state),
-              child: const SizedBox(),
-            ),
-          ),
-        );
-
-        expect(states, isEmpty);
-
-        owner.selected.state = 11;
-        await tester.pump();
-
-        expect(states, [11]);
-
-        await tester.pumpWidget(const SizedBox());
-        owner.disposeResources();
-      },
-    );
-    test('of returns StateListener<T>', () {
-      final StateListener<int> listener =
-          StateListener.of<CounterProvider, int>(
-            listener: (_, _) {},
-            child: const SizedBox(),
-          );
-
-      expect(listener, isA<StateListener<int>>());
-      expect(listener, isA<SingleChildWidget>());
-    });
-
-    testWidgets(
-      'Does not trigger a framework crash (markNeedsBuild error) when a side-effect listener '
-      'runs inside the state builder loop and successfully executes the side-effect',
-      (tester) async {
-        final counterProvider = CounterProvider();
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: StateListener<int>(
-                listenable: counterProvider,
-                listenWhen: (previous, current) => true,
-                listener: (context, state) {
-                  showModalBottomSheet<void>(
-                    context: context,
-                    builder: (context) => const Text('Popup Dialog'),
-                  );
+          // No Provider is installed above this widget. The direct facade
+          // must use the supplied listenable without resolving a Provider.
+          await tester.pumpWidget(
+            _host(
+              StateListener<int>(
+                key: listenerKey,
+                listenable: notifier,
+                callListenerOnInit: true,
+                listenWhen: (previous, current) {
+                  transitions.add((previous, current));
+                  return current.isEven;
                 },
-                child: const SizedBox(),
+                listener: (_, state) => states.add(state),
+                child: const SizedBox(key: childKey),
               ),
             ),
-          ),
-        );
+          );
 
-        counterProvider.increment();
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        expect(find.text('Popup Dialog'), findsOneWidget);
-      },
-    );
+          await tester.pump();
 
-    testWidgets('overrides debugFillProperties', (tester) async {
-      final builder = DiagnosticPropertiesBuilder();
+          expect(states, [0]);
+          expect(find.byKey(listenerKey), findsOneWidget);
+          expect(find.byKey(childKey), findsOneWidget);
 
-      StateListener(
-        callListenerOnInit: true,
-        listenable: CounterProvider(),
-        listener: (context, state) {},
-        listenWhen: (previous, current) => previous != current,
-        child: const SizedBox(),
-      ).debugFillProperties(builder);
+          notifier.increment();
+          await tester.pump();
 
-      final description = builder.properties
-          .where((node) => !node.isFiltered(DiagnosticLevel.info))
-          .map((node) => node.toString())
-          .toList();
+          // Odd values are filtered by listenWhen.
+          expect(states, [0]);
 
-      expect(
-        description.any((e) => e.startsWith('listenable: CounterProvider')),
-        isTrue,
+          notifier.increment();
+          await tester.pump();
+
+          expect(transitions, [(0, 1), (1, 2)]);
+          expect(states, [0, 2]);
+
+          await tester.pumpWidget(const SizedBox());
+
+          // The ProviderKit facade must release the core subscription.
+          expect(notifier.hasListeners, isFalse);
+          notifier.dispose();
+        },
       );
 
-      expect(description, contains('has listener'));
+      test('exposes direct-listenable diagnostics', () {
+        final notifier = _CounterNotifier();
+        final builder = DiagnosticPropertiesBuilder();
 
-      expect(description, contains('has listenWhen'));
+        StateListener<int>(
+          listenable: notifier,
+          callListenerOnInit: true,
+          listenWhen: (previous, current) => previous != current,
+          listener: (_, _) {},
+          child: const SizedBox(),
+        ).debugFillProperties(builder);
 
-      expect(description, contains('callListenerOnInit: true'));
+        final description = _diagnosticDescription(builder);
+        expect(
+          description.any((value) => value.startsWith('listenable:')),
+          isTrue,
+        );
+
+        expect(description, contains('has listener'));
+        expect(description, contains('has listenWhen'));
+        expect(description, contains('callListenerOnInit: true'));
+
+        notifier.dispose();
+      });
     });
 
-    test('StateListener.of overrides debugFillProperties', () {
-      final builder = DiagnosticPropertiesBuilder();
+    group('.of', () {
+      testWidgets(
+        'resolves the provider and forwards its public configuration',
+        (tester) async {
+          final notifier = _CounterNotifier();
+          final states = <int>[];
+          final transitions = <(int, int)>[];
 
-      StateListener.of<CounterProvider, int>(
-        listener: (_, _) {},
-        child: const SizedBox(),
-      ).debugFillProperties(builder);
+          const listenerKey = Key('of_listener');
+          const childKey = Key('of_child');
 
-      final description = builder.properties
-          .where((node) => !node.isFiltered(DiagnosticLevel.info))
-          .map((node) => node.toString())
-          .toList();
+          await tester.pumpWidget(
+            _host(
+              ChangeNotifierProvider<_CounterNotifier>.value(
+                value: notifier,
+                child: StateListener.of<_CounterNotifier, int>(
+                  key: listenerKey,
+                  callListenerOnInit: true,
+                  listenWhen: (previous, current) {
+                    transitions.add((previous, current));
+                    return current.isEven;
+                  },
+                  listener: (_, state) => states.add(state),
+                  child: const SizedBox(key: childKey),
+                ),
+              ),
+            ),
+          );
 
-      expect(description, contains('has listener'));
+          // The initial callback is delivered.
+          await tester.pump();
+
+          expect(states, [0]);
+          expect(find.byKey(listenerKey), findsOneWidget);
+          expect(find.byKey(childKey), findsOneWidget);
+
+          notifier.increment();
+          await tester.pump();
+
+          // Odd values are rejected by listenWhen.
+          expect(states, [0]);
+
+          notifier.increment();
+          await tester.pump();
+
+          expect(transitions, [(0, 1), (1, 2)]);
+          expect(states, [0, 2]);
+
+          await tester.pumpWidget(const SizedBox());
+
+          expect(notifier.hasListeners, isFalse);
+          notifier.dispose();
+        },
+      );
     });
 
-    test('StateListener.select overrides debugFillProperties', () {
-      final builder = DiagnosticPropertiesBuilder();
+    group('.select', () {
+      testWidgets(
+        'resolves the selected listenable and forwards its public configuration',
+        (tester) async {
+          final owner = _SelectableOwner();
+          final states = <int>[];
+          final transitions = <(int, int)>[];
 
-      StateListener.select<CounterProvider, int>(
-        selector: (provider) => provider,
-        listener: (_, _) {},
-        child: const SizedBox(),
-      ).debugFillProperties(builder);
+          const listenerKey = Key('select_listener');
+          const childKey = Key('select_child');
 
-      final description = builder.properties
-          .where((node) => !node.isFiltered(DiagnosticLevel.info))
-          .map((node) => node.toString())
-          .toList();
+          await tester.pumpWidget(
+            _host(
+              ChangeNotifierProvider<_SelectableOwner>.value(
+                value: owner,
+                child: StateListener.select<_SelectableOwner, int>(
+                  key: listenerKey,
+                  selector: (notifier) => notifier.selected,
+                  callListenerOnInit: true,
+                  listenWhen: (previous, current) {
+                    transitions.add((previous, current));
+                    return current.isEven;
+                  },
+                  listener: (_, state) => states.add(state),
+                  child: const SizedBox(key: childKey),
+                ),
+              ),
+            ),
+          );
 
-      expect(description, contains('has listener'));
-      expect(description, contains('has selector'));
+          await tester.pump();
+
+          expect(states, [10]);
+          expect(find.byKey(listenerKey), findsOneWidget);
+          expect(find.byKey(childKey), findsOneWidget);
+
+          owner.selected.state = 11;
+          await tester.pump();
+
+          // The odd value is filtered.
+          expect(states, [10]);
+
+          owner.selected.state = 12;
+          await tester.pump();
+
+          expect(transitions, [(10, 11), (11, 12)]);
+          expect(states, [10, 12]);
+
+          await tester.pumpWidget(const SizedBox());
+
+          expect(owner.selected.hasListeners, isFalse);
+          owner.dispose();
+        },
+      );
+    });
+
+    group('public API contract', () {
+      test(
+        'of and select return SingleChildWidget-compatible StateListeners',
+        () {
+          // Verify that optional configuration parameters can be omitted.
+          final StateListener<int> ofListener =
+              StateListener.of<_CounterNotifier, int>(
+                listener: (_, _) {},
+                child: const SizedBox(),
+              );
+
+          final StateListener<int> selectListener =
+              StateListener.select<_SelectableOwner, int>(
+                selector: (owner) => owner.selected,
+                listener: (_, _) {},
+                child: const SizedBox(),
+              );
+
+          expect(ofListener, isA<StateListener<int>>());
+          expect(ofListener, isA<SingleChildWidget>());
+
+          expect(selectListener, isA<StateListener<int>>());
+          expect(selectListener, isA<SingleChildWidget>());
+        },
+      );
+    });
+
+    group('StateListenerBase', () {
+      test('asserts when both listenable and selector are provided', () {
+        final notifier = _CounterNotifier();
+
+        StateListenable<int> selector(Object _) => notifier;
+
+        expect(
+          () => _TestProviderStateListenerBase(
+            listenable: notifier,
+            selector: selector,
+          ),
+          throwsAssertionError,
+        );
+
+        notifier.dispose();
+      });
+    });
+
+    group('diagnostics', () {
+      test('of exposes listener and configuration diagnostics', () {
+        final builder = DiagnosticPropertiesBuilder();
+
+        StateListener.of<_CounterNotifier, int>(
+          callListenerOnInit: true,
+          listenWhen: (previous, current) => previous != current,
+          listener: (_, _) {},
+          child: const SizedBox(),
+        ).debugFillProperties(builder);
+
+        final description = _diagnosticDescription(builder);
+
+        expect(description, contains('has listener'));
+        expect(description, contains('has listenWhen'));
+        expect(description, contains('callListenerOnInit: true'));
+      });
+
+      test(
+        'select exposes listener, selector and configuration diagnostics',
+        () {
+          final builder = DiagnosticPropertiesBuilder();
+
+          StateListener.select<_SelectableOwner, int>(
+            selector: (owner) => owner.selected,
+            callListenerOnInit: true,
+            listenWhen: (previous, current) => previous != current,
+            listener: (_, _) {},
+            child: const SizedBox(),
+          ).debugFillProperties(builder);
+
+          final description = _diagnosticDescription(builder);
+
+          expect(description, contains('has listener'));
+          expect(description, contains('has selector'));
+          expect(description, contains('has listenWhen'));
+          expect(description, contains('callListenerOnInit: true'));
+        },
+      );
     });
   });
 }

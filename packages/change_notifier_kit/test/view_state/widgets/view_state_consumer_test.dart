@@ -2,22 +2,21 @@ import 'package:change_notifier_kit/change_notifier_kit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../shared/mocks/future_notifier.dart';
 import '../../shared/mocks/view_state_notifiers.dart';
 import '../../shared/view_state_message_resolver_helpers.dart';
 
 // -----------------------------------------------------------------------------
-// Helper to provide default ViewStateWidgetsProvider keys once.
+// Helper to provide default ViewStateWidgetDefaults keys once.
 // -----------------------------------------------------------------------------
 const _defaultInitialKey = Key('default_initial');
 const _defaultLoadingKey = Key('default_loading');
 const _defaultEmptyKey = Key('default_empty');
 const _defaultErrorKey = Key('default_error');
 
-Widget _withDefaultWidgetProvider(Widget child) {
-  return ViewStateWidgetsProvider(
+Widget _withWidgetDefaults(Widget child) {
+  return ViewStateWidgetDefaults(
     initialStateBuilder: (_, _) => const SizedBox(key: _defaultInitialKey),
     loadingStateBuilder: (_, _, _) => const SizedBox(key: _defaultLoadingKey),
     emptyStateBuilder: (_, _, _) => const SizedBox(key: _defaultEmptyKey),
@@ -47,7 +46,7 @@ void main() {
       ListenWhen<ViewState<String>>? listenWhen,
       bool callListenerOnInit = false,
       bool isSliver = false,
-      bool withDefaultWidgetProvider = true,
+      bool withWidgetDefaults = true,
       Widget? child,
     }) {
       final consumer = ViewStateConsumer<String>(
@@ -74,8 +73,8 @@ void main() {
         child: consumer,
       );
 
-      if (withDefaultWidgetProvider) {
-        widget = _withDefaultWidgetProvider(widget);
+      if (withWidgetDefaults) {
+        widget = _withWidgetDefaults(widget);
       }
       return widget;
     }
@@ -268,9 +267,9 @@ void main() {
     });
 
     // -----------------------------------------------------------------------
-    // Fallback to ViewStateWidgetsProvider (builder)
+    // Fallback to ViewStateWidgetDefaults (builder)
     // -----------------------------------------------------------------------
-    testWidgets('uses default initial widget from ViewStateWidgetsProvider', (
+    testWidgets('uses default initial widget from ViewStateWidgetDefaults', (
       tester,
     ) async {
       final provider = TestViewStateNotifier<String>(const InitialState());
@@ -279,14 +278,14 @@ void main() {
         buildConsumer(
           provider: provider,
           dataBuilder: (_, _, _) => const SizedBox(),
-          withDefaultWidgetProvider: true,
+          withWidgetDefaults: true,
         ),
       );
 
       expect(find.byKey(_defaultInitialKey), findsOneWidget);
     });
 
-    testWidgets('uses default loading widget from ViewStateWidgetsProvider', (
+    testWidgets('uses default loading widget from ViewStateWidgetDefaults', (
       tester,
     ) async {
       final provider = TestViewStateNotifier<String>(const LoadingState());
@@ -295,14 +294,14 @@ void main() {
         buildConsumer(
           provider: provider,
           dataBuilder: (_, _, _) => const SizedBox(),
-          withDefaultWidgetProvider: true,
+          withWidgetDefaults: true,
         ),
       );
 
       expect(find.byKey(_defaultLoadingKey), findsOneWidget);
     });
 
-    testWidgets('uses default empty widget from ViewStateWidgetsProvider', (
+    testWidgets('uses default empty widget from ViewStateWidgetDefaults', (
       tester,
     ) async {
       final provider = TestViewStateNotifier<String>(const EmptyState());
@@ -311,14 +310,14 @@ void main() {
         buildConsumer(
           provider: provider,
           dataBuilder: (_, _, _) => const SizedBox(),
-          withDefaultWidgetProvider: true,
+          withWidgetDefaults: true,
         ),
       );
 
       expect(find.byKey(_defaultEmptyKey), findsOneWidget);
     });
 
-    testWidgets('uses default error widget from ViewStateWidgetsProvider', (
+    testWidgets('uses default error widget from ViewStateWidgetDefaults', (
       tester,
     ) async {
       final provider = TestViewStateNotifier<String>(
@@ -329,7 +328,7 @@ void main() {
         buildConsumer(
           provider: provider,
           dataBuilder: (_, _, _) => const SizedBox(),
-          withDefaultWidgetProvider: true,
+          withWidgetDefaults: true,
         ),
       );
 
@@ -337,7 +336,7 @@ void main() {
     });
 
     testWidgets(
-      'throws assertion when state is not DataState and no specific builder or ViewStateWidgetProvider is available',
+      'throws assertion when state is not DataState and no specific builder or ViewStateWidgetDefaults is available',
       (tester) async {
         final provider = TestViewStateNotifier<String>(const InitialState());
 
@@ -499,7 +498,7 @@ void main() {
 
         await tester.pumpWidget(
           buildConsumer(
-            withDefaultWidgetProvider: true,
+            withWidgetDefaults: true,
             provider: provider,
             dataBuilder: (_, _, _) => const SizedBox(),
             rebuildWhen: (previous, current) {
@@ -536,13 +535,13 @@ void main() {
     );
 
     testWidgets(
-      'default widgets from ViewStateWidgetsProvider receive isSliver',
+      'default widgets from ViewStateWidgetDefaults receive isSliver',
       (tester) async {
         final provider = TestViewStateNotifier<String>(const LoadingState());
         bool? isSliverPassed;
 
         await tester.pumpWidget(
-          ViewStateWidgetsProvider(
+          ViewStateWidgetDefaults(
             initialStateBuilder: (_, _) => const SizedBox(),
             loadingStateBuilder: (_, _, isSliver) {
               isSliverPassed = isSliver;
@@ -786,7 +785,7 @@ void main() {
         await tester.pumpWidget(
           Directionality(
             textDirection: TextDirection.ltr,
-            child: _withDefaultWidgetProvider(
+            child: _withWidgetDefaults(
               ViewStateConsumer<String>(
                 listenable: provider,
                 dataBuilder: (_, _, _) => const SizedBox(),
@@ -1136,7 +1135,7 @@ void main() {
 
                 return TestLocaleInherited(
                   locale: locale,
-                  child: ViewStateWidgetsProvider(
+                  child: ViewStateWidgetDefaults(
                     initialStateBuilder: testDefaultInitialStateBuilder,
                     loadingStateBuilder: testDefaultLoadingStateBuilder,
                     emptyStateBuilder: testDefaultEmptyStateBuilder,
@@ -1216,7 +1215,7 @@ void main() {
           home: Builder(
             builder: (context) {
               return Scaffold(
-                body: _withDefaultWidgetProvider(
+                body: _withWidgetDefaults(
                   ViewStateConsumer<String>(
                     listenable: provider,
                     dataBuilder: (_, _, _) => const SizedBox(),
@@ -1247,7 +1246,7 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: _withDefaultWidgetProvider(
+          child: _withWidgetDefaults(
             ViewStateConsumer<String>(
               listenable: provider,
               dataBuilder: (_, _, _) => const SizedBox(),
@@ -1264,10 +1263,6 @@ void main() {
       expect(find.byKey(_defaultLoadingKey), findsOneWidget);
       // No assertion needed for listener; the test passes if no exception is thrown.
     });
-
-    // =======================================================================
-    // SECTION 3: PROVIDER RESOLUTION & RUNTIME CHANGES
-    // =======================================================================
 
     testWidgets('uses explicit listenable when provided', (tester) async {
       final provider = TestViewStateNotifier<String>(
@@ -1289,40 +1284,6 @@ void main() {
       );
 
       expect(capturedData, 'explicit');
-    });
-
-    testWidgets('reads listenable from context using ViewStateConsumer.of', (
-      tester,
-    ) async {
-      final provider = TestViewStateNotifier<String>(
-        const DataState('context'),
-      );
-      String? capturedData;
-
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: ChangeNotifierProvider<TestViewStateNotifier<String>>.value(
-            value: provider,
-            child: ViewStateConsumer.of<TestViewStateNotifier<String>, String>(
-              dataBuilder: (_, data, _) {
-                capturedData = data;
-                return const SizedBox();
-              },
-            ),
-          ),
-        ),
-      );
-
-      expect(capturedData, 'context');
-    });
-    test('of returns ViewStateConsumer<T>', () {
-      final ViewStateConsumer<String> consumer =
-          ViewStateConsumer.of<TestViewStateNotifier<String>, String>(
-            dataBuilder: (_, _, _) => const SizedBox(),
-          );
-
-      expect(consumer, isA<ViewStateConsumer<String>>());
     });
 
     testWidgets(

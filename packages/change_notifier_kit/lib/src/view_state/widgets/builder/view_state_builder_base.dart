@@ -1,40 +1,41 @@
 part of 'view_state_builder.dart';
 
-/// Base class for single-view-state-notifier [ViewStateBuilder]
+/// Base class for single-view-state-listenable [ViewStateBuilder]
 /// implementations.
 ///
-/// Stores the listenable configuration and delegates state tracking to
-/// [StateEngine].
-abstract class ViewStateBuilderBase<P extends ViewStateNotifier<T>, T>
-    extends ViewStateBuilder<T> {
+/// Provides shared configuration and behavior for building UI from
+/// [ViewStateListenable] instances.
+abstract class ViewStateBuilderBase<T> extends ViewStateBuilder<T>
+    implements ViewStateBuilderDelegate<T> {
   const ViewStateBuilderBase({
     super.key,
-    this.listenable,
+    required this.listenable,
     this.rebuildWhen,
     required super.dataBuilder,
     super.initialBuilder,
     super.errorBuilder,
     super.loadingBuilder,
     super.emptyBuilder,
-    super.isSliver = false,
+    super.isSliver,
     super.child,
   }) : super.base();
 
   /// {@macro change_notifier_kit.view_state_widget.listenable}
-  final P? listenable;
+  final ViewStateListenable<T> listenable;
 
   /// {@template change_notifier_kit.view_state_builder.rebuild_when}
   /// Determines whether the widget should rebuild when the view state changes.
   ///
   /// The callback receives the previous and current view states.
   ///
-  /// When omitted, ChangeNotifierKit uses the state's `!=` comparison to determine
-  /// whether the state has changed.
+  /// When omitted, the state's `!=` comparison determines whether
+  /// the state has changed.
   /// {@endtemplate}
   final RebuildWhen<ViewState<T>>? rebuildWhen;
 
-  Widget _buildState(BuildContext context, ViewState<T> state, Widget? child) {
-    return ViewStateWidgetUtils.buildStateWidget<P, T>(
+  @override
+  Widget build(BuildContext context, ViewState<T> state, Widget? child) {
+    return ViewStateWidgetUtils.buildStateWidget<T>(
       context,
       listenable,
       state,
@@ -49,15 +50,15 @@ abstract class ViewStateBuilderBase<P extends ViewStateNotifier<T>, T>
   }
 
   @override
-  State<ViewStateBuilderBase<P, T>> createState() =>
-      _ViewStateBuilderBaseState<P, T>();
+  State<ViewStateBuilderBase<T>> createState() =>
+      _ViewStateBuilderBaseState<T>();
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties
       ..add(
-        DiagnosticsProperty<P?>('listenable', listenable, defaultValue: null),
+        DiagnosticsProperty<ViewStateListenable<T>>('listenable', listenable),
       )
       ..add(
         ObjectFlagProperty<RebuildWhen<ViewState<T>>?>.has(
@@ -69,14 +70,13 @@ abstract class ViewStateBuilderBase<P extends ViewStateNotifier<T>, T>
 }
 
 /// Delegates single-listenable state tracking to [StateEngine].
-class _ViewStateBuilderBaseState<P extends ViewStateNotifier<T>, T>
-    extends State<ViewStateBuilderBase<P, T>> {
+class _ViewStateBuilderBaseState<T> extends State<ViewStateBuilderBase<T>> {
   @override
   Widget build(BuildContext context) {
-    return StateEngine<P, ViewState<T>>(
+    return StateEngine<ViewState<T>>(
       listenable: widget.listenable,
       rebuildWhen: widget.rebuildWhen,
-      builder: widget._buildState,
+      builder: widget.build,
       widgetName: widget.debugWidgetName,
       child: widget.child,
     );

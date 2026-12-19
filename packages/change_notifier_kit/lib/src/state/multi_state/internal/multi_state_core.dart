@@ -3,16 +3,29 @@ part of '../multi_state.dart';
 /// Internal core shared by multi-state and multi-view-state implementations.
 ///
 /// This class owns the mechanics required to collect combined state values,
-/// track their dependencies, maintain subscriptions, and manage shared
+/// track dependencies, maintain subscriptions, and manage shared
 /// listener/rebuild scheduling.
 ///
 /// It intentionally contains no state-comparison or callback semantics.
 /// Those behaviors belong to the concrete multi-state implementations.
+///
+/// Dependencies resolved through package integrations are tracked separately
+/// from state dependencies discovered through `.watch`.
 final class _MultiStateCore<T> {
-  _MultiStateCore({required VoidCallback onDependencyChange})
-    : _dependencySubscription = _DependencySubscription(
-        onChange: onDependencyChange,
-      );
+  _MultiStateCore({
+    required VoidCallback onDependencyChange,
+    this.missingDependencyDiagnostic,
+  }) : _dependencySubscription = _DependencySubscription(
+         onChange: onDependencyChange,
+       );
+
+  /// Optional diagnostic shown when no dependencies are collected.
+  ///
+  /// Package integrations can provide more specific guidance without
+  /// coupling the core to their APIs.
+  ///
+  /// When omitted, the default ChangeNotifierKit diagnostic is used.
+  final String? missingDependencyDiagnostic;
 
   /// The most recently collected combined state.
   ///
@@ -20,24 +33,25 @@ final class _MultiStateCore<T> {
   /// comparisons.
   late T state;
 
-  /// Manages subscriptions to the state dependencies discovered through
-  /// `.watch`
+  /// Manages subscriptions to state dependencies discovered through
+  /// `.watch`.
   final _DependencySubscription _dependencySubscription;
 
-  /// Provider identity dependencies discovered during the latest collection.
+  /// Dependencies resolved during the latest collection.
   ///
-  /// These dependencies detect when a Provider supplies a different instance
-  /// for a previously resolved Provider type.
+  /// Each entry stores the resolved object's identity and a callback used
+  /// to register the dependency with the owning widget's [BuildContext].
   ///
-  /// They are registered with the owning widget's [BuildContext] during build.
-  Map<Type, _ProviderDependency> _providerDependencies =
-      const <Type, _ProviderDependency>{};
+  /// These dependencies are tracked separately from state subscriptions
+  /// because they detect when a resolved object is replaced.
+  Map<Object, _ResolvedDependency> _resolvedDependencies =
+      const <Object, _ResolvedDependency>{};
 
-  /// Whether the owning widget has completed its first build-time Provider
-  /// dependency registration.
+  /// Whether the owning widget has completed its initial build.
   ///
   /// This prevents the initial [didChangeDependencies] lifecycle callback
-  /// from attempting to process Provider dependencies before the first build.
+  /// from processing resolved dependencies before the first build has
+  /// registered them.
   bool _hasBuilt = false;
 
   /// Manages deferred listener delivery.
@@ -46,35 +60,35 @@ final class _MultiStateCore<T> {
   /// Manages immediate and deferred rebuild requests.
   final RebuildScheduler rebuildScheduler = RebuildScheduler();
 
-  /// Whether the initial build has registered Provider dependencies.
+  /// Whether the initial build has completed.
   bool get hasBuilt => _hasBuilt;
 
-  /// Whether the latest collection contains Provider identity dependencies.
-  bool get hasProviderDependencies => _providerDependencies.isNotEmpty;
+  /// Whether the latest collection contains resolved dependencies.
+  bool get hasResolvedDependencies => _resolvedDependencies.isNotEmpty;
 
   /// Collects the current combined state and its dependencies.
   ///
   /// Evaluates [listenables] inside a temporary dependency collection scope.
   ///
-  /// State dependencies accessed through `.watch` and Provider identity
-  /// dependencies accessed through `of<P>()` are collected separately.
+  /// State dependencies discovered through `.watch` and dependencies
+  /// resolved through the integration API are collected separately.
   ///
-  /// [context] is used to resolve Provider-managed listenables. Provider
-  /// identity dependencies are registered with the owning widget during
-  /// its build.
+  /// [context] is used when resolving dependencies.
+  /// [widgetName] identifies the owning widget in dependency diagnostics.
   _DependencyCollection<T> collect({
     required BuildContext context,
     required MultiStateListenables<T> listenables,
     required String widgetName,
   }) {
-    return _DependencyTracker.collect(
+    return _DependencyTracker.collect<T>(
       context,
       listenables,
       widgetName: widgetName,
+      missingDependencyDiagnostic: missingDependencyDiagnostic,
     );
   }
 
-  /// Synchronizes active subscriptions with [nextDependencies].
+  /// Synchronizes active state subscriptions with [nextDependencies].
   ///
   /// Newly discovered dependencies are subscribed to, and dependencies no
   /// longer present in the collection are unsubscribed from.
@@ -84,17 +98,21 @@ final class _MultiStateCore<T> {
     return _dependencySubscription.sync(nextDependencies);
   }
 
-  /// Synchronizes the currently collected Provider identity dependencies.
+  /// Synchronizes the currently resolved dependencies.
   ///
-  /// Provider dependencies are compared by their Provider type and resolved
-  /// instance identity.
+  /// Dependencies are compared by their key and resolved object identity.
+  /// A dependency is considered changed when it is added, removed, or
+  /// resolves to a different object.
   ///
-  /// Returns `true` when a Provider dependency is added, removed, or resolves
-  /// to a different instance.
-  bool syncProviderDependencies(
-    Map<Type, _ProviderDependency> nextDependencies,
+  /// The latest registrations are retained even when their resolved
+  /// identities have not changed.
+  ///
+  /// Returns `true` when the dependency membership or resolved identities
+  /// change.
+  bool syncResolvedDependencies(
+    Map<Object, _ResolvedDependency> nextDependencies,
   ) {
-    final previousDependencies = _providerDependencies;
+    final previousDependencies = _resolvedDependencies;
 
     bool changed = previousDependencies.length != nextDependencies.length;
 
@@ -109,20 +127,21 @@ final class _MultiStateCore<T> {
       }
     }
 
-    _providerDependencies = nextDependencies;
+    _resolvedDependencies = nextDependencies;
 
     return changed;
   }
 
-  /// Registers the current Provider identity dependencies with [context].
+  /// Registers the current resolved dependencies with [context].
   ///
-  /// Must be called during the owning widget's build so Provider can establish
-  /// its inherited dependencies.
+  /// Each dependency provides a registration callback. It is invoked during
+  /// the owning widget's build so the integration can establish the
+  /// appropriate inherited dependency.
   ///
-  /// Marks the initial build as completed after registering the dependencies.
-  void trackProviderDependencies(BuildContext context) {
-    for (final dependency in _providerDependencies.values) {
-      dependency.dependOn(context);
+  /// Marks the initial build as completed after registration.
+  void trackResolvedDependencies(BuildContext context) {
+    for (final dependency in _resolvedDependencies.values) {
+      dependency.registerDependency(context);
     }
 
     _hasBuilt = true;

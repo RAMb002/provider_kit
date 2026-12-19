@@ -1,223 +1,194 @@
-import 'package:flutter/foundation.dart';
+// ignore_for_file: invalid_use_of_protected_member
+
+import 'package:flutter/foundation.dart'
+    show ChangeNotifier, DiagnosticLevel, DiagnosticPropertiesBuilder;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:provider_kit/src/state/multi_state/multi_state.dart';
-import 'package:provider_kit/src/state/widgets/listener/state_listener.dart';
+import 'package:nested/nested.dart';
+import 'package:provider/provider.dart';
+import 'package:provider_kit/provider_kit.dart';
 
-import '../../shared/mocks/notifiers.dart';
+Widget _host(Widget child) {
+  return Directionality(textDirection: TextDirection.ltr, child: child);
+}
 
-const incrementProvider0ButtonKey = Key('multi_increment_p0');
-const multiResetButtonKey = Key('multi_reset_btn');
-const multiNoopButtonKey = Key('multi_noop_btn');
+class _CounterNotifier extends ChangeNotifier
+    implements StateListenable<int> {
+  _CounterNotifier([this._state = 0]);
+
+  int _state;
+
+  @override
+  int get state => _state;
+
+  void increment() {
+    _state++;
+    notifyListeners();
+  }
+}
+
+class _SelectableOwner extends ChangeNotifier {
+  _SelectableOwner() : selected = StateField<int>(10);
+
+  final StateField<int> selected;
+
+  @override
+  void dispose() {
+    selected.dispose();
+    super.dispose();
+  }
+}
+
+List<String> _diagnosticDescription(DiagnosticPropertiesBuilder builder) {
+  return builder.properties
+      .where((node) => !node.isFiltered(DiagnosticLevel.info))
+      .map((node) => node.toString())
+      .toList();
+}
 
 void main() {
-  group('StateListener.multi', () {
-    testWidgets('throws AssertionError when child is not specified', (
-      tester,
-    ) async {
-      const expectedMessage = 'StateListener<int>.multi requires a child.';
-
-      final provider = CounterProvider();
+  group('StateListener.multi Provider integration', () {
+    testWidgets('requires a child', (tester) async {
+      final counter = _CounterNotifier();
 
       await tester.pumpWidget(
-        StateListener.multi(
-          listenables: () => provider.watch,
-          listener: (_, _) {},
+        _host(
+          ChangeNotifierProvider<_CounterNotifier>.value(
+            value: counter,
+            child: StateListener.multi(
+              listenables: () => of<_CounterNotifier>().watch,
+              listener: (_, _) {},
+            ),
+          ),
         ),
       );
 
       expect(
         tester.takeException(),
         isA<AssertionError>().having(
-          (e) => e.message,
+          (error) => error.message,
           'message',
-          expectedMessage,
+          'StateListener<int>.multi requires a child.',
         ),
       );
-    });
-
-    testWidgets('renders child when specified', (tester) async {
-      const targetKey = Key('multi_listener_child');
-      final provider = CounterProvider();
-
-      await tester.pumpWidget(
-        StateListener.multi(
-          listenables: () => provider.watch,
-          listener: (_, _) {},
-          child: const SizedBox(key: targetKey),
-        ),
-      );
-
-      expect(find.byKey(targetKey), findsOneWidget);
-    });
-
-    testWidgets('forwards listenWhen to filter listener notifications', (
-      tester,
-    ) async {
-      final provider = CounterProvider(0);
-
-      final transitions = <(int, int)>[];
-      final listenerStates = <int>[];
-
-      await tester.pumpWidget(
-        StateListener.multi(
-          listenables: () => provider.watch,
-          listenWhen: (previous, current) {
-            transitions.add((previous, current));
-            return current.isEven;
-          },
-          listener: (_, state) => listenerStates.add(state),
-          child: const SizedBox(),
-        ),
-      );
-
-      // Odd state: filter rejects the listener notification.
-      provider.increment();
-      await tester.pump();
-
-      expect(transitions, [(0, 1)]);
-      expect(listenerStates, isEmpty);
-
-      // Even state: filter accepts the listener notification.
-      provider.increment();
-      await tester.pump();
-
-      expect(transitions, [(0, 1), (1, 2)]);
-      expect(listenerStates, [2]);
 
       await tester.pumpWidget(const SizedBox());
-      provider.dispose();
+      counter.dispose();
     });
 
-    testWidgets('is safe to trigger dialogs inside listener', (tester) async {
-      final provider = CounterProvider(0);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: StateListener.multi(
-              listenables: () => [provider.watch],
-              listener: (context, _) {
-                showDialog(
-                  context: context,
-                  builder: (_) => const AlertDialog(title: Text('Alert')),
-                );
-              },
-              child: const SizedBox(),
-            ),
-          ),
-        ),
+    test('multi returns a SingleChildWidget-compatible StateListener', () {
+      final StateListener<int> listener = StateListener.multi(
+        listenables: () => 0,
+        listener: (_, _) {},
+        child: const SizedBox(),
       );
 
-      provider.increment();
-      await tester.pump();
-
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(listener, isA<StateListener<int>>());
+      expect(listener, isA<SingleChildWidget>());
     });
-
     testWidgets(
-      'does not call listener again when dependencies change at runtime even when callListenerOnInit is true',
+      'resolves a provider dependency and forwards listener configuration',
       (tester) async {
-        final states = <List<int>>[];
+        final counter = _CounterNotifier();
+        final states = <int>[];
+        final transitions = <(int, int)>[];
 
-        final providerA = CounterProvider(1);
-        final providerB = CounterProvider(5);
+        const childKey = Key('multi_listener_child');
 
-        var currentProviders = [providerA];
+        const listenerKey = Key('multi_listener');
 
         await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: StatefulBuilder(
-                builder: (context, setState) {
-                  return GestureDetector(
-                    key: const Key('swap_trigger_tap'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      setState(() {
-                        currentProviders = [providerB];
-                      });
-                    },
-                    child: SizedBox(
-                      width: 100,
-                      height: 100,
-                      child: StateListener.multi(
-                        listenables: () => [
-                          for (final provider in currentProviders)
-                            provider.watch,
-                        ],
-                        callListenerOnInit: true,
-                        listener: (_, current) {
-                          states.add(current);
-                        },
-                        child: const SizedBox(),
-                      ),
-                    ),
-                  );
+          _host(
+            ChangeNotifierProvider<_CounterNotifier>.value(
+              value: counter,
+              child: StateListener.multi(
+                key: listenerKey,
+                listenables: () => of<_CounterNotifier>().watch,
+                callListenerOnInit: true,
+                listenWhen: (previous, current) {
+                  transitions.add((previous, current));
+                  return current.isEven;
                 },
+                listener: (_, state) => states.add(state),
+                child: const SizedBox(key: childKey),
               ),
             ),
           ),
         );
 
-        await tester.pumpAndSettle();
-
-        expect(states, [
-          [1],
-        ]);
-
-        await tester.tap(find.byKey(const Key('swap_trigger_tap')));
-        await tester.pumpAndSettle();
-
-        expect(states, [
-          [1],
-        ]);
-
-        providerB.increment();
-        await tester.pumpAndSettle();
-
-        expect(states, [
-          [1],
-          [6],
-        ]);
-      },
-    );
-
-    testWidgets(
-      'does not call initial listener unless callListenerOnInit is enabled',
-      (tester) async {
-        final provider = CounterProvider();
-        final states = <int>[];
-
-        await tester.pumpWidget(
-          StateListener.multi(
-            listenables: () => provider.watch,
-            listener: (_, state) => states.add(state),
-            child: const SizedBox(),
-          ),
-        );
-
         await tester.pump();
 
-        // Initial notification is disabled by default.
-        expect(states, isEmpty);
+        // The initial combined state is delivered when explicitly enabled.
+        expect(states, [0]);
+        expect(find.byKey(childKey), findsOneWidget);
+        expect(find.byKey(listenerKey), findsOneWidget);
 
-        // Normal notifications must still be delivered.
-        provider.increment();
+        counter.increment();
         await tester.pump();
 
-        expect(states, [1]);
+        // The odd state is filtered from the listener.
+        expect(states, [0]);
+
+        counter.increment();
+        await tester.pump();
+
+        expect(transitions, [(0, 1), (1, 2)]);
+        expect(states, [0, 2]);
 
         await tester.pumpWidget(const SizedBox());
-        provider.dispose();
+        expect(counter.hasListeners, isFalse);
+        counter.dispose();
       },
     );
 
-    testWidgets('overrides debugFillProperties correctly', (tester) async {
-      final provider = CounterProvider();
+    testWidgets('combines dependencies resolved from multiple providers', (
+      tester,
+    ) async {
+      final counter = _CounterNotifier(5);
+      final owner = _SelectableOwner();
+      final states = <({int count, int selected})>[];
 
+      await tester.pumpWidget(
+        _host(
+          ChangeNotifierProvider<_CounterNotifier>.value(
+            value: counter,
+            child: ChangeNotifierProvider<_SelectableOwner>.value(
+              value: owner,
+              child: StateListener.multi(
+                listenables: () => (
+                  count: of<_CounterNotifier>().watch,
+                  selected: of<_SelectableOwner>().selected.watch,
+                ),
+                listener: (_, state) => states.add(state),
+                child: const SizedBox(),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(states, isEmpty);
+
+      counter.increment();
+      await tester.pump();
+
+      expect(states, [(count: 6, selected: 10)]);
+
+      owner.selected.state = 11;
+      await tester.pump();
+
+      expect(states, [(count: 6, selected: 10), (count: 6, selected: 11)]);
+
+      await tester.pumpWidget(const SizedBox());
+      expect(owner.selected.hasListeners, isFalse);
+      counter.dispose();
+      owner.dispose();
+    });
+
+    test('exposes multi-listener configuration diagnostics', () {
+      final counter = _CounterNotifier();
       final widget = StateListener.multi(
-        listenables: () => [provider.watch],
+        listenables: () => counter.watch,
         listener: (_, _) {},
         listenWhen: (previous, current) => previous != current,
         callListenerOnInit: true,
@@ -225,20 +196,13 @@ void main() {
       );
 
       final builder = DiagnosticPropertiesBuilder();
-
       widget.debugFillProperties(builder);
 
-      final description = builder.properties
-          .where((node) => !node.isFiltered(DiagnosticLevel.info))
-          .map((node) => node.toString())
-          .toList();
+      final description = _diagnosticDescription(builder);
 
       expect(description.any((value) => value.contains('listenables')), isTrue);
-
       expect(description.any((value) => value.contains('listener')), isTrue);
-
       expect(description.any((value) => value.contains('listenWhen')), isTrue);
-
       expect(
         description.any(
           (value) =>
@@ -246,6 +210,8 @@ void main() {
         ),
         isTrue,
       );
+
+      counter.dispose();
     });
   });
 }

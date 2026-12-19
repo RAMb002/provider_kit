@@ -1,46 +1,33 @@
+// ignore_for_file: invalid_use_of_internal_member
+
+import 'package:change_notifier_kit/change_notifier_kit.dart' as core;
+// ignore: implementation_imports
+import 'package:change_notifier_kit/src/internals.dart'
+    show
+        MultiStateEngine,
+        StateListenerDelegate,
+        MultiStateListenerDelegate;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:nested/nested.dart';
-import 'package:provider_kit/src/base/state_listenable.dart';
-import 'package:provider_kit/src/state/multi_state/multi_state.dart'
-    show MultiStateEngine;
-import 'package:provider_kit/src/state/type_defs/state_callbacks.dart';
-import 'package:provider_kit/src/state/widgets/state_engine.dart';
+import 'package:provider_kit/src/integration/provider_resolver.dart';
+import 'package:provider_kit/src/state/multi_state/provider_multi_state_diagnostics.dart';
+import 'package:provider_kit/src/state/type_defs/state_callbacks.dart'
+    show SelectStateListenable;
 
-part 'multi_state_listener.dart';
 part 'state_listener_base.dart';
 part 'state_listener_impl.dart';
+part 'state_listener_multi.dart';
 part 'state_listener_of.dart';
 part 'state_listener_select.dart';
 
-/// {@template provider_kit.stateListener}
-/// A widget that listens to state changes and invokes a callback. It is typically
-/// used for performing side effects in response to state changes, such as navigation,
-/// showing a SnackBar, or displaying a Dialog.
+/// {@macro change_notifier_kit.stateListener}
 ///
-/// - Use [StateListener] to listen to state from a single listenable.
+/// {@template provider_kit.state_listener.variants}
+///
 /// - Use [StateListener.of] to resolve a listenable from the widget tree.
 /// - Use [StateListener.select] to select a nested StateListenable from a provider.
 /// - Use [StateListener.multi] to listen to and combine state from multiple listenables.
-///
-/// When the state changes, [listenWhen] determines whether `listener` is called.
-/// The optional [callListenerOnInit] can be used to invoke
-/// the listener once after initialization.
-///
-/// ### Example Usage:
-/// ```dart
-/// StateListener(
-///   listenable: myStateListenable,
-///   callListenerOnInit: false, // Default is false
-///   listenWhen: (previous, current) {
-///     // Return true/false to control listener invocation based on state changes
-///   },
-///   listener: (context, state) {
-///     // Perform side effects in response to state changes.
-///   },
-///   child: SomeWidget(), // Unaffected by state changes
-/// );
-/// ```
 ///
 /// If the listenable is available in the widget tree (e.g., exposed through
 /// a provider from the `provider` package), you can use [StateListener.of]
@@ -56,8 +43,8 @@ part 'state_listener_select.dart';
 /// ```
 /// When the provided object exposes a nested listenable, use
 /// [StateListener.select] instead. The selector is reevaluated when the
-/// provider dependency changes, allowing ProviderKit to subscribe to the
-/// listenable belonging to the updated object:
+/// provided object notifies its dependents. If the selected listenable has
+/// been replaced, the listener automatically switches to the new instance:
 ///
 /// ```dart
 /// StateListener.select(
@@ -68,10 +55,14 @@ part 'state_listener_select.dart';
 ///   child: const MyPage(),
 /// );
 /// ```
-///{@endtemplate}
+/// {@endtemplate}
+/// {@macro change_notifier_kit.state_listener.multi}
+/// {@macro provider_kit.state_widget.multi.resolve_providers}
 ///
 /// {@macro provider_kit.state_listener.multi}
+
 abstract class StateListener<T> extends SingleChildStatefulWidget {
+  @internal
   const StateListener.base({
     super.key,
     this.listenWhen,
@@ -79,99 +70,30 @@ abstract class StateListener<T> extends SingleChildStatefulWidget {
     super.child,
   });
 
-  /// {@template provider_kit.state_listener.listen_when}
-  /// Determines whether the listener should be called when the state changes.
-  /// The callback receives the previous and current states.
-  ///
-  /// For [StateListener.multi], the states are the combined values returned
-  /// by the `listenables` callback.
-  ///
-  /// When omitted, ProviderKit uses the state's `!=` comparison to determine
-  /// whether the state has changed.
-  /// {@endtemplate}
-  final ListenWhen<T>? listenWhen;
+  /// {@macro change_notifier_kit.state_listener.listen_when}
+  final core.ListenWhen<T>? listenWhen;
 
-  /// {@template provider_kit.state_listener.call_listener_on_init}
-  /// Whether the listener should be called once after initialization.
-  ///
-  /// The callback is invoked after the first frame.
-  ///
-  /// Defaults to `false`.
-  /// {@endtemplate}
+  /// {@macro change_notifier_kit.state_listener.call_listener_on_init}
   final bool callListenerOnInit;
 
-  /// {@macro provider_kit.stateListener}
+  /// {@macro change_notifier_kit.stateListener}
+  /// {@macro provider_kit.state_listener.variants}
+  /// {@macro change_notifier_kit.state_listener.multi}
+  /// {@macro provider_kit.state_widget.multi.resolve_providers}
+  ///
   /// {@macro provider_kit.state_listener.multi}
   const factory StateListener({
     Key? key,
-    required StateListenable<T> listenable,
-    required ListenerCallback<T> listener,
-    ListenWhen<T>? listenWhen,
+    required core.StateListenable<T> listenable,
+    required core.ListenerCallback<T> listener,
+    core.ListenWhen<T>? listenWhen,
     bool callListenerOnInit,
     Widget? child,
   }) = _StateListener<T>;
 
-  /// {@template provider_kit.state_listener.multi}
-  /// ### Listening to Multiple Listenables
+  /// {@macro change_notifier_kit.state_listener.multi}
   ///
-  /// Use [StateListener.multi] when a listener depends on the state of multiple
-  /// listenables. The [listenables] callback builds a single combined state by
-  /// reading listenables state through `.watch`. ProviderKit automatically tracks
-  /// every watched listenable and re-evaluates the combined state whenever any of
-  /// those listenables change.
-  ///
-  /// The combined state returned by [listenables] is passed to [listener] and
-  /// [listenWhen]. It can be any Dart type, including a record, list, or custom
-  /// object.
-  ///
-  /// A record can be used when you want named values:
-  ///
-  /// ```dart
-  /// StateListener.multi(
-  ///   listenables: () => (
-  ///     user: userNotifier.watch,
-  ///     loading: loadingField.watch,
-  ///     save: saveMutation.watch,
-  ///   ),
-  ///   listener: (context, state) {
-  ///     // state.user
-  ///     // state.loading
-  ///     // state.save
-  ///   },
-  ///   child: const MyPage(),
-  /// );
-  /// ```
-  ///
-  /// A list is useful when working with multiple listenables of the same type:
-  ///
-  /// ```dart
-  /// StateListener.multi(
-  ///   listenables: () => mutations
-  ///       .map((mutation) => mutation.watch)
-  ///       .toList(),
-  ///   listener: (context, state) {
-  ///     if (state.any((value) => value.isLoading)) {
-  ///       // Handle loading
-  ///     }
-  ///   },
-  ///   child: const MyPage(),
-  /// );
-  /// ```
-  ///
-  /// A custom object can be used when you want a named combined state type:
-  ///
-  /// ```dart
-  /// StateListener.multi(
-  ///   listenables: () => CombinedState(
-  ///     user: userNotifier.watch,
-  ///     loading: loadingField.watch,
-  ///   ),
-  ///   listener: (context, state) {
-  ///     // Handle the combined state
-  ///   },
-  ///   child: const MyPage(),
-  /// );
-  /// ```
+  /// {@template provider_kit.state_widget.multi.resolve_providers}
   ///
   /// ### Resolving Listenables from Provider
   ///
@@ -182,24 +104,53 @@ abstract class StateListener<T> extends SingleChildStatefulWidget {
   /// You can also access nested listenables owned by a provided object
   /// and use `.watch` directly on them. For example,
   /// `of<AuthNotifier>().signInMutation.watch` watches a mutation owned
-  /// by `AuthNotifier`. There is no need to use `.select` inside
-  /// [StateListener.multi].
+  /// by `AuthNotifier`. There is no need to use `.select` here.
   ///
-  /// ProviderKit tracks both provider dependencies and nested listenable
-  /// dependencies. When a provider supplies a different notifier, the
-  /// `listenables` callback is re-evaluated to resolve its listenables
-  /// again. Changes to any watched listenable also cause the combined
-  /// state to be re-evaluated.
+  /// Both provider dependencies and nested listenable dependencies are tracked.
+  /// When a provider supplies a different notifier, the `listenables` callback
+  /// is re-evaluated to resolve its listenables again. Changes to any watched
+  /// listenable also cause the combined state to be re-evaluated.
+  /// {@endtemplate}
+  ///
+  /// {@template provider_kit.state_listener.multi}
+  ///
+  /// **Listening to multiple Provider-managed notifiers**
+  ///
+  /// Use `of<P>().watch` to resolve and observe multiple Provider-managed
+  /// notifiers.
   ///
   /// ```dart
   /// StateListener.multi(
   ///   listenables: () => (
   ///     user: of<UserNotifier>().watch,
-  ///     save: of<AuthNotifier>().signInMutation.watch,
+  ///     auth: of<AuthNotifier>().watch,
   ///   ),
   ///   listener: (context, state) {
   ///     // state.user
+  ///     // state.auth
+  ///   },
+  ///   child: const MyPage(),
+  /// );
+  /// ```
+  ///
+  /// **Listening to nested listenables**
+  ///
+  /// You can also access listenables owned by a provided object, such as
+  /// mutations and state fields, through `.watch`.
+  ///
+  /// ```dart
+  /// StateListener.multi(
+  ///   listenables: () {
+  ///     final auth = of<AuthNotifier>();
+  ///
+  ///     return (
+  ///       save: auth.saveMutation.watch,
+  ///       user: auth.userField.watch,
+  ///     );
+  ///   },
+  ///   listener: (context, state) {
   ///     // state.save
+  ///     // state.user
   ///   },
   ///   child: const MyPage(),
   /// );
@@ -207,20 +158,20 @@ abstract class StateListener<T> extends SingleChildStatefulWidget {
   /// {@endtemplate}
   const factory StateListener.multi({
     Key? key,
-    required MultiStateListenables<T> listenables,
-    required ListenerCallback<T> listener,
-    ListenWhen<T>? listenWhen,
+    required core.MultiStateListenables<T> listenables,
+    required core.ListenerCallback<T> listener,
+    core.ListenWhen<T>? listenWhen,
     bool callListenerOnInit,
     Widget? child,
   }) = _MultiStateListener<T>;
 
   /// {@template provider_kit.state_widget.of}
-  /// Resolves a [StateListenable] from the current [BuildContext] by its type.
+  /// Resolves a [core.StateListenable] from the current [BuildContext] by its type.
   ///
   /// Use this when a listenable has already been exposed in the widget tree,
   /// for example through a provider from the `provider` package.
   ///
-  /// The provided object itself must implement [StateListenable].
+  /// The provided object itself must implement [core.StateListenable].
   /// {@endtemplate}
   /// To listen to a nested listenable exposed by a provider, use
   /// [StateListener.select] instead.
@@ -233,10 +184,10 @@ abstract class StateListener<T> extends SingleChildStatefulWidget {
   ///   child: const MyPage(),
   /// );
   /// ```
-  static StateListener<T> of<P extends StateListenable<T>, T>({
+  static StateListener<T> of<P extends core.StateListenable<T>, T>({
     Key? key,
-    required ListenerCallback<T> listener,
-    ListenWhen<T>? listenWhen,
+    required core.ListenerCallback<T> listener,
+    core.ListenWhen<T>? listenWhen,
     bool callListenerOnInit = false,
     Widget? child,
   }) {
@@ -250,14 +201,19 @@ abstract class StateListener<T> extends SingleChildStatefulWidget {
   }
 
   /// {@template provider_kit.state_widget.select}
-  /// Resolves a provider-managed object and selects a nested [StateListenable].
+  /// Resolves a Provider-managed object and selects a nested
+  /// [core.StateListenable].
   ///
-  /// Use this when the provided object exposes a [StateListenable], such as a
-  /// `Mutation` or `StateField`.
+  /// Use this when the provided object exposes a [core.StateListenable], such
+  /// as a `Mutation` or `StateField`.
   ///
-  /// The selector is reevaluated when the provider dependency changes,
-  /// allowing the listener to subscribe to the listenable belonging to
-  /// the updated object.
+  /// The selector receives the provided object and returns the listenable
+  /// to observe. It may be evaluated multiple times, so return an existing
+  /// listenable rather than creating a new instance.
+  ///
+  /// When the provided object notifies its dependents, the selector is
+  /// reevaluated. If the selected listenable has been replaced, the listener
+  /// automatically switches to the new instance.
   /// {@endtemplate}
   ///
   /// ```dart
@@ -272,8 +228,8 @@ abstract class StateListener<T> extends SingleChildStatefulWidget {
   static StateListener<T> select<P extends ChangeNotifier, T>({
     Key? key,
     required SelectStateListenable<P, T> selector,
-    required ListenerCallback<T> listener,
-    ListenWhen<T>? listenWhen,
+    required core.ListenerCallback<T> listener,
+    core.ListenWhen<T>? listenWhen,
     bool callListenerOnInit = false,
     Widget? child,
   }) {
@@ -290,8 +246,11 @@ abstract class StateListener<T> extends SingleChildStatefulWidget {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
+
     properties
-      ..add(ObjectFlagProperty<ListenWhen<T>?>.has('listenWhen', listenWhen))
+      ..add(
+        ObjectFlagProperty<core.ListenWhen<T>?>.has('listenWhen', listenWhen),
+      )
       ..add(
         DiagnosticsProperty<bool>(
           'callListenerOnInit',

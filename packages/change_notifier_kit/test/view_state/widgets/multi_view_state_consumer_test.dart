@@ -7,7 +7,7 @@ import '../../shared/mocks/view_state_notifiers.dart';
 import '../../shared/view_state_message_resolver_helpers.dart';
 
 // -----------------------------------------------------------------------------
-// Default ViewStateWidgetsProvider keys.
+// Default ViewStateWidgetDefaults keys.
 // -----------------------------------------------------------------------------
 
 const _defaultInitialKey = Key('default_initial');
@@ -29,7 +29,7 @@ void main() {
     }
 
     Widget withDefaultProviderWidget(Widget child) {
-      return ViewStateWidgetsProvider(
+      return ViewStateWidgetDefaults(
         initialStateBuilder: (_, _) => const SizedBox(key: _defaultInitialKey),
         loadingStateBuilder: (_, _, _) =>
             const SizedBox(key: _defaultLoadingKey),
@@ -368,7 +368,7 @@ void main() {
 
                 return TestLocaleInherited(
                   locale: locale,
-                  child: ViewStateWidgetsProvider(
+                  child: ViewStateWidgetDefaults(
                     initialStateBuilder: testDefaultInitialStateBuilder,
                     loadingStateBuilder: testDefaultLoadingStateBuilder,
                     emptyStateBuilder: testDefaultEmptyStateBuilder,
@@ -722,10 +722,10 @@ void main() {
     );
 
     // -------------------------------------------------------------------------
-    // Default ViewStateWidgetsProvider
+    // Default ViewStateWidgetDefaults
     // -------------------------------------------------------------------------
 
-    testWidgets('uses default state widgets from ViewStateWidgetsProvider', (
+    testWidgets('uses default state widgets from ViewStateWidgetDefaults', (
       tester,
     ) async {
       final provider = TestViewStateNotifier<String>(
@@ -774,7 +774,7 @@ void main() {
         bool? capturedIsSliver;
 
         await tester.pumpWidget(
-          ViewStateWidgetsProvider(
+          ViewStateWidgetDefaults(
             initialStateBuilder: (_, _) => const SizedBox(),
             loadingStateBuilder: (_, _, isSliver) {
               capturedIsSliver = isSliver;

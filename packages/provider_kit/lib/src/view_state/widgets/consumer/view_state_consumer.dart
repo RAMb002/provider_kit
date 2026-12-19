@@ -1,77 +1,58 @@
+import 'package:change_notifier_kit/change_notifier_kit.dart' as core;
+import 'package:change_notifier_kit/change_notifier_kit_base.dart'
+    show MultiViewStateAggregateSnapshot;
+// ignore: implementation_imports
+import 'package:change_notifier_kit/src/internals.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:provider_kit/src/state/multi_state/multi_state.dart'
-    show MultiViewStateEngine, MultiViewStateAggregate, MultiViewStateUtils;
-import 'package:provider_kit/src/state/type_defs/state_callbacks.dart';
-import 'package:provider_kit/src/state/widgets/state_engine.dart';
-import 'package:provider_kit/src/view_state/notifiers/view_state_notifier.dart';
-import 'package:provider_kit/src/view_state/states/view_states.dart';
-import 'package:provider_kit/src/view_state/type_defs/view_state_callbacks.dart';
-import 'package:provider_kit/src/view_state/utils/view_state_widget_utils.dart';
+import 'package:provider_kit/src/integration/provider_resolver.dart';
+import 'package:provider_kit/src/state/multi_state/provider_multi_state_diagnostics.dart';
+import 'package:provider_kit/src/view_state/widgets/view_state_widget_delegate.dart';
 
-part 'multi_view_state_consumer.dart';
 part 'view_state_consumer_base.dart';
 part 'view_state_consumer_impl.dart';
+part 'view_state_consumer_multi.dart';
 part 'view_state_consumer_of.dart';
 
-/// {@template provider_kit.view_state_consumer}
-/// A widget that combines listening to and building based on the specific
-/// [ViewState] of a [ViewStateNotifier].
+/// {@macro change_notifier_kit.view_state_consumer}
 ///
-/// The [ViewStateConsumer] can build UI and perform side effects in response
-/// to different view states such as `InitialState`, `LoadingState`,
-/// `DataState<T>`, `EmptyState`, and `ErrorState`.
+/// {@template provider_kit.view_state_consumer.of}
 ///
-/// If the user does not supply a builder for an optional state, the corresponding widget from the
-/// `ViewStateWidgetsProvider` inherited widget will be used.
+/// If the view-state listenable is available in the widget tree (e.g.,
+/// exposed through `Provider`), you can use [ViewStateConsumer.of] to
+/// retrieve it:
 ///
-/// - Use [ViewStateConsumer] to build UI and listen to a single view-state notifier.
-/// - Use [ViewStateConsumer.of] to retrieve a view-state notifier from the widget tree.
-/// - Use [ViewStateConsumer.multi] to build UI and listen to multiple view-state
-///   notifiers.
-///
-///
-/// ### Example Usage:
 /// ```dart
-/// ViewStateConsumer(
-///   listenable: myViewStateNotifier,
-///   dataBuilder: (context, data, child) {
-///     return ...;
+/// ViewStateConsumer.of<UserNotifier, User>(
+///   dataBuilder: (context, user, child) {
+///     return UserProfile(user: user);
 ///   },
-///   loadingBuilder: (context, details) {
-///     return ...;
-///   },
-///   dataStateListener: (context, data) {
-///     // Handle the data state.
+///   dataStateListener: (context, user) {
+///     // React to user data changes.
 ///   },
 /// );
 /// ```
 ///
-/// If the view-state notifier is available in the widget tree (e.g., exposed through
-/// `Provider`), you can use [ViewStateConsumer.of] to retrieve it:
+/// {@endtemplate}
 ///
-/// ```dart
-/// ViewStateConsumer.of<MyViewStateNotifier, DataType>(
-///   dataBuilder: (context, data, child) {
-///     return ...;
-///   },
-///   loadingBuilder: (context, details) {
-///     return ...;
-///   },
-/// );
-/// ```
+/// {@macro change_notifier_kit.view_state_consumer.multi.short}
 ///
-/// ### Using Multiple View-State Notifiers
+/// {@template provider_kit.view_state_consumer.multi.provider.short}
 ///
-/// Use [ViewStateConsumer.multi] when the UI depends on multiple
-/// view-state notifiers. Their values are read through `.watch` and
-/// automatically tracked by ProviderKit.
+/// #### Resolving View-State Listenables from Provider
+///
+/// When view-state listenables are exposed through providers, use `of<T>()`
+/// inside the `listenables` callback to resolve and watch them.
+///
+/// This also tracks the provider dependencies. When a provider supplies a
+/// different listenable, the `listenables` callback is re-evaluated to resolve
+/// the listenables again.
 ///
 /// ```dart
 /// ViewStateConsumer.multi(
 ///   listenables: () => (
-///     user: userNotifier.watch,
-///     profile: profileNotifier.watch,
+///     user: of<UserNotifier>().watch,
+///     profile: of<ProfileNotifier>().watch,
 ///   ),
 ///   dataBuilder: (context, state, child) {
 ///     return Column(
@@ -87,26 +68,11 @@ part 'view_state_consumer_of.dart';
 /// );
 /// ```
 ///
-/// The data builder and data listener are invoked only when all watched
-/// view-state notifiers are in [DataState]. The combined value returned by
-/// [listenables] is passed unchanged to both callbacks, preserving its original
-/// type. Each value is a [ViewState], and its `.data` getter provides the
-/// underlying data.
-///
-/// See [ViewStateConsumer.multi] for details on building UI and handling
-/// callbacks for multiple view-state notifiers.
-///
-/// ### Message localization
-///
-/// Messages in loading and empty states, and error messages, can be plain text
-/// or localization keys. Configure `ViewStateWidgetsProvider.messageResolver`
-/// to resolve these messages into localized text. ProviderKit resolves them
-/// before passing them to the corresponding builder or listener callback. If
-/// no resolver handles a message, the original message is used. Resolving
-/// messages does not modify the stored view state or its original error
-/// information.
 /// {@endtemplate}
+///
+/// {@macro change_notifier_kit.view_state_consumer.message_localization}
 abstract class ViewStateConsumer<T> extends StatefulWidget {
+  @internal
   const ViewStateConsumer.base({
     super.key,
     required this.dataBuilder,
@@ -124,257 +90,114 @@ abstract class ViewStateConsumer<T> extends StatefulWidget {
     this.child,
   });
 
-  /// {@macro provider_kit.view_state.initial_builder}
-  final InitialStateBuilder? initialBuilder;
+  /// {@macro change_notifier_kit.view_state.initial_builder}
+  final core.InitialStateBuilder? initialBuilder;
 
-  /// {@macro provider_kit.view_state.loading_builder}
-  final LoadingStateBuilder? loadingBuilder;
+  /// {@macro change_notifier_kit.view_state.loading_builder}
+  final core.LoadingStateBuilder? loadingBuilder;
 
-  /// {@macro provider_kit.view_state.empty_builder}
-  final EmptyStateBuilder? emptyBuilder;
+  /// {@macro change_notifier_kit.view_state.empty_builder}
+  final core.EmptyStateBuilder? emptyBuilder;
 
-  /// {@macro provider_kit.view_state.error_builder}
-  final ErrorStateBuilder? errorBuilder;
+  /// {@macro change_notifier_kit.view_state.error_builder}
+  final core.ErrorStateBuilder? errorBuilder;
 
-  /// {@macro provider_kit.view_state.data_builder}
-  final DataStateBuilder<T> dataBuilder;
+  /// {@macro change_notifier_kit.view_state.data_builder}
+  final core.DataStateBuilder<T> dataBuilder;
 
-  /// {@macro provider_kit.view_state.initial_listener}
-  final InitialStateListener? initialStateListener;
+  /// {@macro change_notifier_kit.view_state.initial_listener}
+  final core.InitialStateListener? initialStateListener;
 
-  /// {@macro provider_kit.view_state.loading_listener}
-  final LoadingStateListener? loadingStateListener;
+  /// {@macro change_notifier_kit.view_state.loading_listener}
+  final core.LoadingStateListener? loadingStateListener;
 
-  /// {@macro provider_kit.view_state.empty_listener}
-  final EmptyStateListener? emptyStateListener;
+  /// {@macro change_notifier_kit.view_state.empty_listener}
+  final core.EmptyStateListener? emptyStateListener;
 
-  /// {@macro provider_kit.view_state.error_listener}
-  final ErrorStateListener? errorStateListener;
+  /// {@macro change_notifier_kit.view_state.error_listener}
+  final core.ErrorStateListener? errorStateListener;
 
-  /// {@macro provider_kit.view_state.data_listener}
-  final DataStateListener<T>? dataStateListener;
+  /// {@macro change_notifier_kit.view_state.data_listener}
+  final core.DataStateListener<T>? dataStateListener;
 
-  /// {@macro provider_kit.state_listener.call_listener_on_init}
+  /// {@macro change_notifier_kit.state_listener.call_listener_on_init}
   final bool callListenerOnInit;
 
-  /// {@macro provider_kit.view_state.is_sliver}
+  /// {@macro change_notifier_kit.view_state.is_sliver}
   final bool isSliver;
 
-  /// {@macro provider_kit.view_state_builder.child}
+  /// {@macro change_notifier_kit.view_state_builder.child}
   final Widget? child;
 
-  /// {@macro provider_kit.view_state_consumer}
-  ///
-  /// Listens to the supplied [ViewStateNotifier] and builds the corresponding UI.
+  /// {@macro change_notifier_kit.view_state_consumer}
+  /// {@macro provider_kit.view_state_consumer.of}
+  /// {@macro change_notifier_kit.view_state_consumer.multi.short}
+  /// {@macro provider_kit.view_state_consumer.multi.provider.short}
+  /// {@macro change_notifier_kit.view_state_consumer.message_localization}
   const factory ViewStateConsumer({
     Key? key,
-    required ViewStateNotifier<T> listenable,
-    required DataStateBuilder<T> dataBuilder,
-    InitialStateBuilder? initialBuilder,
-    LoadingStateBuilder? loadingBuilder,
-    EmptyStateBuilder? emptyBuilder,
-    ErrorStateBuilder? errorBuilder,
-    InitialStateListener? initialStateListener,
-    LoadingStateListener? loadingStateListener,
-    EmptyStateListener? emptyStateListener,
-    ErrorStateListener? errorStateListener,
-    DataStateListener<T>? dataStateListener,
-    RebuildWhen<ViewState<T>>? rebuildWhen,
-    ListenWhen<ViewState<T>>? listenWhen,
+    required core.ViewStateListenable<T> listenable,
+    required core.DataStateBuilder<T> dataBuilder,
+    core.InitialStateBuilder? initialBuilder,
+    core.LoadingStateBuilder? loadingBuilder,
+    core.EmptyStateBuilder? emptyBuilder,
+    core.ErrorStateBuilder? errorBuilder,
+    core.InitialStateListener? initialStateListener,
+    core.LoadingStateListener? loadingStateListener,
+    core.EmptyStateListener? emptyStateListener,
+    core.ErrorStateListener? errorStateListener,
+    core.DataStateListener<T>? dataStateListener,
+    core.RebuildWhen<core.ViewState<T>>? rebuildWhen,
+    core.ListenWhen<core.ViewState<T>>? listenWhen,
     bool callListenerOnInit,
     bool isSliver,
     Widget? child,
   }) = _ViewStateConsumer<T>;
 
-  /// {@template provider_kit.multi_view_state_consumer.description}
-  /// A widget that builds its UI and listens to multiple view-state notifiers
-  /// using their combined ViewState.
-  /// {@endtemplate}
+  /// {@macro change_notifier_kit.view_state_consumer.description}
   ///
-  /// {@macro provider_kit.multi_view_state.listenables_param}
+  /// {@macro change_notifier_kit.multi_view_state.listenables_param}
   ///
-  /// {@macro provider_kit.multi_view_state.aggregation}
+  /// {@macro change_notifier_kit.multi_view_state.aggregation}
   ///
-  /// {@template provider_kit.multi_view_state_consumer.details}
+  /// {@macro change_notifier_kit.view_state_consumer.details}
   ///
-  /// ### Parameters
-  ///
-  /// - **[listenables]** — Builds the combined state from one or more view-state
-  ///   notifiers through `.watch`.
-  /// - **[initialBuilder]** — Builds the UI for the initial state. Receives the
-  ///   context.
-  /// - **[loadingBuilder]** — Builds the UI for the loading state. Receives the
-  ///   context and `LoadingStateDetails` (message and progress).
-  /// - **[emptyBuilder]** — Builds the UI for the empty state. Receives the
-  ///   context and `EmptyStateDetails` (message).
-  /// - **[errorBuilder]** — Builds the UI for the error state. Receives the
-  ///   context and `ErrorStateDetails` (error information, original error, stack
-  ///   trace, and optional retry callback). The retry callback retries all
-  ///   errored notifiers that support retrying.
-  /// - **[dataBuilder]** — Builds the UI when all watched notifiers are in
-  ///   [DataState]. Receives the context, the combined value returned by
-  ///   [listenables], and the optional [child].
-  /// - **[initialStateListener]** — Handles the combined initial state and
-  ///   receives the context.
-  /// - **[loadingStateListener]** — Handles the combined loading state. Receives
-  ///   the context and `LoadingStateDetails` (first loading message and average
-  ///   of available progress values).
-  /// - **[emptyStateListener]** — Handles the combined empty state. Receives the
-  ///   context and `EmptyStateDetails` (first empty-state message).
-  /// - **[errorStateListener]** — Handles the combined error state. Receives the
-  ///   context and `ErrorStateDetails` (error information, original error, stack
-  ///   trace, and optional retry callback).
-  /// - **[dataStateListener]** — Handles the combined data state. Receives the
-  ///   context and the exact value returned by [listenables].
-  /// - **[rebuildWhen]** — Controls whether the widget rebuilds when the
-  ///   combined state changes.
-  /// - **[listenWhen]** — Controls whether the listener is called when the
-  ///   combined state changes.
-  /// - **[callListenerOnInit]** — Determines whether the listener is called
-  ///   after initialization.
-  /// - **[isSliver]** — Whether the default state widgets from
-  ///   `ViewStateWidgetsProvider` should use sliver-compatible layouts.
-  ///   Defaults to `false`.
-  /// - **[child]** — An optional prebuilt widget passed to [dataBuilder] for
-  ///   reuse.
-  ///
-  /// **Note:** If a builder for a particular state is not provided, ProviderKit
-  /// uses the corresponding default widget from [ViewStateWidgetsProvider].
-  ///
-  /// ### Usage
-  ///
-  /// A record can be used when combining view-state notifiers of different types:
-  ///
-  /// ```dart
-  /// ViewStateConsumer.multi(
-  ///   listenables: () => (
-  ///     user: userNotifier.watch,
-  ///     profile: profileNotifier.watch,
-  ///     settings: settingsNotifier.watch,
-  ///   ),
-  ///   dataBuilder: (context, state, child) {
-  ///     return Column(
-  ///       children: [
-  ///         Text(state.user.data.toString()),
-  ///         Text(state.profile.data.toString()),
-  ///         Text(state.settings.data.toString()),
-  ///       ],
-  ///     );
-  ///   },
-  ///   dataStateListener: (context, state) {
-  ///     // Handle the combined data state.
-  ///   },
-  /// );
-  /// ```
-  ///
-  /// A list can be used when the combined state should be a list:
-  ///
-  /// ```dart
-  /// ViewStateConsumer.multi(
-  ///   listenables: () => [
-  ///     firstNotifier.watch,
-  ///     secondNotifier.watch,
-  ///   ],
-  ///   dataBuilder: (context, state, child) {
-  ///     return Column(
-  ///       children: state
-  ///           .map((value) => Text(value.toString()))
-  ///           .toList(),
-  ///     );
-  ///   },
-  ///   dataStateListener: (context, state) {
-  ///     // Handle the combined list.
-  ///   },
-  /// );
-  /// ```
-  ///
-  /// A custom object can be used when you want a dedicated combined state type:
-  ///
-  /// ```dart
-  /// ViewStateConsumer.multi(
-  ///   listenables: () => CombinedState(
-  ///     user: userNotifier.watch,
-  ///     profile: profileNotifier.watch,
-  ///   ),
-  ///   dataBuilder: (context, state, child) {
-  ///     return Text(state.user.data.toString());
-  ///   },
-  ///   dataStateListener: (context, state) {
-  ///     // Handle the combined state.
-  ///   },
-  /// );
-  /// ```
-  /// ### Resolving Listenables from Provider
-  ///
-  /// When listenables are exposed through providers from the `provider`
-  /// package, use `of<T>().watch` inside the `listenables` callback to
-  /// resolve and watch them.
-  ///
-  /// This also tracks the provider dependency, so the collection is
-  /// re-evaluated when the provider dependency changes, such as when
-  /// a provider supplies a different notifier.
-  ///
-  /// ```dart
-  /// ViewStateListener.multi(
-  ///   listenables: () => (
-  ///     user: of<UserNotifier>().watch,
-  ///     profile: of<ProfilesNotifier>().watch,
-  ///   ),
-  ///   dataBuilder: (context, state, child) {
-  ///     return Text(state.user.data.toString());
-  ///   },
-  ///   dataStateListener: (context, state) {
-  ///     // state.user.data
-  ///     // state.profile.data
-  ///   },
-  ///   child: const MyPage(),
-  /// );
-  /// ```
-  /// {@endtemplate}
+  /// {@macro provider_kit.view_state_consumer.multi.provider.short}
   const factory ViewStateConsumer.multi({
     Key? key,
-    required MultiStateListenables<T> listenables,
-    required DataStateBuilder<T> dataBuilder,
-    InitialStateBuilder? initialBuilder,
-    LoadingStateBuilder? loadingBuilder,
-    EmptyStateBuilder? emptyBuilder,
-    ErrorStateBuilder? errorBuilder,
-    InitialStateListener? initialStateListener,
-    LoadingStateListener? loadingStateListener,
-    EmptyStateListener? emptyStateListener,
-    ErrorStateListener? errorStateListener,
-    DataStateListener<T>? dataStateListener,
-    RebuildWhen<T>? rebuildWhen,
-    ListenWhen<T>? listenWhen,
+    required core.MultiStateListenables<T> listenables,
+    required core.DataStateBuilder<T> dataBuilder,
+    core.InitialStateBuilder? initialBuilder,
+    core.LoadingStateBuilder? loadingBuilder,
+    core.EmptyStateBuilder? emptyBuilder,
+    core.ErrorStateBuilder? errorBuilder,
+    core.InitialStateListener? initialStateListener,
+    core.LoadingStateListener? loadingStateListener,
+    core.EmptyStateListener? emptyStateListener,
+    core.ErrorStateListener? errorStateListener,
+    core.DataStateListener<T>? dataStateListener,
+    core.RebuildWhen<T>? rebuildWhen,
+    core.ListenWhen<T>? listenWhen,
     bool callListenerOnInit,
     bool isSliver,
     Widget? child,
   }) = _MultiViewStateConsumer<T>;
 
-  /// {@macro provider_kit.view_state_widget.of}
-  ///
-  /// ```dart
-  /// ViewStateConsumer.of<MyViewStateNotifier, User>(
-  ///   dataBuilder: (context, user, child) => Text(user.name),
-  ///   dataStateListener: (context, user) {
-  ///     // Handle the data state.
-  ///   },
-  /// )
-  /// ```
-  static ViewStateConsumer<T> of<P extends ViewStateNotifier<T>, T>({
+  /// {@macro provider_kit.view_state_consumer.of}
+  static ViewStateConsumer<T> of<P extends core.ViewStateListenable<T>, T>({
     Key? key,
-    required DataStateBuilder<T> dataBuilder,
-    InitialStateBuilder? initialBuilder,
-    LoadingStateBuilder? loadingBuilder,
-    EmptyStateBuilder? emptyBuilder,
-    ErrorStateBuilder? errorBuilder,
-    InitialStateListener? initialStateListener,
-    LoadingStateListener? loadingStateListener,
-    EmptyStateListener? emptyStateListener,
-    ErrorStateListener? errorStateListener,
-    DataStateListener<T>? dataStateListener,
-    RebuildWhen<ViewState<T>>? rebuildWhen,
-    ListenWhen<ViewState<T>>? listenWhen,
+    required core.DataStateBuilder<T> dataBuilder,
+    core.InitialStateBuilder? initialBuilder,
+    core.LoadingStateBuilder? loadingBuilder,
+    core.EmptyStateBuilder? emptyBuilder,
+    core.ErrorStateBuilder? errorBuilder,
+    core.InitialStateListener? initialStateListener,
+    core.LoadingStateListener? loadingStateListener,
+    core.EmptyStateListener? emptyStateListener,
+    core.ErrorStateListener? errorStateListener,
+    core.DataStateListener<T>? dataStateListener,
+    core.RebuildWhen<core.ViewState<T>>? rebuildWhen,
+    core.ListenWhen<core.ViewState<T>>? listenWhen,
     bool callListenerOnInit = false,
     bool isSliver = false,
     Widget? child,
@@ -405,58 +228,61 @@ abstract class ViewStateConsumer<T> extends StatefulWidget {
 
     properties
       ..add(
-        ObjectFlagProperty<InitialStateBuilder?>.has(
+        ObjectFlagProperty<core.InitialStateBuilder?>.has(
           'initialBuilder',
           initialBuilder,
         ),
       )
       ..add(
-        ObjectFlagProperty<LoadingStateBuilder?>.has(
+        ObjectFlagProperty<core.LoadingStateBuilder?>.has(
           'loadingBuilder',
           loadingBuilder,
         ),
       )
       ..add(
-        ObjectFlagProperty<EmptyStateBuilder?>.has(
+        ObjectFlagProperty<core.EmptyStateBuilder?>.has(
           'emptyBuilder',
           emptyBuilder,
         ),
       )
       ..add(
-        ObjectFlagProperty<ErrorStateBuilder?>.has(
+        ObjectFlagProperty<core.ErrorStateBuilder?>.has(
           'errorBuilder',
           errorBuilder,
         ),
       )
       ..add(
-        ObjectFlagProperty<DataStateBuilder<T>>.has('dataBuilder', dataBuilder),
+        ObjectFlagProperty<core.DataStateBuilder<T>>.has(
+          'dataBuilder',
+          dataBuilder,
+        ),
       )
       ..add(
-        ObjectFlagProperty<InitialStateListener?>.has(
+        ObjectFlagProperty<core.InitialStateListener?>.has(
           'initialStateListener',
           initialStateListener,
         ),
       )
       ..add(
-        ObjectFlagProperty<LoadingStateListener?>.has(
+        ObjectFlagProperty<core.LoadingStateListener?>.has(
           'loadingStateListener',
           loadingStateListener,
         ),
       )
       ..add(
-        ObjectFlagProperty<EmptyStateListener?>.has(
+        ObjectFlagProperty<core.EmptyStateListener?>.has(
           'emptyStateListener',
           emptyStateListener,
         ),
       )
       ..add(
-        ObjectFlagProperty<ErrorStateListener?>.has(
+        ObjectFlagProperty<core.ErrorStateListener?>.has(
           'errorStateListener',
           errorStateListener,
         ),
       )
       ..add(
-        ObjectFlagProperty<DataStateListener<T>?>.has(
+        ObjectFlagProperty<core.DataStateListener<T>?>.has(
           'dataStateListener',
           dataStateListener,
         ),

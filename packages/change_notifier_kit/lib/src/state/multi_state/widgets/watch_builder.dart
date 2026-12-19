@@ -81,9 +81,8 @@ class WatchBuilder extends StatefulWidget {
 
 /// State implementation for [WatchBuilder].
 ///
-/// The builder itself is executed inside the dependency collector. The
-/// collected dependencies are then synchronized with the current
-/// subscriptions.
+/// The builder is executed inside the dependency collector. The collected
+/// state dependencies are then synchronized with the active subscriptions.
 ///
 /// When any subscribed dependency changes, the widget schedules a rebuild.
 /// The builder is executed again during that rebuild, allowing the dependency
@@ -102,6 +101,7 @@ class _WatchBuilderState extends State<WatchBuilder> {
     );
   }
 
+  /// Schedules a rebuild when a subscribed state dependency changes.
   void _handleDependencyChange() {
     if (!mounted) {
       return;
@@ -115,17 +115,31 @@ class _WatchBuilderState extends State<WatchBuilder> {
 
   @override
   Widget build(BuildContext context) {
+    const String missingDependencyDiagnostic =
+        'WatchBuilder requires at least one dependency.\n\n'
+        'Use `.watch` to observe a StateListenable, or resolve a '
+        'dependency through a supported integration.';
+
     final _DependencyCollection<Widget> collection =
         _DependencyTracker.collect<Widget>(
           context,
           () => widget.builder(context, widget.child),
           widgetName: 'WatchBuilder',
+          missingDependencyDiagnostic: missingDependencyDiagnostic,
         );
 
+    assert(
+      collection.dependencies.isNotEmpty ||
+          collection.resolvedDependencies.isNotEmpty,
+      missingDependencyDiagnostic,
+    );
+
+    // Synchronize StateListenable subscriptions.
     _dependencySubscription.sync(collection.dependencies);
 
-    for (final dependency in collection.providerDependencies.values) {
-      dependency.dependOn(context);
+    // Register dependencies resolved through integrations.
+    for (final dependency in collection.resolvedDependencies.values) {
+      dependency.registerDependency(context);
     }
 
     return collection.value;

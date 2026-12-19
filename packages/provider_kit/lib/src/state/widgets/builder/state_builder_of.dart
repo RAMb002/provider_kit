@@ -1,15 +1,15 @@
+
 part of 'state_builder.dart';
 
-/// Private implementation of [StateBuilder.of].
+/// Provider.of-style implementation.
 ///
-/// Resolves the [StateListenable] from the widget tree.
-class _StateBuilderOf<P extends StateListenable<T>, T>
+/// Resolves a Provider-managed [core.StateListenable] directly.
+class _StateBuilderOf<P extends core.StateListenable<T>, T>
     extends _CallbackStateBuilderBase<P, T> {
   const _StateBuilderOf({
     super.key,
     required super.builder,
-    super.selector,
     super.rebuildWhen,
     super.child,
-  }) : super(listenable: null);
+  });
 }

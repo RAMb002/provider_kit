@@ -3,42 +3,42 @@ part of '../../../state/multi_state/multi_state.dart';
 /// {@template change_notifier_kit.multi_view_state.aggregation}
 /// ### State priority
 ///
-/// The widget evaluates the states of the watched view-state notifiers using
+/// The widget evaluates the states of the watched view-state listenables using
 /// the following priority:
 ///
-/// 1. **Error** — when any view-state notifier is in [ErrorState].
-/// 2. **Initial** — when no error exists and any view-state notifier is in
+/// 1. **Error** — when any view-state listenable is in [ErrorState].
+/// 2. **Initial** — when no error exists and any view-state listenable is in
 ///    [InitialState].
 /// 3. **Loading** — when no error or initial state exists and any view-state
-///    notifier is in [LoadingState].
+///    listenable is in [LoadingState].
 /// 4. **Empty** — when no error, initial, or loading state exists and any
-///    view-state notifier is in [EmptyState].
+///    view-state listenable is in [EmptyState].
 /// 5. **Data** — when none of the above conditions applies.
 ///
 /// ### Empty state
 ///
-/// A view-state notifier can expose [EmptyState] when its data represents an
+/// A [ViewStateListenable] can expose [EmptyState] when its data represents an
 /// empty [Iterable] result.
 ///
-/// If any watched view-state notifier is in [EmptyState], the combined state
+/// If any watched view-state listenable is in [EmptyState], the combined state
 /// is [EmptyState]. This guarantees that the data callback is only invoked when
-/// all watched view-state notifiers are in [DataState].
+/// all watched view-state listenables are in [DataState].
 ///
-/// ### Multiple view-state notifiers in the same state
+/// ### Multiple view-state listenables in the same state
 ///
-/// When multiple view-state notifiers are in the same view-state, the first
-/// matching notifier determines the details passed to the corresponding
-/// callback. Notifiers are considered in the order they are accessed through
+/// When multiple view-state listenables are in the same view-state, the first
+/// matching listenable determines the details passed to the corresponding
+/// callback. Listenables are considered in the order they are accessed through
 /// `.watch`.
 ///
 /// This applies to [ErrorState], [LoadingState], and [EmptyState].
 ///
-/// For example, when multiple view-state notifiers are loading, the loading
-/// message from the first notifier is used. Likewise, the first notifier in
+/// For example, when multiple view-state listenables are loading, the loading
+/// message from the first listenable is used. Likewise, the first listenable in
 /// the error or empty state determines the details passed to its callback.
 ///
 /// When the retry callback is invoked, it retries every watched view-state
-/// notifier that is currently in [ErrorState] and has a retry operation
+/// listenable that is currently in [ErrorState] and has a retry operation
 /// available.
 ///
 /// ### Loading progress
@@ -48,72 +48,70 @@ part of '../../../state/multi_state/multi_state.dart';
 ///
 /// ### Combined Data state
 ///
-/// The data callback is invoked only when all watched view-state notifiers are in
-/// [DataState]. The combined value returned by [listenables] is passed unchanged
-/// to the callback, preserving its original type. Each value is a [ViewState],
-/// and its `.data` getter provides the underlying data.
+/// The data callback is invoked only when all watched view-state listenables are
+/// in [DataState]. The combined value returned by [listenables] is passed
+/// unchanged to the callback, preserving its original type. Each value is a
+/// [ViewState], and its `.data` getter provides the underlying data.
 ///
 /// ### Change detection
 ///
 /// Multi View State widgets do not react to every notification from a watched
-/// view-state notifier. A listener or builder is processed only when the
-/// combined ViewState exposed by the widget changes.
+/// view-state listenable. A listener or builder is processed only when the
+/// combined [ViewState] exposed by the widget changes.
 ///
-/// ChangeNotifierKit compares the previous and current combined state according to
-/// the aggregated state:
+/// The previous and current combined states are compared according to the
+/// aggregated state:
 ///
 /// - **Error** — a change is detected when the error information from the
-///   first view-state notifier accessed through [listenables] that is in
-///   [ErrorState] changes, or when the set of view-state notifiers with an
+///   first view-state listenable accessed through [listenables] that is in
+///   [ErrorState] changes, or when the set of view-state listenables with an
 ///   available retry operation changes.
 /// - **Initial** — a change is detected when the combined state enters
 ///   [InitialState]. Repeated [InitialState] values do not trigger the listener
 ///   or builder.
 /// - **Loading** — a change is detected when the loading message from the
-///   first view-state notifier accessed through [listenables] that is in [LoadingState] changes, or when
-///   the aggregated loading progress changes.
+///   first view-state listenable accessed through [listenables] that is in
+///   [LoadingState] changes, or when the aggregated loading progress changes.
 /// - **Empty** — a change is detected when the empty-state message changes
-///   or when the ordered list of notifiers with an available refresh
+///   or when the ordered list of listenables with an available refresh
 ///   operation changes.
 /// - **Data** — a change is detected when the combined value returned by
 ///   [listenables] changes.
 ///
-/// View-state notifiers are considered in the order in which they are accessed
-/// through `.watch`.
+/// View-state listenables are considered in the order in which they are
+/// accessed through `.watch`.
 ///
-/// A notification from a view-state notifier does not trigger the listener or
-/// builder when it does not change the combined state exposed by Multi View
-/// State.
+/// A notification from a view-state listenable does not trigger the listener
+/// or builder when it does not change the combined state exposed by the
+/// widget.
 ///
-/// For example, when multiple view-state notifiers are in [LoadingState], changing the
-/// message of a later loading notifier does not trigger the listener or builder
-/// if the first loading notifier's message and the aggregated loading progress
-/// remain unchanged.
+/// For example, when multiple view-state listenables are in [LoadingState],
+/// changing the message of a later loading listenable does not trigger the
+/// listener or builder if the first loading listenable's message and the
+/// aggregated loading progress remain unchanged.
 ///
-/// After ChangeNotifierKit detects a combined-state change, `listenWhen` and
-/// `rebuildWhen` are evaluated as additional user-defined filters.
+/// After a combined-state change is detected, `listenWhen` and `rebuildWhen`
+/// are evaluated as additional user-defined filters.
 /// {@endtemplate}
 
 @internal
 final class MultiViewStateUtils {
   static MultiViewStateAggregate _aggregate(
-    List<ViewStateNotifier<dynamic>> listenables,
+    List<ViewStateListenable<dynamic>> listenables,
   ) {
     ErrorState<dynamic>? firstErrorState;
     LoadingState<dynamic>? firstLoadingState;
     EmptyState<dynamic>? firstEmptyState;
 
-    final List<ViewStateNotifier<dynamic>> retryableListenables =
-        <ViewStateNotifier<dynamic>>[];
-    final List<ViewStateNotifier<dynamic>> refreshableListenables =
-        <ViewStateNotifier<dynamic>>[];
+    final List<ViewStateListenable<dynamic>> retryableListenables = [];
+    final List<ViewStateListenable<dynamic>> refreshableListenables = [];
 
     bool hasInitialState = false;
 
     double loadingProgressTotal = 0.0;
     int loadingProgressCount = 0;
 
-    for (final ViewStateNotifier<dynamic> listenable in listenables) {
+    for (final ViewStateListenable<dynamic> listenable in listenables) {
       final ViewState<dynamic> state = listenable.state;
 
       if (state is ErrorState<dynamic>) {
@@ -191,7 +189,7 @@ final class MultiViewStateUtils {
   }
 
   static VoidCallback? _createRetryCallback(
-    List<ViewStateNotifier<dynamic>> listenables,
+    List<ViewStateListenable<dynamic>> listenables,
   ) {
     return _createStateActionCallback(
       listenables: listenables,
@@ -205,7 +203,7 @@ final class MultiViewStateUtils {
   }
 
   static VoidCallback? _createRefreshCallback(
-    List<ViewStateNotifier<dynamic>> listenables,
+    List<ViewStateListenable<dynamic>> listenables,
   ) {
     return _createStateActionCallback(
       listenables: listenables,
@@ -219,12 +217,12 @@ final class MultiViewStateUtils {
   }
 
   static VoidCallback? _createStateActionCallback({
-    required List<ViewStateNotifier<dynamic>> listenables,
+    required List<ViewStateListenable<dynamic>> listenables,
     required bool Function(ViewState<dynamic> state) matchesState,
     required VoidCallback? Function(ViewState<dynamic> state) getStateCallback,
     required String callbackErrorMessage,
   }) {
-    bool canPerformAction(ViewStateNotifier<dynamic> listenable) {
+    bool canPerformAction(ViewStateListenable<dynamic> listenable) {
       final state = listenable.state;
 
       return matchesState(state) &&
@@ -237,7 +235,7 @@ final class MultiViewStateUtils {
     }
 
     return () {
-      for (final ViewStateNotifier<dynamic> listenable in listenables) {
+      for (final ViewStateListenable<dynamic> listenable in listenables) {
         final state = listenable.state;
 
         if (!matchesState(state)) {
@@ -255,7 +253,7 @@ final class MultiViewStateUtils {
               stackTrace,
               message:
                   '$callbackErrorMessage '
-                  'Notifier: ${listenable.runtimeType}; '
+                  'ViewStateListenable: ${listenable.runtimeType}; '
                   'state: ${state.runtimeType}.',
             );
           }
@@ -269,7 +267,7 @@ final class MultiViewStateUtils {
   static void handleListener<T>(
     BuildContext context,
     T state,
-    MultiViewStateAggregate aggregate,
+    MultiViewStateAggregateSnapshot aggregate,
     ErrorStateListener? errorStateListener,
     InitialStateListener? initialStateListener,
     LoadingStateListener? loadingStateListener,
@@ -277,10 +275,8 @@ final class MultiViewStateUtils {
     DataStateListener<T>? dataStateListener,
   ) {
     switch (aggregate.status) {
-      case MultiViewStateStatus.error:
-        final VoidCallback? onRetry = _createRetryCallback(
-          aggregate.retryableListenables ?? const [],
-        );
+      case MultiViewStateAggregateStatus.error:
+        final VoidCallback? onRetry = aggregate.onRetry;
 
         final errorDetails = ErrorStateDetails(
           errorInfo: ViewStateWidgetUtils.resolveErrorInfo(
@@ -294,20 +290,18 @@ final class MultiViewStateUtils {
 
         errorStateListener?.call(context, errorDetails);
 
-      case MultiViewStateStatus.initial:
+      case MultiViewStateAggregateStatus.initial:
         initialStateListener?.call(context);
 
-      case MultiViewStateStatus.loading:
+      case MultiViewStateAggregateStatus.loading:
         final loadingDetails = LoadingStateDetails(
           message: context.resolveViewStateMessage(aggregate.loadingMessage),
           progress: aggregate.loadingProgress,
         );
         loadingStateListener?.call(context, loadingDetails);
 
-      case MultiViewStateStatus.empty:
-        final onRefresh = _createRefreshCallback(
-          aggregate.refreshableListenables ?? const [],
-        );
+      case MultiViewStateAggregateStatus.empty:
+        final VoidCallback? onRefresh = aggregate.onRefresh;
 
         final emptyStateDetails = EmptyStateDetails(
           message: context.resolveViewStateMessage(aggregate.emptyMessage),
@@ -316,14 +310,14 @@ final class MultiViewStateUtils {
 
         emptyStateListener?.call(context, emptyStateDetails);
 
-      case MultiViewStateStatus.data:
+      case MultiViewStateAggregateStatus.data:
         dataStateListener?.call(context, state);
     }
   }
 
   static Widget handleBuilder<T>(
     T state,
-    MultiViewStateAggregate aggregate,
+    MultiViewStateAggregateSnapshot aggregate,
     ErrorStateBuilder? errorBuilder,
     BuildContext context,
     bool isSliver,
@@ -334,17 +328,17 @@ final class MultiViewStateUtils {
     Widget? child,
   ) {
     switch (aggregate.status) {
-      case MultiViewStateStatus.error:
+      case MultiViewStateAggregateStatus.error:
         return _buildErrorWidget(aggregate, errorBuilder, context, isSliver);
 
-      case MultiViewStateStatus.initial:
+      case MultiViewStateAggregateStatus.initial:
         return ViewStateWidgetUtils.buildInitialWidget(
           context,
           initialBuilder,
           isSliver,
         );
 
-      case MultiViewStateStatus.loading:
+      case MultiViewStateAggregateStatus.loading:
         return ViewStateWidgetUtils.buildLoadingWidget(
           context,
           loadingBuilder,
@@ -353,27 +347,24 @@ final class MultiViewStateUtils {
           isSliver,
         );
 
-      case MultiViewStateStatus.empty:
+      case MultiViewStateAggregateStatus.empty:
         return _buildEmptyWidget(aggregate, emptyBuilder, context, isSliver);
 
-      case MultiViewStateStatus.data:
+      case MultiViewStateAggregateStatus.data:
         return dataBuilder(context, state, child);
     }
   }
 
   static Widget _buildEmptyWidget(
-    MultiViewStateAggregate aggregate,
+    MultiViewStateAggregateSnapshot aggregate,
     EmptyStateBuilder? emptyBuilder,
     BuildContext context,
     bool isSliver,
   ) {
-    final VoidCallback? onRefresh = _createRefreshCallback(
-      aggregate.refreshableListenables ?? const [],
-    );
 
     final details = EmptyStateDetails(
       message: context.resolveViewStateMessage(aggregate.emptyMessage),
-      onRefresh: onRefresh,
+      onRefresh: aggregate.onRefresh,
     );
 
     return emptyBuilder?.call(context, details) ??
@@ -381,15 +372,11 @@ final class MultiViewStateUtils {
   }
 
   static Widget _buildErrorWidget(
-    MultiViewStateAggregate aggregate,
+    MultiViewStateAggregateSnapshot aggregate,
     ErrorStateBuilder? errorBuilder,
     BuildContext context,
     bool isSliver,
   ) {
-    final VoidCallback? onRetry = _createRetryCallback(
-      aggregate.retryableListenables ?? const [],
-    );
-
     final details = ErrorStateDetails(
       errorInfo: ViewStateWidgetUtils.resolveErrorInfo(
         context,
@@ -397,7 +384,7 @@ final class MultiViewStateUtils {
       ),
       error: aggregate.error!,
       stackTrace: aggregate.stackTrace!,
-      onRetry: onRetry,
+      onRetry: aggregate.onRetry,
     );
 
     return errorBuilder?.call(context, details) ??

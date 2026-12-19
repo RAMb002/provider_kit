@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart';
 /// including their multi-state variants.
 ///
 /// The [message] is resolved using the configured
-/// `ViewStateWidgetsProvider.messageResolver` before being passed to
+/// `ViewStateWidgetDefaults.messageResolver` before being passed to
 /// widget callbacks. If no resolver handles the message, the original
 /// message is retained.
 @immutable
@@ -31,7 +31,7 @@ final class LoadingStateDetails {
 /// including their multi-state variants.
 ///
 /// The [message] is resolved using the configured
-/// `ViewStateWidgetsProvider.messageResolver` before being passed to
+/// `ViewStateWidgetDefaults.messageResolver` before being passed to
 /// widget callbacks. If no resolver handles the message, the original
 /// message is retained.
 ///
@@ -77,7 +77,7 @@ final class ErrorStateDetails {
   /// The error information prepared for display.
   ///
   /// The message is resolved using the configured
-  /// `ViewStateWidgetsProvider.messageResolver`, while the original
+  /// `ViewStateWidgetDefaults.messageResolver`, while the original
   /// error code is preserved.
   final ErrorInfo errorInfo;
 

@@ -12,6 +12,8 @@ part of '../../../state/multi_state/multi_state.dart';
 /// while [MultiViewStateAggregate] represents the observable Error, Initial,
 /// Loading, and Empty state information.
 ///
+/// Dependencies resolved through integration-specific helpers are tracked
+/// independently from the listenables collected through `.watch`.
 @internal
 final class MultiViewStateEngine<T> extends StatefulWidget {
   const MultiViewStateEngine({
@@ -24,10 +26,12 @@ final class MultiViewStateEngine<T> extends StatefulWidget {
     this.rebuildWhen,
     this.callListenerOnInit = false,
     this.child,
+    this.missingDependencyDiagnostic,
   });
 
   /// Produces the combined state and declares dependencies through `.watch`.
-  /// Provider-owned listenables can also be resolved through `of<P>()`.
+  /// Dependencies resolved through supported integrations are tracked
+  /// alongside the watched listenables.
   final MultiStateListenables<T> listenables;
 
   /// Receives the current combined state and aggregated View State when a
@@ -54,6 +58,9 @@ final class MultiViewStateEngine<T> extends StatefulWidget {
   /// Name of the public widget using this private implementation.
   final String widgetName;
 
+  /// {@macro change_notifier_kit.multi_state.missing_dependency_diagnostic}
+  final String? missingDependencyDiagnostic;
+
   @override
   State<MultiViewStateEngine<T>> createState() =>
       _MultiViewStateEngineState<T>();
@@ -70,7 +77,7 @@ class _MultiViewStateEngineState<T> extends State<MultiViewStateEngine<T>> {
   ///
   /// Their order is preserved because the first matching listenable determines
   /// Error, Loading, and Empty details.
-  late List<ViewStateNotifier<dynamic>> _listenables;
+  late List<ViewStateListenable<dynamic>> _listenables;
 
   /// Latest aggregated View State snapshot.
   late MultiViewStateAggregate _currentAggregate;
@@ -78,7 +85,10 @@ class _MultiViewStateEngineState<T> extends State<MultiViewStateEngine<T>> {
   @override
   void initState() {
     super.initState();
-    _core = _MultiStateCore<T>(onDependencyChange: _handleChange);
+    _core = _MultiStateCore<T>(
+      onDependencyChange: _handleChange,
+      missingDependencyDiagnostic: widget.missingDependencyDiagnostic,
+    );
     _updateAndSync();
     if (widget.callListenerOnInit && widget.listener != null) {
       _scheduleInitialListener();
@@ -96,18 +106,19 @@ class _MultiViewStateEngineState<T> extends State<MultiViewStateEngine<T>> {
     super.didChangeDependencies();
 
     // The first didChangeDependencies occurs before the initial build.
-    // Provider identity dependencies have not been established yet.
-    if (!_core.hasBuilt || !_core.hasProviderDependencies) {
+    // Resolved dependency identity tracking has not been established yet.
+    if (!_core.hasBuilt || !_core.hasResolvedDependencies) {
       return;
     }
 
-    // A Provider identity dependency changed. Resolve the current
-    // instances again and establish a new state and aggregate baseline.
+    // An inherited dependency tracked by this engine has changed.
+    // Recollect the dependencies and establish an updated state
+    // and aggregate baseline.
     final _DependencyCollection<T> collection = _collect();
 
     _core.state = collection.value;
 
-    _core.syncProviderDependencies(collection.providerDependencies);
+    _core.syncResolvedDependencies(collection.resolvedDependencies);
 
     _listenables = _resolveListenables(collection.dependencies);
     _currentAggregate = MultiViewStateUtils._aggregate(_listenables);
@@ -119,7 +130,8 @@ class _MultiViewStateEngineState<T> extends State<MultiViewStateEngine<T>> {
     final _DependencyCollection<T> collection = _collect();
 
     _core.state = collection.value;
-    _core.syncProviderDependencies(collection.providerDependencies);
+
+    _core.syncResolvedDependencies(collection.resolvedDependencies);
 
     _listenables = _resolveListenables(collection.dependencies);
     _currentAggregate = MultiViewStateUtils._aggregate(_listenables);
@@ -158,11 +170,12 @@ class _MultiViewStateEngineState<T> extends State<MultiViewStateEngine<T>> {
     final _DependencyCollection<T> collection = _collect();
     final T currentState = collection.value;
 
-    final bool providerDependenciesChanged = _core.syncProviderDependencies(
-      collection.providerDependencies,
+    final bool resolvedDependenciesChanged = _core.syncResolvedDependencies(
+      collection.resolvedDependencies,
     );
 
     _core.syncDependencies(collection.dependencies);
+
     _listenables = _resolveListenables(collection.dependencies);
 
     final MultiViewStateAggregate currentAggregate =
@@ -177,9 +190,9 @@ class _MultiViewStateEngineState<T> extends State<MultiViewStateEngine<T>> {
       previousAggregate,
       currentAggregate,
     )) {
-      // Provider identity dependencies must still be registered during build,
-      // even when the combined View State has not meaningfully changed.
-      if (providerDependenciesChanged) {
+      // Resolved dependency identity tracking must still be registered during
+      // build, even when the combined View State has not meaningfully changed.
+      if (resolvedDependenciesChanged) {
         _scheduleRebuild();
       }
 
@@ -189,7 +202,7 @@ class _MultiViewStateEngineState<T> extends State<MultiViewStateEngine<T>> {
     _notify(
       previousState,
       currentState,
-      providerDependenciesChanged: providerDependenciesChanged,
+      resolvedDependenciesChanged: resolvedDependenciesChanged,
     );
   }
 
@@ -208,7 +221,7 @@ class _MultiViewStateEngineState<T> extends State<MultiViewStateEngine<T>> {
       return true;
     }
 
-    if (currentAggregate.status != MultiViewStateStatus.data) {
+    if (currentAggregate.status != MultiViewStateAggregateStatus.data) {
       return false;
     }
 
@@ -220,7 +233,7 @@ class _MultiViewStateEngineState<T> extends State<MultiViewStateEngine<T>> {
   void _notify(
     T previousState,
     T currentState, {
-    required bool providerDependenciesChanged,
+    required bool resolvedDependenciesChanged,
   }) {
     final bool shouldRebuild =
         widget.builder != null &&
@@ -230,7 +243,7 @@ class _MultiViewStateEngineState<T> extends State<MultiViewStateEngine<T>> {
         widget.listener != null &&
         (widget.listenWhen?.call(previousState, currentState) ?? true);
 
-    if (shouldRebuild || providerDependenciesChanged) {
+    if (shouldRebuild || resolvedDependenciesChanged) {
       _scheduleRebuild();
     }
 
@@ -265,16 +278,16 @@ class _MultiViewStateEngineState<T> extends State<MultiViewStateEngine<T>> {
   /// Converts the collected dependencies into the View State listenables used
   /// for aggregation.
   ///
-  /// The Multi View State API requires all watched sources to be
-  /// [ViewStateNotifier] instances.
-  List<ViewStateNotifier<dynamic>> _resolveListenables(
+  /// The Multi View State API requires all watched sources to implement
+  /// [ViewStateListenable].
+  List<ViewStateListenable<dynamic>> _resolveListenables(
     Iterable<StateListenable> dependencies,
   ) {
     return dependencies
         .map((dependency) {
-          if (dependency is! ViewStateNotifier<dynamic>) {
+          if (dependency is! ViewStateListenable<dynamic>) {
             throw StateError(
-              '${widget.widgetName} can only watch ViewStateNotifier '
+              '${widget.widgetName} can only watch ViewStateListenable '
               'instances inside its `listenables` callback. '
               'Received ${dependency.runtimeType}.',
             );
@@ -293,8 +306,8 @@ class _MultiViewStateEngineState<T> extends State<MultiViewStateEngine<T>> {
 
   @override
   Widget build(BuildContext context) {
-    // Provider.select must be registered during build.
-    _core.trackProviderDependencies(context);
+    // Register resolved dependency identity tracking during build.
+    _core.trackResolvedDependencies(context);
 
     final MultiViewStateBuilderCallback<T>? builder = widget.builder;
 
@@ -316,7 +329,7 @@ typedef MultiViewStateListenerCallback<T> =
     void Function(
       BuildContext context,
       T state,
-      MultiViewStateAggregate aggregate,
+      MultiViewStateAggregateSnapshot aggregate,
     );
 
 @internal
@@ -324,6 +337,6 @@ typedef MultiViewStateBuilderCallback<T> =
     Widget Function(
       BuildContext context,
       T state,
-      MultiViewStateAggregate aggregate,
+      MultiViewStateAggregateSnapshot aggregate,
       Widget? child,
     );

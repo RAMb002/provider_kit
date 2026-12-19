@@ -3,32 +3,11 @@ part of 'state_builder.dart';
 /// Private implementation of [StateBuilder].
 ///
 /// Configures a builder for a [StateListenable] passed directly to the widget.
-class _StateBuilder<T>
-    extends _CallbackStateBuilderBase<StateListenable<T>, T> {
+class _StateBuilder<T> extends StateBuilderBase<T> {
   const _StateBuilder({
     super.key,
-    required StateListenable<T> listenable,
-    required super.builder,
-    super.rebuildWhen,
-    super.child,
-  }) : super(listenable: listenable);
-
-  @override
-  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
-    super.debugFillProperties(properties);
-    properties.add(
-      DiagnosticsProperty<StateListenable<T>?>('listenable', listenable),
-    );
-  }
-}
-
-/// Shared implementation for callback-based [StateBuilder] variants.
-abstract class _CallbackStateBuilderBase<P, T> extends StateBuilderBase<P, T> {
-  const _CallbackStateBuilderBase({
-    super.key,
+    required super.listenable,
     required this.builder,
-    super.listenable,
-    super.selector,
     super.rebuildWhen,
     super.child,
   });
@@ -50,8 +29,8 @@ abstract class _CallbackStateBuilderBase<P, T> extends StateBuilderBase<P, T> {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(
-      ObjectFlagProperty<StateWidgetBuilder<T>>.has('builder', builder),
-    );
+    properties
+      ..add(DiagnosticsProperty<StateListenable<T>>('listenable', listenable))
+      ..add(ObjectFlagProperty<StateWidgetBuilder<T>>.has('builder', builder));
   }
 }

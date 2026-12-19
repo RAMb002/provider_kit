@@ -17,7 +17,7 @@ import 'package:flutter/widgets.dart';
 /// [ErrorInfo.message] in [ErrorState], are stored as provided. This class
 /// does not localize them. ChangeNotifierKit's view-state widgets resolve these
 /// messages for display using the configured
-/// `ViewStateWidgetsProvider.messageResolver`.
+/// `ViewStateWidgetDefaults.messageResolver`.
 /// {@endtemplate}
 sealed class ViewState<T> {
   /// {@macro change_notifier_kit.view_state}
@@ -345,7 +345,7 @@ class InitialState<T> extends ViewState<T> {
 /// [message] optionally describes the current loading operation. It may be
 /// literal text or a localization key. ChangeNotifierKit's view-state widgets
 /// resolve the message for display using the configured
-/// `ViewStateWidgetsProvider.messageResolver`.
+/// `ViewStateWidgetDefaults.messageResolver`.
 ///
 /// [progress] optionally indicates the loading progress.
 /// {@endtemplate}
@@ -379,7 +379,7 @@ class LoadingState<T> extends ViewState<T> {
 /// [EmptyState.message] optionally describes why no data is available. It may be
 /// literal text or a localization key. ChangeNotifierKit's view-state widgets
 /// resolve the message for display using the configured
-/// `ViewStateWidgetsProvider.messageResolver`.
+/// `ViewStateWidgetDefaults.messageResolver`.
 ///
 /// [EmptyState.onRefresh] optionally provides a callback to refresh the operation
 /// that produced this empty state. When omitted, view-state widgets can
@@ -457,7 +457,7 @@ class DataState<T> extends ViewState<T> {
 ///
 /// [ErrorInfo.message] may contain literal text or a localization key.
 /// ChangeNotifierKit's view-state widgets resolve it for display using the
-/// configured `ViewStateWidgetsProvider.messageResolver`.
+/// configured `ViewStateWidgetDefaults.messageResolver`.
 ///
 /// [ErrorState.onRetry] optionally provides a callback to retry the failed operation.
 /// When omitted, supported view-state widgets fall back to the associated
@@ -486,7 +486,7 @@ class ErrorState<T> extends ViewState<T> {
   ///
   /// The message may be literal text or a localization key. ChangeNotifierKit's
   /// view-state widgets resolve it for display using the configured
-  /// `ViewStateWidgetsProvider.messageResolver`.
+  /// `ViewStateWidgetDefaults.messageResolver`.
   String get message => errorInfo.message;
 
   /// {@macro change_notifier_kit.view_state.error_state}

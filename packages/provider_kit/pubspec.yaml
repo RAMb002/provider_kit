@@ -30,6 +30,9 @@ dependencies:
   provider: ^6.1.5
   rate_kit: ^0.0.1
 
+  change_notifier_kit:
+    path: ../change_notifier_kit
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

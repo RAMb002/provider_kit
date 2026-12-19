@@ -21,7 +21,8 @@ class _MultiViewStateListener<T> extends MultiViewStateListenerBase<T> {
 /// Base class for multi-view-state [ViewStateListener] implementations.
 ///
 /// Provides the configuration and behavior shared by these listeners.
-abstract class MultiViewStateListenerBase<T> extends ViewStateListener<T> {
+abstract class MultiViewStateListenerBase<T> extends ViewStateListener<T>
+    implements MultiViewStateListenerDelegate<T> {
   const MultiViewStateListenerBase({
     super.key,
     required this.listenables,
@@ -37,11 +38,11 @@ abstract class MultiViewStateListenerBase<T> extends ViewStateListener<T> {
 
   /// {@template change_notifier_kit.multi_view_state.listenables_param}
   /// Builds a combined state by reading values from one or more
-  /// [ViewStateNotifier] instances through `.watch`. ChangeNotifierKit automatically
-  /// tracks the watched notifiers and updates the widget when their states change.
+  /// [ViewStateListenable] instances through `.watch`. The watched listenables
+  /// are automatically tracked, and the widget updates when their states change.
   ///
-  /// Each notifier accessed through `.watch` must be a [ViewStateNotifier] or
-  /// one of its subclasses, such as [FutureNotifier].
+  /// Each listenable accessed through `.watch` must implement
+  /// [ViewStateListenable].
   ///
   /// ```dart
   /// listenables: () => (
@@ -55,8 +56,8 @@ abstract class MultiViewStateListenerBase<T> extends ViewStateListener<T> {
   /// object.
   /// {@endtemplate}
   ///
-  /// The returned value becomes the combined state passed to [dataStateListener] and
-  /// [listenWhen].
+  /// The returned value becomes the combined state passed to [dataStateListener]
+  /// and [listenWhen].
   final MultiStateListenables<T> listenables;
 
   /// {@template change_notifier_kit.multi_view_state_listener.listen_when}
@@ -66,15 +67,16 @@ abstract class MultiViewStateListenerBase<T> extends ViewStateListener<T> {
   /// The callback receives the previous and current combined states returned
   /// by [listenables].
   ///
-  /// When omitted, ChangeNotifierKit uses the state's `!=` comparison to determine
-  /// whether the state has changed.
+  /// When omitted, the state's `!=` comparison determines whether the state
+  /// has changed.
   /// {@endtemplate}
   final ListenWhen<T>? listenWhen;
 
-  void _handleStateChange(
+  @override
+  void onStateChange(
     BuildContext context,
     T state,
-    MultiViewStateAggregate aggregate,
+    MultiViewStateAggregateSnapshot aggregate,
   ) {
     MultiViewStateUtils.handleListener(
       context,
@@ -118,7 +120,7 @@ class _MultiViewStateListenerBaseState<T>
       widgetName: widget.debugWidgetName,
       listenWhen: widget.listenWhen,
       callListenerOnInit: widget.callListenerOnInit,
-      listener: widget._handleStateChange,
+      listener: widget.onStateChange,
       child: child,
     );
   }

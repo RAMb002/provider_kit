@@ -8,7 +8,7 @@ import '../../shared/view_state_message_resolver_helpers.dart';
 
 typedef TwoStates = ({ViewState<String> first, ViewState<String> second});
 // -----------------------------------------------------------------------------
-// Default ViewStateWidgetsProvider keys.
+// Default ViewStateWidgetDefaults keys.
 // -----------------------------------------------------------------------------
 
 const _defaultInitialKey = Key('default_initial');
@@ -22,7 +22,7 @@ const _defaultErrorKey = Key('default_error');
 void main() {
   group('ViewStateBuilder.multi', () {
     Widget defaultProviderWidget(Widget child) {
-      return ViewStateWidgetsProvider(
+      return ViewStateWidgetDefaults(
         initialStateBuilder: (_, _) => const SizedBox(key: _defaultInitialKey),
         loadingStateBuilder: (_, _, _) =>
             const SizedBox(key: _defaultLoadingKey),
@@ -436,7 +436,7 @@ void main() {
     // DEFAULT WIDGET FALLBACKS
     // =========================================================================
 
-    testWidgets('uses default initial widget from ViewStateWidgetsProvider', (
+    testWidgets('uses default initial widget from ViewStateWidgetDefaults', (
       tester,
     ) async {
       final provider = TestViewStateNotifier<String>(
@@ -454,7 +454,7 @@ void main() {
       expect(find.byKey(_defaultInitialKey), findsOneWidget);
     });
 
-    testWidgets('uses default loading widget from ViewStateWidgetsProvider', (
+    testWidgets('uses default loading widget from ViewStateWidgetDefaults', (
       tester,
     ) async {
       final provider = TestViewStateNotifier<String>(
@@ -472,7 +472,7 @@ void main() {
       expect(find.byKey(_defaultLoadingKey), findsOneWidget);
     });
 
-    testWidgets('uses default empty widget from ViewStateWidgetsProvider', (
+    testWidgets('uses default empty widget from ViewStateWidgetDefaults', (
       tester,
     ) async {
       final provider = TestViewStateNotifier<String>(
@@ -490,7 +490,7 @@ void main() {
       expect(find.byKey(_defaultEmptyKey), findsOneWidget);
     });
 
-    testWidgets('uses default error widget from ViewStateWidgetsProvider', (
+    testWidgets('uses default error widget from ViewStateWidgetDefaults', (
       tester,
     ) async {
       final provider = TestViewStateNotifier<String>(
@@ -509,7 +509,7 @@ void main() {
     });
 
     testWidgets(
-      'uses explicit state builders instead of ViewStateWidgetsProvider defaults',
+      'uses explicit state builders instead of ViewStateWidgetDefaults defaults',
       (tester) async {
         final provider = TestViewStateNotifier<String>(
           const InitialState<String>(),
@@ -579,7 +579,7 @@ void main() {
       },
     );
 
-    testWidgets('default ViewStateWidgetsProvider builders receive isSliver', (
+    testWidgets('default ViewStateWidgetDefaults builders receive isSliver', (
       tester,
     ) async {
       final provider = TestViewStateNotifier<String>(
@@ -588,7 +588,7 @@ void main() {
       bool? capturedIsSliver;
 
       await tester.pumpWidget(
-        ViewStateWidgetsProvider(
+        ViewStateWidgetDefaults(
           initialStateBuilder: testDefaultInitialStateBuilder,
           loadingStateBuilder: (_, _, isSliver) {
             capturedIsSliver = isSliver;
@@ -632,7 +632,7 @@ void main() {
 
                 return TestLocaleInherited(
                   locale: locale,
-                  child: ViewStateWidgetsProvider(
+                  child: ViewStateWidgetDefaults(
                     initialStateBuilder: testDefaultInitialStateBuilder,
                     loadingStateBuilder: testDefaultLoadingStateBuilder,
                     emptyStateBuilder: testDefaultEmptyStateBuilder,

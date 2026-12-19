@@ -2,8 +2,6 @@ import 'package:change_notifier_kit/change_notifier_kit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nested/nested.dart';
-import 'package:provider/provider.dart';
 
 import '../../shared/mocks/future_notifier.dart';
 import '../../shared/mocks/view_state_notifiers.dart';
@@ -203,7 +201,7 @@ void main() {
         );
 
         await tester.pumpWidget(
-          ViewStateWidgetsProvider(
+          ViewStateWidgetDefaults(
             initialStateBuilder: (_, _) => const SizedBox(),
             loadingStateBuilder: (_, _, _) => const SizedBox(),
             emptyStateBuilder: (_, _, _) => const SizedBox(),
@@ -542,39 +540,6 @@ void main() {
       expect(dataCalled, true);
     });
 
-    test('of returns ViewStateListener<T>', () {
-      final ViewStateListener<String> listener =
-          ViewStateListener.of<TestViewStateNotifier<String>, String>();
-
-      expect(listener, isA<ViewStateListener<String>>());
-      expect(listener, isA<SingleChildWidget>());
-    });
-
-    testWidgets('reads listenable from context using ViewStateListener.of', (
-      tester,
-    ) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
-      bool dataCalled = false;
-
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: ChangeNotifierProvider<TestViewStateNotifier<String>>.value(
-            value: provider,
-            child: ViewStateListener.of<TestViewStateNotifier<String>, String>(
-              // no provider, uses context.read
-              dataStateListener: (_, _) => dataCalled = true,
-              child: const SizedBox(),
-            ),
-          ),
-        ),
-      );
-
-      provider.emit(const DataState<String>('test'));
-      await tester.pump();
-      expect(dataCalled, true);
-    });
-
     testWidgets('detaches listener when widget is removed', (tester) async {
       final provider = TestViewStateNotifier<String>(const InitialState());
 
@@ -808,7 +773,7 @@ void main() {
 
                 return TestLocaleInherited(
                   locale: locale,
-                  child: ViewStateWidgetsProvider(
+                  child: ViewStateWidgetDefaults(
                     initialStateBuilder: testDefaultInitialStateBuilder,
                     loadingStateBuilder: testDefaultLoadingStateBuilder,
                     emptyStateBuilder: testDefaultEmptyStateBuilder,

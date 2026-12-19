@@ -7,15 +7,16 @@ part of '../multi_state.dart';
 /// behavior required by each multi-state widget, such as listening,
 /// rebuilding, or both.
 ///
-/// The shared core owns state and Provider dependency tracking, state
-/// collection, subscriptions, listener scheduling, and rebuild scheduling.
-/// This engine applies the widget-specific state-comparison and callback
-/// behavior.
+/// The shared core owns state dependency tracking, resolved dependency
+/// tracking, state collection, subscriptions, listener scheduling, and
+/// rebuild scheduling. This engine applies the widget-specific
+/// state-comparison and callback behavior.
 ///
-/// The important invariant is that [listenables] is collected exactly once
+/// The important invariant is that [listenables] is evaluated exactly once
 /// for each dependency notification handled by this widget. The returned
-/// value becomes the combined state, while every `.watch` and `of<P>()`
-/// accessed during collection contributes its corresponding dependency.
+/// value becomes the combined state, while every `.watch` access and
+/// dependency resolution through the integration API contributes its
+/// corresponding dependency.
 @internal
 final class MultiStateEngine<T> extends StatefulWidget {
   const MultiStateEngine({
@@ -28,15 +29,15 @@ final class MultiStateEngine<T> extends StatefulWidget {
     this.builder,
     this.child,
     required this.widgetName,
+    this.missingDependencyDiagnostic,
   });
 
   /// Produces the combined state for the widget and declares its dependencies.
   ///
-  /// Access [StateListenable] values through `.watch` and resolve
-  /// Provider-owned listenables through `of<P>()`.
+  /// Access [StateListenable] values through `.watch` and resolve additional
+  /// dependencies through a supported package integration.
   ///
-  /// Provider identity dependencies and state dependencies are tracked
-  /// separately.
+  /// State dependencies and resolved dependencies are tracked separately.
   final MultiStateListenables<T> listenables;
 
   /// Called when the combined state changes and [listenWhen] allows it.
@@ -53,8 +54,9 @@ final class MultiStateEngine<T> extends StatefulWidget {
   /// Whether [listener] should be called once after the widget is initialized.
   ///
   /// When enabled, [listener] is first called after the first frame with the
-  /// initial combined state. Any listener notifications that occur before the
-  /// initial callback are delivered afterward in the order they were received.
+  /// initial combined state. Any listener notifications that occur before
+  /// the initial callback are delivered afterward in the order they were
+  /// received.
   final bool callListenerOnInit;
 
   /// Builds the widget from the current combined state.
@@ -70,8 +72,19 @@ final class MultiStateEngine<T> extends StatefulWidget {
   /// Name of the public widget using this implementation.
   ///
   /// Used for dependency-tracking assertions and diagnostic messages so that
-  /// errors refer to the actual public widget rather than this private base.
+  /// errors refer to the actual public widget rather than this internal
+  /// implementation.
   final String widgetName;
+
+  /// {@template change_notifier_kit.multi_state.missing_dependency_diagnostic}
+  /// Optional diagnostic shown when no dependencies are collected.
+  ///
+  /// Intended for package integrations that can provide more specific
+  /// guidance than the default ChangeNotifierKit diagnostic.
+  ///
+  /// When omitted, the default diagnostic is used.
+  /// {@endtemplate}
+  final String? missingDependencyDiagnostic;
 
   @override
   State<MultiStateEngine<T>> createState() => _MultiStateEngineState<T>();
@@ -79,7 +92,7 @@ final class MultiStateEngine<T> extends StatefulWidget {
 
 /// State implementation for [MultiStateEngine].
 ///
-/// The shared state and Provider dependency tracking, subscriptions, listener
+/// The shared state and dependency tracking, subscriptions, listener
 /// scheduling, and rebuild scheduling are owned by [_MultiStateCore].
 ///
 /// This state handles the widget lifecycle, state collection, and
@@ -91,7 +104,10 @@ class _MultiStateEngineState<T> extends State<MultiStateEngine<T>> {
   void initState() {
     super.initState();
 
-    _core = _MultiStateCore<T>(onDependencyChange: _handleChange);
+    _core = _MultiStateCore<T>(
+      onDependencyChange: _handleChange,
+      missingDependencyDiagnostic: widget.missingDependencyDiagnostic,
+    );
 
     // Collect the initial state and dependencies together.
     // This ensures the state value and subscriptions correspond to the
@@ -99,9 +115,9 @@ class _MultiStateEngineState<T> extends State<MultiStateEngine<T>> {
     final _DependencyCollection<T> collection = _collect();
 
     _core.state = collection.value;
-    _core.syncProviderDependencies(collection.providerDependencies);
-
+    _core.syncResolvedDependencies(collection.resolvedDependencies);
     _core.syncDependencies(collection.dependencies);
+
     if (widget.callListenerOnInit && widget.listener != null) {
       _scheduleInitialListener();
     }
@@ -131,7 +147,7 @@ class _MultiStateEngineState<T> extends State<MultiStateEngine<T>> {
     final _DependencyCollection<T> collection = _collect();
 
     _core.state = collection.value;
-    _core.syncProviderDependencies(collection.providerDependencies);
+    _core.syncResolvedDependencies(collection.resolvedDependencies);
     _core.syncDependencies(collection.dependencies);
   }
 
@@ -140,28 +156,27 @@ class _MultiStateEngineState<T> extends State<MultiStateEngine<T>> {
     super.didChangeDependencies();
 
     // The first didChangeDependencies occurs before the initial build.
-    // Provider identity dependencies have not been established yet.
-    if (!_core.hasBuilt || !_core.hasProviderDependencies) {
+    // Resolved dependencies have not been registered yet.
+    if (!_core.hasBuilt || !_core.hasResolvedDependencies) {
       return;
     }
 
-    // A Provider identity dependency changed. Resolve the current
-    // instances again and establish a new state baseline.
+    // A resolved dependency changed. Collect the current objects again
+    // and establish a new state baseline.
     final _DependencyCollection<T> collection = _collect();
 
     _core.state = collection.value;
-
-    _core.syncProviderDependencies(collection.providerDependencies);
+    _core.syncResolvedDependencies(collection.resolvedDependencies);
     _core.syncDependencies(collection.dependencies);
   }
 
-  /// Handles notifications from any currently subscribed state dependency.
+  /// Handles notifications from currently subscribed state dependencies.
   ///
   /// A dependency notification does not necessarily mean the combined state
   /// changed. Therefore, this method:
   ///
   /// 1. Collects the combined state again.
-  /// 2. Updates state and Provider dependencies.
+  /// 2. Updates state and resolved dependencies.
   /// 3. Compares the previous and current combined values.
   /// 4. Independently triggers rebuilding and listening.
   void _handleChange() {
@@ -175,11 +190,11 @@ class _MultiStateEngineState<T> extends State<MultiStateEngine<T>> {
     final _DependencyCollection<T> collection = _collect();
     final T current = collection.value;
 
-    final bool providerDependenciesChanged = _core.syncProviderDependencies(
-      collection.providerDependencies,
+    final bool resolvedDependenciesChanged = _core.syncResolvedDependencies(
+      collection.resolvedDependencies,
     );
 
-    // The new collection may contain a different set of dependencies.
+    // The new collection may contain a different set of state dependencies.
     _core.syncDependencies(collection.dependencies);
 
     _core.state = current;
@@ -192,9 +207,9 @@ class _MultiStateEngineState<T> extends State<MultiStateEngine<T>> {
         widget.listener != null &&
         ObjectKit.shouldNotify(previous, current, widget.listenWhen);
 
-    // A changed Provider dependency must also trigger a build so that
-    // context.select can establish the new inherited dependencies.
-    if (shouldRebuild || providerDependenciesChanged) {
+    // A changed resolved dependency must also trigger a build so that the
+    // integration can register the new dependency with the owning context.
+    if (shouldRebuild || resolvedDependenciesChanged) {
       _core.rebuildScheduler.request(
         isMounted: () => mounted,
         rebuild: () => setState(() {}),
@@ -213,11 +228,10 @@ class _MultiStateEngineState<T> extends State<MultiStateEngine<T>> {
   /// Collects the current combined state and its dependencies.
   ///
   /// The dependency tracker evaluates [widget.listenables] inside a
-  /// temporary collection scope using this state's [BuildContext] for
-  /// Provider resolution.
+  /// temporary collection scope using this state's [BuildContext].
   ///
-  /// State dependencies accessed through `.watch` and Provider identity
-  /// dependencies accessed through `of<P>()` are collected separately.
+  /// State dependencies accessed through `.watch` and resolved dependencies
+  /// obtained through a package integration are collected separately.
   _DependencyCollection<T> _collect() {
     return _core.collect(
       context: context,
@@ -234,8 +248,9 @@ class _MultiStateEngineState<T> extends State<MultiStateEngine<T>> {
 
   @override
   Widget build(BuildContext context) {
-    // Provider.select must be registered during build.
-    _core.trackProviderDependencies(context);
+    // Register resolved dependencies during build so integrations can
+    // establish the appropriate inherited dependencies.
+    _core.trackResolvedDependencies(context);
 
     final StateWidgetBuilder<T>? builder = widget.builder;
 

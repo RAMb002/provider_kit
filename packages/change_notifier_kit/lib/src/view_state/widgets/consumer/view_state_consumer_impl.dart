@@ -2,12 +2,11 @@ part of 'view_state_consumer.dart';
 
 /// Private implementation of [ViewStateConsumer].
 ///
-/// Configures a consumer for a directly provided [ViewStateNotifier].
-class _ViewStateConsumer<T>
-    extends ViewStateConsumerBase<ViewStateNotifier<T>, T> {
+/// Configures a consumer for a directly provided [ViewStateListenable].
+class _ViewStateConsumer<T> extends ViewStateConsumerBase<T> {
   const _ViewStateConsumer({
     super.key,
-    required ViewStateNotifier<T> listenable,
+    required super.listenable,
     super.rebuildWhen,
     super.listenWhen,
     required super.dataBuilder,
@@ -23,5 +22,5 @@ class _ViewStateConsumer<T>
     super.callListenerOnInit,
     super.isSliver,
     super.child,
-  }) : super(listenable: listenable);
+  });
 }

@@ -1,25 +1,34 @@
+// ignore_for_file: invalid_use_of_internal_member
+
 part of 'state_listener.dart';
 
-/// An abstract base class for [StateListener] that provides common functionality.
-abstract class StateListenerBase<P, T> extends StateListener<T> {
-  const StateListenerBase({
+/// Shared base implementation for ProviderKit StateListener variants.
+///
+/// Resolves the appropriate StateListenable and delegates state listening
+/// to ChangeNotifierKit.
+abstract class ProviderStateListenerBase<P extends Object, T>
+    extends StateListener<T>
+    implements StateListenerDelegate<T> {
+  const ProviderStateListenerBase({
     super.key,
     this.listenable,
     this.selector,
     super.listenWhen,
     super.callListenerOnInit,
     super.child,
-  }) : super.base();
+  }) : assert(
+         listenable == null || selector == null,
+         'Provide either a listenable or a selector, not both.',
+       ),
+       super.base();
 
-  /// {@template provider_kit.state_listener.listenable}
-  /// The listenable whose state should be listened to.
+  /// {@macro change_notifier_kit.state_listener.listenable}
   ///
   /// When null, the listenable is resolved from the current [BuildContext].
-  /// {@endtemplate}
-  final StateListenable<T>? listenable;
+  final core.StateListenable<T>? listenable;
 
   /// {@template provider_kit.state_listener.selector}
-  /// Selects the [StateListenable] whose state should be observed from a
+  /// Selects the [core.StateListenable] whose state should be observed from a
   /// Provider-managed object.
   ///
   /// The callback receives the provided object and returns the listenable
@@ -31,24 +40,28 @@ abstract class StateListenerBase<P, T> extends StateListener<T> {
   /// {@endtemplate}
   final SelectStateListenable<P, T>? selector;
 
-  void onStateChange(BuildContext context, T state);
-
   @override
-  State<StateListenerBase<P, T>> createState() => _StateListenerState<P, T>();
+  State<ProviderStateListenerBase<P, T>> createState() =>
+      _ProviderStateListenerBaseState<P, T>();
 }
 
-class _StateListenerState<P, T>
-    extends SingleChildState<StateListenerBase<P, T>> {
+/// Resolves the listenable and delegates to ChangeNotifierKit.
+class _ProviderStateListenerBaseState<P extends Object, T>
+    extends SingleChildState<ProviderStateListenerBase<P, T>> {
   @override
   Widget buildWithChild(BuildContext context, Widget? child) {
-    return StateEngine<P, T>(
+    return ProviderResolver<P, T>(
       listenable: widget.listenable,
       selector: widget.selector,
-      listenWhen: widget.listenWhen,
-      callListenerOnInit: widget.callListenerOnInit,
-      listener: widget.onStateChange,
-      widgetName: widget.debugWidgetName,
-      child: child,
+      builder: (context, listenable) {
+        return core.StateListener<T>(
+          listenable: listenable,
+          listener: widget.onStateChange,
+          listenWhen: widget.listenWhen,
+          callListenerOnInit: widget.callListenerOnInit,
+          child: child,
+        );
+      },
     );
   }
 }

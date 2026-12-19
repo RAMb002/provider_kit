@@ -1,10 +1,15 @@
+
 part of 'view_state_builder.dart';
 
 /// Private implementation of [ViewStateBuilder.of].
 ///
-/// Resolves the [ViewStateNotifier] from the widget tree.
-class _ViewStateBuilderOf<P extends ViewStateNotifier<T>, T>
-    extends ViewStateBuilderBase<P, T> {
+/// Resolves the [core.ViewStateListenable] from the widget tree through
+/// [ProviderResolver].
+class _ViewStateBuilderOf<
+  P extends core.ViewStateListenable<T>,
+  T
+>
+    extends ProviderViewStateBuilderBase<P, T> {
   const _ViewStateBuilderOf({
     super.key,
     required super.dataBuilder,

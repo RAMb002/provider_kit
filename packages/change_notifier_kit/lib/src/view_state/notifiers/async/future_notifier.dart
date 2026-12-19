@@ -64,7 +64,7 @@ part of 'async_notifiers.dart';
 ///
 /// These messages are state metadata. When displayed by ChangeNotifierKit's
 /// view-state widgets, they are resolved using the configured
-/// `ViewStateWidgetsProvider.messageResolver` intended for localization.
+/// `ViewStateWidgetDefaults.messageResolver` intended for localization.
 /// {@endtemplate}
 ///
 /// {@template change_notifier_kit.future_notifier.about}

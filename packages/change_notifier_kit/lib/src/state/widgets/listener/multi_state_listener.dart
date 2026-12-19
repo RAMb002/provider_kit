@@ -45,7 +45,8 @@ class _MultiStateListener<T> extends MultiStateListenerBase<T> {
 /// The actual dependency tracking, state collection, subscriptions,
 /// equality checks, and listener invocation are handled by the internal
 /// [MultiStateEngine] implementation.
-abstract class MultiStateListenerBase<T> extends StateListener<T> {
+abstract class MultiStateListenerBase<T> extends StateListener<T>
+    implements MultiStateListenerDelegate<T> {
   const MultiStateListenerBase({
     super.key,
     required this.listenables,
@@ -74,12 +75,6 @@ abstract class MultiStateListenerBase<T> extends StateListener<T> {
   /// The returned value becomes the combined state passed to `listener` and
   /// [listenWhen].
   final MultiStateListenables<T> listenables;
-
-  /// Handles a listener notification for the current combined state.
-  ///
-  /// Concrete listener widgets implement this method to provide their
-  /// listener behavior.
-  void onStateChange(BuildContext context, T state);
 
   @override
   String get debugWidgetName => 'StateListener<$T>.multi';

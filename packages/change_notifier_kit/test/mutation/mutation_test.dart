@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:change_notifier_kit/change_notifier_kit.dart';
+import 'package:change_notifier_kit/change_notifier_kit_base.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

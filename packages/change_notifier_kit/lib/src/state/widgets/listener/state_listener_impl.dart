@@ -1,33 +1,10 @@
 part of 'state_listener.dart';
 
-class _StateListener<T>
-    extends _CallbackStateListenerBase<StateListenable<T>, T> {
+class _StateListener<T> extends StateListenerBase<T> {
   const _StateListener({
     super.key,
-    required super.listener,
-    required StateListenable<T> listenable,
-    super.listenWhen,
-    super.callListenerOnInit,
-    super.child,
-  }) : super(listenable: listenable);
-
-  @override
-  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
-    super.debugFillProperties(properties);
-    properties.add(
-      DiagnosticsProperty<StateListenable<T>?>('listenable', listenable),
-    );
-  }
-}
-
-/// Shared implementation for callback-based [StateListener] variants.
-abstract class _CallbackStateListenerBase<P, T>
-    extends StateListenerBase<P, T> {
-  const _CallbackStateListenerBase({
-    super.key,
-    required super.listenable,
     required this.listener,
-    super.selector,
+    required super.listenable,
     super.listenWhen,
     super.callListenerOnInit,
     super.child,
@@ -46,8 +23,9 @@ abstract class _CallbackStateListenerBase<P, T>
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(
-      ObjectFlagProperty<ListenerCallback<T>>.has('listener', listener),
-    );
+
+    properties
+      ..add(DiagnosticsProperty<StateListenable<T>>('listenable', listenable))
+      ..add(ObjectFlagProperty<ListenerCallback<T>>.has('listener', listener));
   }
 }

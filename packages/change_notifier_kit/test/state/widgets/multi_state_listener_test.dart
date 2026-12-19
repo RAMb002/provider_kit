@@ -1,3 +1,4 @@
+import 'package:change_notifier_kit/src/state/multi_state/multi_state.dart' show StateListenableWatch;
 import 'package:change_notifier_kit/src/state/widgets/listener/state_listener.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';

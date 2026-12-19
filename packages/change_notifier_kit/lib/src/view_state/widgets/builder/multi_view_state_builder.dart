@@ -20,7 +20,8 @@ class _MultiViewStateBuilder<T> extends MultiViewStateBuilderBase<T> {
 ///
 /// Provides the configuration and behavior shared by multi-listenable
 /// ViewState builders.
-abstract class MultiViewStateBuilderBase<T> extends ViewStateBuilder<T> {
+abstract class MultiViewStateBuilderBase<T> extends ViewStateBuilder<T>
+    implements MultiViewStateBuilderDelegate<T> {
   const MultiViewStateBuilderBase({
     super.key,
     required this.listenables,
@@ -30,7 +31,7 @@ abstract class MultiViewStateBuilderBase<T> extends ViewStateBuilder<T> {
     super.loadingBuilder,
     super.emptyBuilder,
     this.rebuildWhen,
-    super.isSliver = false,
+    super.isSliver,
     super.child,
   }) : super.base();
 
@@ -56,10 +57,11 @@ abstract class MultiViewStateBuilderBase<T> extends ViewStateBuilder<T> {
   State<MultiViewStateBuilderBase<T>> createState() =>
       _MultiViewStateBuilderBaseState<T>();
 
-  Widget _buildState(
+  @override
+  Widget build(
     BuildContext context,
     T state,
-    MultiViewStateAggregate aggregate,
+    MultiViewStateAggregateSnapshot aggregate,
     Widget? child,
   ) {
     return MultiViewStateUtils.handleBuilder(
@@ -101,7 +103,7 @@ class _MultiViewStateBuilderBaseState<T>
       listenables: widget.listenables,
       widgetName: widget.debugWidgetName,
       rebuildWhen: widget.rebuildWhen,
-      builder: widget._buildState,
+      builder: widget.build,
       child: widget.child,
     );
   }

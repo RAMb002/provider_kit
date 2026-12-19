@@ -26,9 +26,10 @@ import 'package:nested/nested.dart';
 ///         // Handle state changes
 ///       },
 ///     ),
-///     ViewStateListener.of<FeedProvider, List<Item>>(
+///     ViewStateListener(
+///       listenable: feedNotifier,
 ///       dataStateListener: (context, data) {
-///         // Handle view state changes
+///         // Handle data state changes
 ///       },
 ///     ),
 ///     ViewStateListener.multi(

@@ -3,18 +3,17 @@ part of '../multi_state.dart';
 /// Represents one active dependency collection scope.
 ///
 /// A scope owns the dependencies discovered during a single listenables
-/// evaluation, including state dependencies and Provider identity
-/// dependencies.
+/// evaluation, including state dependencies and resolved dependencies.
 ///
 /// The scope is temporary and exists only while its collection callback
 /// is being evaluated.
 final class _DependencyScope {
   _DependencyScope({required this.context});
 
-  /// Context used to resolve Provider-managed listenables.
+  /// Context used by package integrations to resolve dependencies.
   ///
-  /// Provider objects are resolved using `context.read` during collection.
-  /// Their identity dependencies are established separately during the
+  /// Resolved instances are obtained during collection, while their
+  /// dependency registrations are established separately during the
   /// owning widget's build.
   final BuildContext context;
 
@@ -24,11 +23,10 @@ final class _DependencyScope {
   /// are tracked independently, regardless of their equality implementation.
   final Set<StateListenable> dependencies = Set<StateListenable>.identity();
 
-  /// Provider identity dependencies discovered through `of<P>()`.
+  /// Resolved dependencies discovered during collection.
   ///
-  /// The concrete Provider type is retained as the map key. Repeated
-  /// resolutions of the same Provider type within one collection share
-  /// a single identity dependency.
-  final Map<Type, _ProviderDependency> providerDependencies =
-      <Type, _ProviderDependency>{};
+  /// Each dependency is identified by its key. Repeated resolutions using
+  /// the same key replace the previous registration within this scope.
+  final Map<Object, _ResolvedDependency> resolvedDependencies =
+      <Object, _ResolvedDependency>{};
 }

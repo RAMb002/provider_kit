@@ -1,42 +1,55 @@
+// ignore_for_file: invalid_use_of_internal_member
+
 part of 'state_builder.dart';
 
-/// Base class for [StateBuilder] implementations.
+/// Shared base implementation for ProviderKit StateBuilder variants.
 ///
-/// Provides the shared listenable, rebuild predicate, and child configuration
-/// used by state-based builder widgets.
-abstract class StateBuilderBase<P, T> extends StateBuilder<T> {
-  const StateBuilderBase({
+/// Resolves the appropriate StateListenable and delegates state building
+/// to ChangeNotifierKit.
+abstract class ProviderStateBuilderBase<P extends Object, T>
+    extends StateBuilder<T>
+    implements StateBuilderDelegate<T> {
+  const ProviderStateBuilderBase({
     super.key,
     this.listenable,
     this.selector,
     super.rebuildWhen,
     super.child,
-  }) : super.base();
+  }) : assert(
+         listenable == null || selector == null,
+         'Provide either a listenable or a selector, not both.',
+       ),
+       super.base();
 
-  /// {@macro provider_kit.state_listener.listenable}
-  final StateListenable<T>? listenable;
+  /// {@macro change_notifier_kit.state_listener.listenable}
+  ///
+  /// When null, the listenable is resolved from the current [BuildContext].
+  final core.StateListenable<T>? listenable;
 
   /// {@macro provider_kit.state_listener.selector}
   final SelectStateListenable<P, T>? selector;
 
-  /// The function that builds the widget tree based on the current state.
-  Widget build(BuildContext context, T state, Widget? child);
-
   @override
-  State<StateBuilderBase<P, T>> createState() => _StateBuilderBaseState<P, T>();
+  State<ProviderStateBuilderBase<P, T>> createState() =>
+      _ProviderStateBuilderBaseState<P, T>();
 }
 
-/// The state class for [StateBuilderBase].
-class _StateBuilderBaseState<P, T> extends State<StateBuilderBase<P, T>> {
+/// Resolves the listenable and delegates to ChangeNotifierKit.
+class _ProviderStateBuilderBaseState<P extends Object, T>
+    extends State<ProviderStateBuilderBase<P, T>> {
   @override
   Widget build(BuildContext context) {
-    return StateEngine<P, T>(
+    return ProviderResolver<P, T>(
       listenable: widget.listenable,
       selector: widget.selector,
-      rebuildWhen: widget.rebuildWhen,
-      builder: widget.build,
-      widgetName: widget.debugWidgetName,
-      child: widget.child,
+      builder: (context, listenable) {
+        return core.StateBuilder<T>(
+          listenable: listenable,
+          builder: widget.build,
+          rebuildWhen: widget.rebuildWhen,
+          child: widget.child,
+        );
+      },
     );
   }
 }

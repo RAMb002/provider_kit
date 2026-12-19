@@ -1,974 +1,385 @@
-import 'package:flutter/foundation.dart';
+// ignore_for_file: invalid_use_of_protected_member
+
+import 'package:flutter/foundation.dart'
+    show ChangeNotifier, DiagnosticLevel, DiagnosticPropertiesBuilder;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:nested/nested.dart';
 import 'package:provider/provider.dart';
 import 'package:provider_kit/provider_kit.dart';
 
-import '../../shared/mocks/future_notifier.dart';
-import '../../shared/mocks/view_state_notifiers.dart';
-import '../../shared/view_state_message_resolver_helpers.dart';
+Widget _host(Widget child) {
+  return Directionality(textDirection: TextDirection.ltr, child: child);
+}
+
+class _TestViewStateListenable<T> extends ChangeNotifier
+    implements ViewStateListenable<T> {
+  _TestViewStateListenable(this._state);
+
+  ViewState<T> _state;
+
+  @override
+  ViewState<T> get state => _state;
+
+  void emit(ViewState<T> state) {
+    _state = state;
+    notifyListeners();
+  }
+}
+
+List<String> _diagnosticDescription(
+  void Function(DiagnosticPropertiesBuilder) debugFillProperties,
+) {
+  final builder = DiagnosticPropertiesBuilder();
+  debugFillProperties(builder);
+
+  return builder.properties
+      .where((node) => !node.isFiltered(DiagnosticLevel.info))
+      .map((node) => node.toString())
+      .toList();
+}
+
+void _expectDiagnosticProperties(
+  List<String> description,
+  Iterable<String> expectedProperties,
+) {
+  for (final property in expectedProperties) {
+    expect(
+      description.any((entry) => entry.contains(property)),
+      isTrue,
+      reason:
+          'Expected diagnostics to contain "$property".\n'
+          'Actual diagnostics:\n${description.join('\n')}',
+    );
+  }
+}
 
 void main() {
   group('ViewStateListener', () {
-    testWidgets('renders child', (tester) async {
-      const childKey = Key('child');
-      final provider = TestViewStateNotifier<String>();
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: ViewStateListener<String>(
-            listenable: provider,
-            child: const SizedBox(key: childKey),
+    testWidgets(
+      'direct constructor accepts a ViewStateListenable and renders child',
+      (tester) async {
+        final listenable = _TestViewStateListenable<String>(
+          const InitialState<String>(),
+        );
+        addTearDown(listenable.dispose);
+
+        await tester.pumpWidget(
+          _host(
+            ViewStateListener<String>(
+              key: const Key('view-state-listener'),
+              listenable: listenable,
+              child: const SizedBox(key: Key('child')),
+            ),
           ),
-        ),
-      );
-      expect(find.byKey(childKey), findsOneWidget);
-    });
+        );
+
+        expect(find.byKey(const Key('view-state-listener')), findsOneWidget);
+        expect(find.byKey(const Key('child')), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox());
+        expect(listenable.hasListeners, isFalse);
+      },
+    );
 
     testWidgets('throws AssertionError when child is not specified', (
       tester,
     ) async {
-      final provider = TestViewStateNotifier<String>();
+      final listenable = _TestViewStateListenable<String>(
+        const InitialState<String>(),
+      );
+      addTearDown(listenable.dispose);
 
-      await tester.pumpWidget(ViewStateListener<String>(listenable: provider));
+      await tester.pumpWidget(
+        _host(ViewStateListener<String>(listenable: listenable)),
+      );
+
       expect(
         tester.takeException(),
         isA<AssertionError>().having(
-          (e) => e.message,
+          (error) => error.message,
           'message',
           contains('child'),
         ),
       );
     });
 
-    Widget buildListener({
-      required TestViewStateNotifier<String> provider,
-      InitialStateListener? initialStateListener,
-      LoadingStateListener? loadingStateListener,
-      EmptyStateListener? emptyStateListener,
-      ErrorStateListener? errorStateListener,
-      DataStateListener<String>? dataStateListener,
-      ListenWhen<ViewState<String>>? listenWhen,
-      bool callListenerOnInit = false,
-      Widget? child,
-    }) {
-      return Directionality(
-        textDirection: TextDirection.ltr,
-        child: ViewStateListener<String>(
-          listenable: provider,
-          initialStateListener: initialStateListener,
-          loadingStateListener: loadingStateListener,
-          emptyStateListener: emptyStateListener,
-          errorStateListener: errorStateListener,
-          dataStateListener: dataStateListener,
-          listenWhen: listenWhen,
-          callListenerOnInit: callListenerOnInit,
-          child: child ?? const SizedBox(),
-        ),
+    testWidgets('forwards callbacks and their state details', (tester) async {
+      final listenable = _TestViewStateListenable<String>(
+        const InitialState<String>(),
       );
-    }
+      addTearDown(listenable.dispose);
 
-    testWidgets('calls initialStateListener when state is InitialState', (
-      tester,
-    ) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
-      bool initialCalled = false;
-
-      await tester.pumpWidget(
-        buildListener(
-          provider: provider,
-          initialStateListener: (_) => initialCalled = true,
-          callListenerOnInit: true,
-        ),
-      );
-
-      expect(initialCalled, true);
-
-      initialCalled = false;
-      provider.emit(const DataState<String>('data'));
-      await tester.pump();
-      expect(initialCalled, false);
-
-      // Now change to InitialState
-      provider.emit(const InitialState());
-      await tester.pump();
-      expect(initialCalled, true);
-    });
-
-    testWidgets(
-      'does not call listener on init when callListenerOnInit is false, but calls on state change',
-      (tester) async {
-        final provider = TestViewStateNotifier<String>(
-          const DataState('initial'),
-        );
-        bool initialCalled = false;
-
-        await tester.pumpWidget(
-          buildListener(
-            provider: provider,
-            initialStateListener: (_) => initialCalled = true,
-            callListenerOnInit: false,
-          ),
-        );
-
-        expect(initialCalled, false);
-
-        provider.emit(const LoadingState<String>());
-        await tester.pump();
-        expect(initialCalled, false); // still not called
-
-        provider.emit(const InitialState());
-        await tester.pump();
-        expect(initialCalled, true);
-      },
-    );
-
-    testWidgets('calls loadingStateListener with correct parameters', (
-      tester,
-    ) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
-      String? capturedMessage;
-      double? capturedProgress;
-
-      await tester.pumpWidget(
-        buildListener(
-          provider: provider,
-          loadingStateListener: (_, details) {
-            capturedMessage = details.message;
-            capturedProgress = details.progress;
-          },
-        ),
-      );
-
-      provider.emit(const LoadingState<String>('Loading...', 0.5));
-      await tester.pump();
-
-      expect(capturedMessage, 'Loading...');
-      expect(capturedProgress, 0.5);
-    });
-
-    testWidgets('calls dataStateListener with data', (tester) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
+      LoadingStateDetails? loadingDetails;
+      EmptyStateDetails? emptyDetails;
+      ErrorStateDetails? errorDetails;
       String? capturedData;
 
-      await tester.pumpWidget(
-        buildListener(
-          provider: provider,
-          dataStateListener: (_, data) => capturedData = data,
-        ),
-      );
-
-      provider.emit(const DataState<String>('Hello World'));
-      await tester.pump();
-
-      expect(capturedData, 'Hello World');
-    });
-
-    testWidgets('calls emptyStateListener with message', (tester) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
-      String? capturedMessage;
-
-      await tester.pumpWidget(
-        buildListener(
-          provider: provider,
-          emptyStateListener: (_, details) => capturedMessage = details.message,
-        ),
-      );
-
-      provider.emit(const EmptyState<String>('No items found'));
-      await tester.pump();
-
-      expect(capturedMessage, 'No items found');
-    });
-
-    testWidgets(
-      'resolves loading, empty, and error messages before listener callbacks',
-      (tester) async {
-        final provider = TestViewStateNotifier<String>(
-          const InitialState<String>(),
-        );
-
-        BuildContext? loadingContext;
-        BuildContext? emptyContext;
-        BuildContext? errorContext;
-
-        LoadingStateDetails? loadingDetails;
-        EmptyStateDetails? emptyDetails;
-        ErrorStateDetails? errorDetails;
-
-        const originalErrorInfo = ErrorInfo(
-          message: 'error.network',
-          code: 'network_error',
-        );
-
-        await tester.pumpWidget(
-          ViewStateWidgetsProvider(
-            initialStateBuilder: (_, _) => const SizedBox(),
-            loadingStateBuilder: (_, _, _) => const SizedBox(),
-            emptyStateBuilder: (_, _, _) => const SizedBox(),
-            errorStateBuilder: (_, _, _) => const SizedBox(),
-            messageResolver: (context, message) => 'localized:$message',
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: ViewStateListener<String>(
-                listenable: provider,
-                loadingStateListener: (context, details) {
-                  loadingContext = context;
-                  loadingDetails = details;
-                },
-                emptyStateListener: (context, details) {
-                  emptyContext = context;
-                  emptyDetails = details;
-                },
-                errorStateListener: (context, details) {
-                  errorContext = context;
-                  errorDetails = details;
-                },
-                child: const SizedBox(),
-              ),
-            ),
-          ),
-        );
-
-        // Loading message.
-        provider.emit(const LoadingState<String>('profile.loading'));
-        await tester.pump();
-
-        expect(loadingContext, isA<BuildContext>());
-        expect(loadingDetails!.message, 'localized:profile.loading');
-
-        // Empty message.
-        provider.emit(const EmptyState<String>('profile.empty'));
-        await tester.pump();
-
-        expect(emptyContext, isA<BuildContext>());
-        expect(emptyDetails!.message, 'localized:profile.empty');
-
-        // Error message.
-        final error = StateError('Request failed');
-
-        provider.emit(
-          ErrorState<String>(
-            error,
-            StackTrace.current,
-            errorInfo: originalErrorInfo,
-          ),
-        );
-        await tester.pump();
-
-        expect(errorContext, isA<BuildContext>());
-        expect(errorContext, isA<BuildContext>());
-
-        // Test the new convenience getters.
-        expect(errorDetails!.message, 'localized:error.network');
-        expect(errorDetails!.code, 'network_error');
-
-        // Full error information remains accessible.
-        expect(errorDetails!.errorInfo.message, 'localized:error.network');
-        expect(errorDetails!.errorInfo.code, 'network_error');
-        expect(errorDetails!.error, same(error));
-
-        // Resolution must not mutate the stored error information.
-        final storedState = provider.state as ErrorState<String>;
-        expect(storedState.errorInfo.message, 'error.network');
-        expect(storedState.errorInfo.code, 'network_error');
-      },
-    );
-
-    testWidgets('calls errorStateListener with correct parameters', (
-      tester,
-    ) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
-      void onRetry() {}
-
-      final error = Exception('Test error');
+      final error = StateError('Request failed');
       final stackTrace = StackTrace.current;
-
       const errorInfo = ErrorInfo(
         message: 'Something went wrong',
-        code: 'test_error',
+        code: 'request_failed',
       );
 
-      ErrorInfo? capturedErrorInfo;
-      VoidCallback? capturedOnRetry;
-      Object? capturedError;
-      StackTrace? capturedStackTrace;
+      var refreshCalls = 0;
+      var retryCalls = 0;
 
       await tester.pumpWidget(
-        buildListener(
-          provider: provider,
-          errorStateListener: (_, details) {
-            capturedErrorInfo = details.errorInfo;
-            capturedOnRetry = details.onRetry;
-            capturedError = details.error;
-            capturedStackTrace = details.stackTrace;
-          },
-        ),
-      );
-
-      provider.emit(
-        ErrorState<String>(
-          error,
-          stackTrace,
-          errorInfo: errorInfo,
-          onRetry: onRetry,
-        ),
-      );
-
-      await tester.pump();
-
-      expect(capturedErrorInfo, same(errorInfo));
-      expect(capturedOnRetry, same(onRetry));
-      expect(capturedError, same(error));
-      expect(capturedStackTrace, same(stackTrace));
-    });
-
-    testWidgets('does not call listener when emitting the same state twice', (
-      tester,
-    ) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
-      int dataCount = 0;
-
-      await tester.pumpWidget(
-        buildListener(
-          provider: provider,
-          dataStateListener: (_, _) => dataCount++,
-          callListenerOnInit: false,
-        ),
-      );
-
-      provider.emit(const DataState<String>('same'));
-      await tester.pump();
-      expect(dataCount, 1);
-
-      provider.emit(const DataState<String>('same')); // same state
-      await tester.pump();
-      expect(dataCount, 1); // no second call
-    });
-
-    testWidgets('only the matching callback is called for each state', (
-      tester,
-    ) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
-      int initialCount = 0;
-      int loadingCount = 0;
-      int dataCount = 0;
-      int emptyCount = 0;
-      int errorCount = 0;
-
-      await tester.pumpWidget(
-        buildListener(
-          provider: provider,
-          initialStateListener: (_) => initialCount++,
-          loadingStateListener: (_, _) => loadingCount++,
-          dataStateListener: (_, _) => dataCount++,
-          emptyStateListener: (_, _) => emptyCount++,
-          errorStateListener: (_, _) => errorCount++,
-          callListenerOnInit: false,
-        ),
-      );
-
-      provider.emit(const LoadingState<String>());
-      await tester.pump();
-      expect(loadingCount, 1);
-      expect(initialCount, 0);
-      expect(dataCount, 0);
-      expect(emptyCount, 0);
-      expect(errorCount, 0);
-
-      provider.emit(const DataState<String>('data'));
-      await tester.pump();
-      expect(dataCount, 1);
-      expect(loadingCount, 1);
-      // others remain 0
-
-      provider.emit(const EmptyState<String>());
-      await tester.pump();
-      expect(emptyCount, 1);
-      expect(dataCount, 1);
-      expect(loadingCount, 1);
-
-      provider.emit(
-        ErrorState<String>(StateError('error'), StackTrace.current),
-      );
-      await tester.pump();
-      expect(errorCount, 1);
-      expect(emptyCount, 1);
-      expect(dataCount, 1);
-      expect(loadingCount, 1);
-
-      provider.emit(const InitialState());
-      await tester.pump();
-      expect(initialCount, 1);
-      expect(errorCount, 1);
-      expect(emptyCount, 1);
-      expect(dataCount, 1);
-      expect(loadingCount, 1);
-    });
-
-    testWidgets('listenWhen controls whether callbacks are triggered', (
-      tester,
-    ) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
-      int dataCount = 0;
-
-      bool listenWhen(ViewState<String> previous, ViewState<String> current) {
-        if (current is DataState<String>) {
-          return current.data.length > 3;
-        }
-        return true;
-      }
-
-      await tester.pumpWidget(
-        buildListener(
-          provider: provider,
-          dataStateListener: (_, _) => dataCount++,
-          listenWhen: listenWhen,
-          callListenerOnInit: false,
-        ),
-      );
-
-      provider.emit(const DataState<String>('abc'));
-      await tester.pump();
-      expect(dataCount, 0);
-
-      provider.emit(const DataState<String>('abcd'));
-      await tester.pump();
-      expect(dataCount, 1);
-
-      provider.emit(const DataState<String>('xy'));
-      await tester.pump();
-      expect(dataCount, 1);
-    });
-
-    testWidgets('callListenerOnInit calls matching callback on init', (
-      tester,
-    ) async {
-      final provider = TestViewStateNotifier<String>(
-        const DataState('initial'),
-      );
-      int dataCount = 0;
-
-      await tester.pumpWidget(
-        buildListener(
-          provider: provider,
-          dataStateListener: (_, _) => dataCount++,
-          callListenerOnInit: true,
-        ),
-      );
-
-      expect(dataCount, 1);
-
-      provider.emit(const DataState<String>('new data'));
-      await tester.pump();
-      expect(dataCount, 2);
-    });
-
-    testWidgets('callListenerOnInit false does not call on init', (
-      tester,
-    ) async {
-      final provider = TestViewStateNotifier<String>(
-        const DataState('initial'),
-      );
-      int dataCount = 0;
-
-      await tester.pumpWidget(
-        buildListener(
-          provider: provider,
-          dataStateListener: (_, _) => dataCount++,
-          callListenerOnInit: false,
-        ),
-      );
-
-      expect(dataCount, 0);
-
-      provider.emit(const DataState<String>('new'));
-      await tester.pump();
-      expect(dataCount, 1);
-    });
-
-    testWidgets(
-      'safe to trigger dialogs inside listener (executed after state change)',
-      (tester) async {
-        final provider = TestViewStateNotifier<String>(const InitialState());
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Builder(
-              builder: (context) {
-                return Scaffold(
-                  body: ViewStateListener<String>(
-                    listenable: provider,
-                    dataStateListener: (_, data) {
-                      showDialog(
-                        context: context,
-                        builder: (_) =>
-                            const AlertDialog(title: Text('Data loaded')),
-                      );
-                    },
-                    child: const SizedBox(),
-                  ),
-                );
-              },
-            ),
-          ),
-        );
-
-        provider.emit(const DataState<String>('hello'));
-        await tester.pump();
-        expect(find.byType(AlertDialog), findsOneWidget);
-      },
-    );
-
-    testWidgets('calls dataStateListener when explicit listenable is passed', (
-      tester,
-    ) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
-      bool dataCalled = false;
-
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: ViewStateListener<String>(
-            listenable: provider,
-            dataStateListener: (_, _) => dataCalled = true,
-            child: const SizedBox(),
-          ),
-        ),
-      );
-
-      provider.emit(const DataState<String>('test'));
-      await tester.pump();
-      expect(dataCalled, true);
-    });
-
-    test('of returns ViewStateListener<T>', () {
-      final ViewStateListener<String> listener =
-          ViewStateListener.of<TestViewStateNotifier<String>, String>();
-
-      expect(listener, isA<ViewStateListener<String>>());
-      expect(listener, isA<SingleChildWidget>());
-    });
-
-    testWidgets('reads listenable from context using ViewStateListener.of', (
-      tester,
-    ) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
-      bool dataCalled = false;
-
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: ChangeNotifierProvider<TestViewStateNotifier<String>>.value(
-            value: provider,
-            child: ViewStateListener.of<TestViewStateNotifier<String>, String>(
-              // no provider, uses context.read
-              dataStateListener: (_, _) => dataCalled = true,
-              child: const SizedBox(),
-            ),
-          ),
-        ),
-      );
-
-      provider.emit(const DataState<String>('test'));
-      await tester.pump();
-      expect(dataCalled, true);
-    });
-
-    testWidgets('detaches listener when widget is removed', (tester) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
-
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: ViewStateListener<String>(
-            listenable: provider,
-            dataStateListener: (_, _) {},
-            child: const SizedBox(),
-          ),
-        ),
-      );
-
-      // ignore: invalid_use_of_protected_member
-      expect(provider.hasListeners, isTrue);
-
-      await tester.pumpWidget(const SizedBox());
-
-      // ignore: invalid_use_of_protected_member
-      expect(provider.hasListeners, isFalse);
-    });
-
-    testWidgets(
-      'switches to new listenable when listenable parameter changes at runtime',
-      (tester) async {
-        final provider1 = TestViewStateNotifier<String>(const InitialState());
-        final provider2 = TestViewStateNotifier<String>(const InitialState());
-        int dataCount1 = 0;
-        int dataCount2 = 0;
-
-        Widget buildFrame(TestViewStateNotifier<String> provider) {
-          return Directionality(
-            textDirection: TextDirection.ltr,
-            child: ViewStateListener<String>(
-              listenable: provider,
-              dataStateListener: (_, data) {
-                if (provider == provider1) {
-                  dataCount1++;
-                } else if (provider == provider2) {
-                  dataCount2++;
-                }
-              },
-              child: const SizedBox(),
-            ),
-          );
-        }
-
-        // Start with provider1
-        await tester.pumpWidget(buildFrame(provider1));
-        provider1.emit(const DataState<String>('a'));
-        await tester.pump();
-        expect(dataCount1, 1);
-        expect(dataCount2, 0);
-
-        // Switch to provider2
-        await tester.pumpWidget(buildFrame(provider2));
-        // No state change yet, so counts unchanged
-        expect(dataCount1, 1);
-        expect(dataCount2, 0);
-
-        // Emit from provider2
-        provider2.emit(const DataState<String>('b'));
-        await tester.pump();
-        expect(dataCount1, 1);
-        expect(dataCount2, 1);
-
-        // Emit from provider1 should no longer trigger (detached)
-        provider1.emit(const DataState<String>('c'));
-        await tester.pump();
-        expect(dataCount1, 1); // unchanged
-        expect(dataCount2, 1);
-      },
-    );
-
-    testWidgets(
-      'listenWhen receives correct previous and current ViewState objects',
-      (tester) async {
-        final provider = TestViewStateNotifier<String>(const InitialState());
-        List<ViewState<String>> previousList = [];
-        List<ViewState<String>> currentList = [];
-
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: ViewStateListener<String>(
-              listenable: provider,
-              listenWhen: (previous, current) {
-                previousList.add(previous);
-                currentList.add(current);
-                return true;
-              },
-              dataStateListener: (_, _) {},
-              child: const SizedBox(),
-            ),
-          ),
-        );
-
-        provider.emit(const LoadingState<String>());
-        await tester.pump();
-
-        expect(previousList.length, 1);
-        expect(previousList[0], const InitialState<String>());
-        expect(currentList[0], const LoadingState<String>());
-
-        provider.emit(const DataState<String>('data'));
-        await tester.pump();
-
-        expect(previousList.length, 2);
-        expect(previousList[1], const LoadingState<String>());
-        expect(currentList[1], const DataState<String>('data'));
-      },
-    );
-
-    testWidgets('errorStateListener receives onRetry callback', (tester) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
-      VoidCallback? capturedOnRetry;
-      void expectedOnRetry() {}
-
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: ViewStateListener<String>(
-            listenable: provider,
+        _host(
+          ViewStateListener<String>(
+            listenable: listenable,
+            loadingStateListener: (_, details) {
+              loadingDetails = details;
+            },
+            emptyStateListener: (_, details) {
+              emptyDetails = details;
+            },
             errorStateListener: (_, details) {
-              capturedOnRetry = details.onRetry;
+              errorDetails = details;
+            },
+            dataStateListener: (_, data) {
+              capturedData = data;
             },
             child: const SizedBox(),
           ),
         ),
       );
-      provider.emit(
+
+      listenable.emit(const LoadingState<String>('Loading...', 0.5));
+      await tester.pump();
+
+      expect(loadingDetails?.message, 'Loading...');
+      expect(loadingDetails?.progress, 0.5);
+
+      listenable.emit(
+        EmptyState<String>('No items found', () => refreshCalls++),
+      );
+      await tester.pump();
+
+      expect(emptyDetails?.message, 'No items found');
+      expect(emptyDetails?.onRefresh, isNotNull);
+
+      emptyDetails!.onRefresh!();
+      expect(refreshCalls, 1);
+
+      listenable.emit(
         ErrorState<String>(
-          StateError('error'),
-          StackTrace.current,
-          onRetry: expectedOnRetry,
+          error,
+          stackTrace,
+          errorInfo: errorInfo,
+          onRetry: () => retryCalls++,
         ),
       );
       await tester.pump();
-      expect(capturedOnRetry, expectedOnRetry);
+
+      expect(errorDetails?.errorInfo, same(errorInfo));
+      expect(errorDetails?.error, same(error));
+      expect(errorDetails?.stackTrace, same(stackTrace));
+      expect(errorDetails?.onRetry, isNotNull);
+
+      errorDetails!.onRetry!();
+      expect(retryCalls, 1);
+
+      listenable.emit(const DataState<String>('Loaded data'));
+      await tester.pump();
+
+      expect(capturedData, 'Loaded data');
     });
 
-    testWidgets(
-      'errorStateListener receives correct error details and refresh as onRetry when using FutureNotifier',
-      (tester) async {
-        final exception = Exception('Test error');
-        final provider = MockFutureNotifier<String>(
-          buildImpl: () => throw exception,
-        );
-        await tester.pumpAndSettle();
+    testWidgets('forwards listenWhen and callListenerOnInit', (tester) async {
+      final listenable = _TestViewStateListenable<String>(
+        const DataState<String>('initial'),
+      );
+      addTearDown(listenable.dispose);
 
-        expect(provider.state, isA<ErrorState<String>>());
+      final receivedStates = <String>[];
+      final transitions = <(ViewState<String>, ViewState<String>)>[];
 
-        ErrorInfo? capturedErrorInfo;
-        VoidCallback? capturedOnRetry;
-        Object? capturedError;
-        StackTrace? capturedStackTrace;
-
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: ViewStateListener<String>(
-              listenable: provider,
-              errorStateListener: (_, details) {
-                capturedErrorInfo = details.errorInfo;
-                capturedOnRetry = details.onRetry;
-                capturedError = details.error;
-                capturedStackTrace = details.stackTrace;
-              },
-              callListenerOnInit: true,
-              child: const SizedBox(),
-            ),
-          ),
-        );
-        expect(capturedErrorInfo, isNotNull);
-        expect(capturedErrorInfo!.message, exception.toString());
-        expect(capturedError, same(exception));
-        expect(capturedStackTrace, isNotNull);
-        expect(capturedOnRetry, isA<VoidCallback>());
-
-        final refreshCallsBefore = provider.refreshCalls;
-
-        capturedOnRetry!();
-
-        expect(provider.refreshCalls, refreshCallsBefore + 1);
-      },
-    );
-
-    testWidgets('does not crash when state occurs without matching callback', (
-      tester,
-    ) async {
-      final provider = TestViewStateNotifier<String>(const InitialState());
-      // Only provide dataStateListener, but we will emit LoadingState
       await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: ViewStateListener<String>(
-            listenable: provider,
-            dataStateListener: (_, _) {},
+        _host(
+          ViewStateListener<String>(
+            listenable: listenable,
+            callListenerOnInit: true,
+            listenWhen: (previous, current) {
+              transitions.add((previous, current));
+              return current is DataState<String> && current.data != 'ignored';
+            },
+            dataStateListener: (_, data) => receivedStates.add(data),
             child: const SizedBox(),
           ),
         ),
       );
 
-      provider.emit(const LoadingState<String>());
+      expect(receivedStates, ['initial']);
+
+      listenable.emit(const DataState<String>('ignored'));
       await tester.pump();
+
+      expect(receivedStates, ['initial']);
+
+      listenable.emit(const DataState<String>('accepted'));
+      await tester.pump();
+
+      expect(receivedStates, ['initial', 'accepted']);
+      expect(transitions, hasLength(2));
+      expect(transitions.first.$1, const DataState<String>('initial'));
+      expect(transitions.first.$2, const DataState<String>('ignored'));
+      expect(transitions.last.$1, const DataState<String>('ignored'));
+      expect(transitions.last.$2, const DataState<String>('accepted'));
     });
 
     testWidgets(
-      'uses the latest resolved message when listeners fire after locale changes',
+      'ViewStateListener.of resolves a provided ViewStateListenable',
       (tester) async {
-        final provider = TestViewStateNotifier<String>(
+        final listenable = _TestViewStateListenable<String>(
           const InitialState<String>(),
         );
+        addTearDown(listenable.dispose);
 
-        addTearDown(provider.dispose);
+        final receivedStates = <String>[];
+        final transitions = <(ViewState<String>, ViewState<String>)>[];
 
-        var locale = 'en';
-        late StateSetter changeLocale;
-
-        final loadingMessages = <String?>[];
-        final emptyMessages = <String?>[];
-        final errorMessages = <String?>[];
+        const listenerKey = Key('view-state-listener');
+        const childKey = Key('child');
 
         await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: StatefulBuilder(
-              builder: (context, setState) {
-                changeLocale = setState;
-
-                return TestLocaleInherited(
-                  locale: locale,
-                  child: ViewStateWidgetsProvider(
-                    initialStateBuilder: testDefaultInitialStateBuilder,
-                    loadingStateBuilder: testDefaultLoadingStateBuilder,
-                    emptyStateBuilder: testDefaultEmptyStateBuilder,
-                    errorStateBuilder: testDefaultErrorStateBuilder,
-                    messageResolver: testLocaleMessageResolver,
-                    child: ViewStateListener<String>(
-                      listenable: provider,
-                      loadingStateListener: (context, details) {
-                        expect(
-                          context
-                              .findAncestorWidgetOfExactType<
-                                TestLocaleInherited
-                              >()
-                              ?.locale,
-                          locale,
-                        );
-                        loadingMessages.add(details.message);
-                      },
-                      emptyStateListener: (context, details) {
-                        expect(
-                          context
-                              .findAncestorWidgetOfExactType<
-                                TestLocaleInherited
-                              >()
-                              ?.locale,
-                          locale,
-                        );
-                        emptyMessages.add(details.message);
-                      },
-                      errorStateListener: (context, details) {
-                        expect(
-                          context
-                              .findAncestorWidgetOfExactType<
-                                TestLocaleInherited
-                              >()
-                              ?.locale,
-                          locale,
-                        );
-                        errorMessages.add(details.errorInfo.message);
-                      },
-                      child: const SizedBox(),
-                    ),
+          _host(
+            ChangeNotifierProvider<_TestViewStateListenable<String>>.value(
+              value: listenable,
+              child:
+                  ViewStateListener.of<
+                    _TestViewStateListenable<String>,
+                    String
+                  >(
+                    key: listenerKey,
+                    listenWhen: (previous, current) {
+                      transitions.add((previous, current));
+                      return current is DataState<String> &&
+                          current.data != 'ignored';
+                    },
+                    dataStateListener: (_, data) => receivedStates.add(data),
+                    child: const SizedBox(key: childKey),
                   ),
-                );
-              },
             ),
           ),
         );
 
-        // First event uses English.
-        provider.emit(const LoadingState<String>('profile.loading'));
+        expect(find.byKey(listenerKey), findsOneWidget);
+        expect(find.byKey(childKey), findsOneWidget);
+        expect(receivedStates, isEmpty);
+
+        listenable.emit(const DataState<String>('ignored'));
         await tester.pump();
 
-        expect(loadingMessages, ['en:profile.loading']);
+        expect(receivedStates, isEmpty);
 
-        // Changing locale alone must not invoke the listener again.
-        changeLocale(() {
-          locale = 'fr';
-        });
+        listenable.emit(const DataState<String>('from-provider'));
         await tester.pump();
 
-        expect(loadingMessages, ['en:profile.loading']);
+        expect(receivedStates, ['from-provider']);
+        expect(transitions, hasLength(2));
 
-        // The next loading event uses the latest locale.
-        provider.emit(const LoadingState<String>('profile.refreshing'));
-        await tester.pump();
-
-        expect(loadingMessages, [
-          'en:profile.loading',
-          'fr:profile.refreshing',
-        ]);
-
-        // The empty-state listener uses the latest locale.
-        changeLocale(() {
-          locale = 'es';
-        });
-        await tester.pump();
-
-        expect(emptyMessages, isEmpty);
-
-        provider.emit(const EmptyState<String>('profile.empty'));
-        await tester.pump();
-
-        expect(emptyMessages, ['es:profile.empty']);
-
-        // The error-state listener uses the latest locale.
-        changeLocale(() {
-          locale = 'de';
-        });
-        await tester.pump();
-
-        expect(errorMessages, isEmpty);
-
-        provider.emit(
-          ErrorState<String>(
-            StateError('Request failed'),
-            StackTrace.current,
-            errorInfo: const ErrorInfo(
-              message: 'error.network',
-              code: 'network_error',
-            ),
-          ),
-        );
-        await tester.pump();
-
-        expect(errorMessages, ['de:error.network']);
-
-        // Resolving a message must not mutate the stored original message.
-        final storedState = provider.state as ErrorState<String>;
-
-        expect(storedState.errorInfo.message, 'error.network');
-        expect(storedState.errorInfo.code, 'network_error');
+        await tester.pumpWidget(const SizedBox());
+        expect(listenable.hasListeners, isFalse);
       },
     );
 
-    // -----------------------------------------------------------------------
-    // 9. Diagnostics
-    // -----------------------------------------------------------------------
-    testWidgets('debugFillProperties includes all relevant properties', (
-      tester,
-    ) async {
-      final builder = DiagnosticPropertiesBuilder();
+    test(
+      'of returns a ViewStateListener compatible with SingleChildWidget',
+      () {
+        final ViewStateListener<String> listener =
+            ViewStateListener.of<_TestViewStateListenable<String>, String>(
+              dataStateListener: (_, _) {},
+              child: const SizedBox(),
+            );
 
-      ViewStateListener<String>(
-        listenable: TestViewStateNotifier<String>(),
-        dataStateListener: (_, _) {},
-        loadingStateListener: (_, _) {},
-        emptyStateListener: (_, _) {},
-        errorStateListener: (_, _) {},
-        initialStateListener: (_) {},
-        listenWhen: (_, _) => true,
-        callListenerOnInit: true,
-        child: const SizedBox(),
-      ).debugFillProperties(builder);
+        expect(listener, isA<ViewStateListener<String>>());
+        expect(listener, isA<SingleChildWidget>());
+      },
+    );
 
-      final description = builder.properties
-          .where((node) => !node.isFiltered(DiagnosticLevel.info))
-          .map((node) => node.toString())
-          .toList();
+    group('diagnostics', () {
+      test('direct constructor includes every applicable property', () {
+        final listenable = _TestViewStateListenable<String>(
+          const InitialState<String>(),
+        );
+        addTearDown(listenable.dispose);
 
-      expect(description.any((e) => e.contains('listenable')), isTrue);
-      expect(description.any((e) => e.contains('listenWhen')), isTrue);
-      expect(
-        description.any(
-          (e) => e.contains('callListenerOnInit') && e.contains('true'),
-        ),
-        isTrue,
-      );
+        final widget = ViewStateListener<String>(
+          listenable: listenable,
+          initialStateListener: (_) {},
+          loadingStateListener: (_, _) {},
+          emptyStateListener: (_, _) {},
+          errorStateListener: (_, _) {},
+          dataStateListener: (_, _) {},
+          listenWhen: (_, _) => true,
+          callListenerOnInit: true,
+          child: const SizedBox(),
+        );
 
-      expect(
-        description.any((e) => e.contains('initialStateListener')),
-        isTrue,
-      );
-      expect(
-        description.any((e) => e.contains('loadingStateListener')),
-        isTrue,
-      );
-      expect(description.any((e) => e.contains('emptyStateListener')), isTrue);
-      expect(description.any((e) => e.contains('errorStateListener')), isTrue);
-      expect(description.any((e) => e.contains('dataStateListener')), isTrue);
+        final description = _diagnosticDescription(widget.debugFillProperties);
+
+        _expectDiagnosticProperties(description, [
+          'listenable',
+          'initialStateListener',
+          'loadingStateListener',
+          'emptyStateListener',
+          'errorStateListener',
+          'dataStateListener',
+          'listenWhen',
+          'callListenerOnInit',
+        ]);
+
+        expect(
+          description.any(
+            (entry) =>
+                entry.contains('callListenerOnInit') && entry.contains('true'),
+          ),
+          isTrue,
+        );
+      });
+
+      test('.of includes every applicable property', () {
+        final widget =
+            ViewStateListener.of<_TestViewStateListenable<String>, String>(
+              initialStateListener: (_) {},
+              loadingStateListener: (_, _) {},
+              emptyStateListener: (_, _) {},
+              errorStateListener: (_, _) {},
+              dataStateListener: (_, _) {},
+              listenWhen: (_, _) => true,
+              callListenerOnInit: true,
+              child: const SizedBox(),
+            );
+
+        final description = _diagnosticDescription(widget.debugFillProperties);
+
+        _expectDiagnosticProperties(description, [
+          'initialStateListener',
+          'loadingStateListener',
+          'emptyStateListener',
+          'errorStateListener',
+          'dataStateListener',
+          'listenWhen',
+          'callListenerOnInit',
+        ]);
+
+        expect(
+          description.any(
+            (entry) =>
+                entry.contains('callListenerOnInit') && entry.contains('true'),
+          ),
+          isTrue,
+        );
+
+        // .of resolves its listenable through Provider.
+        // It must not report an explicitly supplied listenable.
+        expect(
+          description.any((entry) => entry.contains('listenable')),
+          isFalse,
+        );
+      });
     });
   });
 }

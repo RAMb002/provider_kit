@@ -1,6 +1,7 @@
 import 'package:change_notifier_kit/src/resources/notifier_resources_mixin.dart';
 import 'package:flutter/foundation.dart';
 
+
 /// A [ChangeNotifier] with automatic lifecycle management for ChangeNotifierKit
 /// resources.
 ///
@@ -19,24 +20,13 @@ import 'package:flutter/foundation.dart';
 /// resources are disposed correctly.
 ///
 /// ```dart
-/// class SearchProvider extends ResourceNotifier {
+/// class SearchNotifier extends ResourceNotifier {
 ///   late final searchQuery = field('');
 ///   late final searchMutation = mutation<bool>();
 ///   late final searchDebounce = debounce(
 ///     duration: const Duration(milliseconds: 300),
 ///   );
 /// }
-/// ```
-///
-/// For example, when using `ChangeNotifierProvider`, the provider manages the
-/// notifier's lifecycle and disposes it when it is removed from the widget
-/// tree.
-///
-/// ```dart
-/// ChangeNotifierProvider(
-///   create: (_) => SearchProvider(),
-///   child: const SearchPage(),
-/// );
 /// ```
 ///
 /// Use [NotifierResourcesMixin] directly when your notifier already extends
@@ -46,10 +36,11 @@ import 'package:flutter/foundation.dart';
 ///
 /// ```dart
 /// class MyNotifier extends ChangeNotifier
-///     with NotifierResourcesMixin {
-/// }
+///     with NotifierResourcesMixin {}
+/// ```
 ///
 /// `ResourceNotifier` is provided as a convenience for the common case where
 /// [ChangeNotifier] is the base class.
 abstract class ResourceNotifier extends ChangeNotifier
     with NotifierResourcesMixin {}
+

@@ -1,4 +1,3 @@
-import 'package:change_notifier_kit/src/base/state_listenable.dart';
 import 'package:flutter/widgets.dart';
 
 /// A callback that determines whether a listener should be called based on
@@ -34,6 +33,3 @@ typedef StateWidgetBuilder<T> =
 /// [context] provides the build context.
 /// [state] provides the current state.
 typedef ListenerCallback<T> = void Function(BuildContext context, T state);
-
-/// Selects a StateListenable from a provider.
-typedef SelectStateListenable<P, T> = StateListenable<T> Function(P provider);

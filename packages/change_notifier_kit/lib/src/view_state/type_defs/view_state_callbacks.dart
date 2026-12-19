@@ -164,7 +164,7 @@ typedef EmptyStateBuilder =
     Widget Function(BuildContext context, EmptyStateDetails details);
 
 // -----------------------------------------------------------------------------
-// Default ViewStateWidgetsProvider builders
+// Default ViewStateWidgetDefaults builders
 // -----------------------------------------------------------------------------
 
 /// Builds the default UI for an initial state.

@@ -7,7 +7,7 @@
 /// [message] may contain literal text or a localization key. When an error
 /// is displayed through ChangeNotifierKit's view-state widgets, the message is
 /// resolved using the configured
-/// `ViewStateWidgetsProvider.messageResolver`.
+/// `ViewStateWidgetDefaults.messageResolver`.
 ///
 /// [code] optionally provides a machine-readable identifier for the error.
 ///
@@ -30,7 +30,7 @@ final class ErrorInfo {
   ///
   /// It may contain literal text or a localization key. ChangeNotifierKit's
   /// view-state widgets resolve it for display using the configured
-  /// `ViewStateWidgetsProvider.messageResolver`
+  /// `ViewStateWidgetDefaults.messageResolver`
   /// {@endtemplate}
   final String message;
 

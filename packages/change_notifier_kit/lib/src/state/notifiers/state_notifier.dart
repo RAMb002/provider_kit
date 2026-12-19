@@ -42,17 +42,6 @@ import 'package:change_notifier_kit/src/state/state_notifier_base.dart';
 /// );
 /// ```
 ///
-/// When the notifier is provided through the widget tree using the
-/// `provider` package, use `StateBuilder.of` to retrieve and listen to it:
-///
-/// ```dart
-/// StateBuilder.of<CounterNotifier, int>(
-///   builder: (context, state, child) {
-///     return Text('Count: $state');
-///   },
-/// );
-/// ```
-///
 /// ChangeNotifierKit offers other state widgets for different use cases:
 ///
 /// - `StateListener` listens for state changes and executes callbacks

@@ -1,15 +1,30 @@
 // ignore_for_file: invalid_use_of_protected_member
 
-import 'dart:async';
-
 import 'package:change_notifier_kit/change_notifier_kit.dart';
 import 'package:change_notifier_kit/src/state/multi_state/multi_state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 
 import '../../../shared/mocks/notifiers.dart';
 import '../../../shared/mocks/widgets.dart';
+
+class _ResolvedOwner {
+  const _ResolvedOwner(this.key, this.value);
+
+  final Object key;
+  final int value;
+}
+
+class _ResolvedOwnerScope extends InheritedWidget {
+  const _ResolvedOwnerScope({required this.owner, required super.child});
+
+  final _ResolvedOwner owner;
+
+  @override
+  bool updateShouldNotify(_ResolvedOwnerScope oldWidget) {
+    return !identical(owner, oldWidget.owner);
+  }
+}
 
 MultiStateEngine<T> _engine<T>({
   required T Function() listenables,
@@ -36,40 +51,6 @@ Widget _host(Widget child) {
   return Directionality(textDirection: TextDirection.ltr, child: child);
 }
 
-/// Keeps [child] unchanged when the provided notifier is replaced.
-Widget _switchableMediaProvider({
-  required _MediaNotifier Function() value,
-  required ValueChanged<StateSetter> onStateSetter,
-  required Widget child,
-}) {
-  return StatefulBuilder(
-    builder: (context, setState) {
-      onStateSetter(setState);
-      return ListenableProvider<_MediaNotifier>.value(
-        value: value(),
-        child: child,
-      );
-    },
-  );
-}
-
-/// Keeps [child] unchanged while exposing a replaceable ChangeNotifier.
-Widget _switchableChangeNotifierMediaProvider({
-  required _MediaNotifier Function() value,
-  required ValueChanged<StateSetter> onStateSetter,
-  required Widget child,
-}) {
-  return StatefulBuilder(
-    builder: (context, setState) {
-      onStateSetter(setState);
-      return ChangeNotifierProvider<_MediaNotifier>.value(
-        value: value(),
-        child: child,
-      );
-    },
-  );
-}
-
 abstract class _MediaNotifier extends StateNotifier<String> {
   _MediaNotifier(super.initialState)
     : saveMutation = Mutation<void>(),
@@ -83,52 +64,6 @@ abstract class _MediaNotifier extends StateNotifier<String> {
     rating.dispose();
     dispose();
   }
-}
-
-class _MovieNotifier extends _MediaNotifier {
-  _MovieNotifier() : super('Movie');
-}
-
-class _SeriesNotifier extends _MediaNotifier {
-  _SeriesNotifier() : super('Series');
-}
-
-class _ProfileNotifier extends StateNotifier<int> {
-  _ProfileNotifier() : profile = StateField<int>(10), super(0);
-
-  final StateField<int> profile;
-
-  void disposeResources() {
-    profile.dispose();
-    dispose();
-  }
-}
-
-/// A minimal StateNotifier for ChangeNotifierProxyProvider tests.
-class _ProxyNotifier extends StateNotifier<int> {
-  _ProxyNotifier() : super(0);
-
-  int sourceValue = 0;
-
-  void updateSource(int value) {
-    sourceValue = value;
-  }
-}
-
-class _ChangeNotifierWithField extends ChangeNotifier {
-  final count = StateField<int>(0);
-
-  @override
-  void dispose() {
-    count.dispose();
-    super.dispose();
-  }
-}
-
-class _MediaSelection {
-  const _MediaSelection(this.index);
-
-  final int index;
 }
 
 void main() {
@@ -2354,813 +2289,6 @@ void main() {
       first.dispose();
       second.dispose();
     });
-    group('Provider integration', () {
-      testWidgets(
-        'resolves multiple provider types using of for builder and listener',
-        (tester) async {
-          final counter = CounterProvider(5);
-          final rating = StateField<int>(10);
-
-          final buildStates = <({int count, int rating})>[];
-          final listenerStates = <(int, int)>[];
-
-          await tester.pumpWidget(
-            _host(
-              ChangeNotifierProvider<CounterProvider>.value(
-                value: counter,
-                child: ChangeNotifierProvider<StateField<int>>.value(
-                  value: rating,
-                  child: _engine<({int count, int rating})>(
-                    listenables: () => (
-                      count: of<CounterProvider>().watch,
-                      rating: of<StateField<int>>().watch,
-                    ),
-                    builder: (_, state, _) {
-                      buildStates.add(state);
-                      return const SizedBox();
-                    },
-                    listener: (_, state) {
-                      listenerStates.add((state.count, state.rating));
-                    },
-                    child: const SizedBox(),
-                  ),
-                ),
-              ),
-            ),
-          );
-
-          expect(buildStates, [(count: 5, rating: 10)]);
-          expect(listenerStates, isEmpty);
-
-          counter.increment();
-          await tester.pump();
-
-          expect(buildStates, [(count: 5, rating: 10), (count: 6, rating: 10)]);
-          expect(listenerStates, [(6, 10)]);
-
-          rating.state++;
-          await tester.pump();
-
-          expect(buildStates, [
-            (count: 5, rating: 10),
-            (count: 6, rating: 10),
-            (count: 6, rating: 11),
-          ]);
-          expect(listenerStates, [(6, 10), (6, 11)]);
-
-          await tester.pumpWidget(const SizedBox());
-
-          counter.dispose();
-          rating.dispose();
-        },
-      );
-
-      testWidgets(
-        'watches a nested StateField owned by ChangeNotifier using of in multi',
-        (tester) async {
-          final notifier = _ChangeNotifierWithField();
-          final states = <int>[];
-
-          await tester.pumpWidget(
-            _host(
-              ChangeNotifierProvider<_ChangeNotifierWithField>.value(
-                value: notifier,
-                child: StateBuilder<int>.multi(
-                  listenables: () => of<_ChangeNotifierWithField>().count.watch,
-                  builder: (_, state, _) {
-                    states.add(state);
-                    return Text('$state');
-                  },
-                ),
-              ),
-            ),
-          );
-
-          expect(states, [0]);
-          expect(find.text('0'), findsOneWidget);
-
-          notifier.count.state = 1;
-          await tester.pump();
-
-          expect(states, [0, 1]);
-          expect(find.text('1'), findsOneWidget);
-
-          await tester.pumpWidget(const SizedBox());
-
-          expect(notifier.count.hasListeners, isFalse);
-
-          notifier.dispose();
-        },
-      );
-      testWidgets(
-        'rebuilds from provider state when provider instance changes',
-        (tester) async {
-          final movie = _MovieNotifier();
-          final series = _SeriesNotifier();
-          _MediaNotifier active = movie;
-          late StateSetter replaceProvider;
-          final states = <String>[];
-          var collectionCount = 0;
-
-          // Reuse this exact engine widget when replacing the Provider value.
-          final engine = _engine<String>(
-            listenables: () {
-              collectionCount++;
-              return of<_MediaNotifier>().state;
-            },
-            builder: (_, state, _) {
-              states.add(state);
-              return Text(state);
-            },
-          );
-
-          await tester.pumpWidget(
-            _host(
-              _switchableMediaProvider(
-                value: () => active,
-                onStateSetter: (setState) => replaceProvider = setState,
-                child: engine,
-              ),
-            ),
-          );
-
-          expect(states, ['Movie']);
-          expect(find.text('Movie'), findsOneWidget);
-          expect(collectionCount, 1);
-
-          // of().state reads the value; it does not subscribe to owner changes.
-          movie.state = 'Movie updated';
-          await tester.pump();
-          expect(states, ['Movie']);
-          expect(collectionCount, 1);
-
-          replaceProvider(() => active = series);
-          await tester.pump();
-          expect(states, ['Movie', 'Series']);
-          expect(find.text('Series'), findsOneWidget);
-          expect(collectionCount, 2);
-
-          await tester.pumpWidget(const SizedBox());
-          movie.disposeResources();
-          series.disposeResources();
-        },
-      );
-
-      testWidgets('of().watch subscribes to the provided notifier state', (
-        tester,
-      ) async {
-        final movie = _MovieNotifier();
-        final states = <String>[];
-        var collectionCount = 0;
-        late StateSetter replaceProvider;
-        _MediaNotifier active = movie;
-        final series = _SeriesNotifier();
-
-        final engine = _engine<String>(
-          listenables: () {
-            collectionCount++;
-            return of<_MediaNotifier>().watch;
-          },
-          builder: (_, state, _) {
-            states.add(state);
-            return Text(state);
-          },
-        );
-
-        await tester.pumpWidget(
-          _host(
-            _switchableMediaProvider(
-              value: () => active,
-              onStateSetter: (setState) => replaceProvider = setState,
-              child: engine,
-            ),
-          ),
-        );
-
-        expect(collectionCount, 1);
-
-        movie.state = 'Movie updated';
-        await tester.pump();
-        expect(states, ['Movie', 'Movie updated']);
-        expect(collectionCount, 2);
-
-        replaceProvider(() => active = series);
-        await tester.pump();
-        expect(states, ['Movie', 'Movie updated', 'Series']);
-        expect(collectionCount, 3);
-
-        movie.state = 'Old movie';
-        await tester.pump();
-        expect(collectionCount, 3);
-
-        series.state = 'Series updated';
-        await tester.pump();
-        expect(states, ['Movie', 'Movie updated', 'Series', 'Series updated']);
-        expect(collectionCount, 4);
-
-        await tester.pumpWidget(const SizedBox());
-        movie.disposeResources();
-        series.disposeResources();
-      });
-
-      testWidgets('rebinds nested Mutation subscriptions when provider swaps', (
-        tester,
-      ) async {
-        final movie = _MovieNotifier();
-        final series = _SeriesNotifier();
-        _MediaNotifier active = movie;
-
-        late StateSetter replaceProvider;
-
-        final states = <MutationState<void>>[];
-        var collectionCount = 0;
-
-        // Keep the same engine widget throughout provider replacements.
-        final engine = _engine<MutationState<void>>(
-          listenables: () {
-            collectionCount++;
-            return of<_MediaNotifier>().saveMutation.watch;
-          },
-          builder: (_, state, _) {
-            states.add(state);
-            return const SizedBox();
-          },
-        );
-
-        await tester.pumpWidget(
-          _host(
-            _switchableMediaProvider(
-              value: () => active,
-              onStateSetter: (setState) => replaceProvider = setState,
-              child: engine,
-            ),
-          ),
-        );
-
-        expect(states, hasLength(1));
-        expect(states.last, isA<MutationIdle<void>>());
-        expect(collectionCount, 1);
-
-        // Start Movie's mutation.
-        final movieCompleter = Completer<void>();
-        final movieOperation = movie.saveMutation.run(
-          () => movieCompleter.future,
-        );
-
-        await tester.pump();
-
-        expect(states.last, isA<MutationLoading<void>>());
-        expect(collectionCount, 2);
-
-        // Switch to Series while Movie's mutation is still running.
-        replaceProvider(() => active = series);
-        await tester.pump();
-
-        expect(states.last, isA<MutationIdle<void>>());
-        expect(collectionCount, 3);
-
-        // Start Series' mutation too.
-        final seriesCompleter = Completer<void>();
-        final seriesOperation = series.saveMutation.run(
-          () => seriesCompleter.future,
-        );
-
-        await tester.pump();
-
-        expect(states.last, isA<MutationLoading<void>>());
-        expect(collectionCount, 4);
-
-        // Switch back to Movie. Its original mutation must still be Loading.
-        replaceProvider(() => active = movie);
-        await tester.pump();
-
-        expect(states.last, isA<MutationLoading<void>>());
-        expect(collectionCount, 5);
-
-        // Complete Series' mutation while Movie is active.
-        // The engine must no longer be subscribed to Series.
-        final statesBeforeSeriesCompletion = states.length;
-
-        seriesCompleter.complete();
-        await seriesOperation;
-        await tester.pump();
-
-        expect(states, hasLength(statesBeforeSeriesCompletion));
-        expect(collectionCount, 5);
-
-        // Complete Movie's mutation while Movie is active.
-        // The engine must still be subscribed to Movie.
-        movieCompleter.complete();
-        await movieOperation;
-        await tester.pump();
-
-        expect(states.last, isA<MutationSuccess<void>>());
-        expect(collectionCount, 6);
-
-        await tester.pumpWidget(const SizedBox());
-
-        movie.disposeResources();
-        series.disposeResources();
-      });
-      testWidgets(
-        'rebinds nested StateField subscriptions when provider swaps',
-        (tester) async {
-          final movie = _MovieNotifier();
-          final series = _SeriesNotifier();
-          _MediaNotifier active = movie;
-          late StateSetter replaceProvider;
-          final ratings = <int>[];
-          var collectionCount = 0;
-
-          final engine = _engine<int>(
-            listenables: () {
-              collectionCount++;
-              return of<_MediaNotifier>().rating.watch;
-            },
-            builder: (_, state, _) {
-              ratings.add(state);
-              return Text('$state');
-            },
-          );
-
-          await tester.pumpWidget(
-            _host(
-              _switchableMediaProvider(
-                value: () => active,
-                onStateSetter: (setState) => replaceProvider = setState,
-                child: engine,
-              ),
-            ),
-          );
-
-          movie.rating.state = 1;
-          await tester.pump();
-          expect(ratings, [0, 1]);
-          expect(collectionCount, 2);
-
-          replaceProvider(() => active = series);
-          await tester.pump();
-          expect(ratings, [0, 1, 0]);
-          expect(collectionCount, 3);
-
-          movie.rating.state = 2;
-          await tester.pump();
-          expect(ratings, [0, 1, 0]);
-          expect(collectionCount, 3);
-
-          series.rating.state = 3;
-          await tester.pump();
-          expect(ratings, [0, 1, 0, 3]);
-          expect(collectionCount, 4);
-
-          await tester.pumpWidget(const SizedBox());
-          movie.disposeResources();
-          series.disposeResources();
-        },
-      );
-
-      testWidgets('works with ChangeNotifierProvider.value', (tester) async {
-        final movie = _MovieNotifier();
-        final series = _SeriesNotifier();
-        _MediaNotifier active = movie;
-        late StateSetter replaceProvider;
-        final states = <String>[];
-        var collectionCount = 0;
-
-        final engine = _engine<String>(
-          listenables: () {
-            collectionCount++;
-            return of<_MediaNotifier>().watch;
-          },
-          builder: (_, state, _) {
-            states.add(state);
-            return Text(state);
-          },
-        );
-
-        await tester.pumpWidget(
-          _host(
-            _switchableChangeNotifierMediaProvider(
-              value: () => active,
-              onStateSetter: (setState) => replaceProvider = setState,
-              child: engine,
-            ),
-          ),
-        );
-
-        expect(states, ['Movie']);
-        expect(collectionCount, 1);
-
-        movie.state = 'Movie updated';
-        await tester.pump();
-        expect(states, ['Movie', 'Movie updated']);
-        expect(collectionCount, 2);
-
-        replaceProvider(() => active = series);
-        await tester.pump();
-        expect(states, ['Movie', 'Movie updated', 'Series']);
-        expect(collectionCount, 3);
-
-        series.state = 'Series updated';
-        await tester.pump();
-        expect(states, ['Movie', 'Movie updated', 'Series', 'Series updated']);
-        expect(collectionCount, 4);
-
-        await tester.pumpWidget(const SizedBox());
-        movie.disposeResources();
-        series.disposeResources();
-      });
-
-      testWidgets(
-        'rebinds provider dependency when provider instance changes',
-        (tester) async {
-          final first = CounterProvider(1);
-          final second = CounterProvider(5);
-
-          var activeProvider = first;
-
-          final buildStates = <int>[];
-          final listenerStates = <int>[];
-
-          const swapKey = Key('swap_provider');
-
-          await tester.pumpWidget(
-            _host(
-              StatefulBuilder(
-                builder: (_, setState) {
-                  return ChangeNotifierProvider<CounterProvider>.value(
-                    value: activeProvider,
-                    child: _engine<int>(
-                      listenables: () => of<CounterProvider>().watch,
-                      builder: (_, state, child) {
-                        buildStates.add(state);
-
-                        // Preserve the GestureDetector passed as the child.
-                        return child ?? const SizedBox();
-                      },
-                      listener: (_, state) => listenerStates.add(state),
-                      child: GestureDetector(
-                        key: swapKey,
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          setState(() {
-                            activeProvider = second;
-                          });
-                        },
-                        child: const SizedBox(width: 100, height: 100),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          );
-
-          expect(buildStates, [1]);
-          expect(listenerStates, isEmpty);
-
-          first.increment();
-          await tester.pump();
-
-          expect(buildStates, [1, 2]);
-          expect(listenerStates, [2]);
-
-          await tester.tap(find.byKey(swapKey));
-          await tester.pump();
-
-          // Provider replacement updates the builder, not the listener.
-          expect(buildStates, [1, 2, 5]);
-          expect(listenerStates, [2]);
-
-          first.increment();
-          await tester.pump();
-
-          // The old provider must no longer trigger either callback.
-          expect(buildStates, [1, 2, 5]);
-          expect(listenerStates, [2]);
-
-          second.increment();
-          await tester.pump();
-
-          expect(buildStates, [1, 2, 5, 6]);
-          expect(listenerStates, [2, 6]);
-
-          await tester.pumpWidget(const SizedBox());
-
-          first.dispose();
-          second.dispose();
-        },
-      );
-      testWidgets(
-        'tracks multiple provider types independently when one is replaced',
-        (tester) async {
-          final movie = _MovieNotifier();
-          final series = _SeriesNotifier();
-          final profile = _ProfileNotifier();
-          _MediaNotifier active = movie;
-          late StateSetter replaceMedia;
-
-          final states = <({int rating, int profile})>[];
-          var collectionCount = 0;
-
-          final engine = _engine<({int rating, int profile})>(
-            listenables: () {
-              collectionCount++;
-              final media = of<_MediaNotifier>();
-              final user = of<_ProfileNotifier>();
-
-              return (rating: media.rating.watch, profile: user.profile.watch);
-            },
-            builder: (_, state, _) {
-              states.add(state);
-              return const SizedBox();
-            },
-          );
-
-          await tester.pumpWidget(
-            _host(
-              _switchableMediaProvider(
-                value: () => active,
-                onStateSetter: (setState) => replaceMedia = setState,
-                child: ChangeNotifierProvider<_ProfileNotifier>.value(
-                  value: profile,
-                  child: engine,
-                ),
-              ),
-            ),
-          );
-
-          expect(states, [(rating: 0, profile: 10)]);
-          expect(collectionCount, 1);
-
-          movie.rating.state = 1;
-          await tester.pump();
-          expect(states.last, (rating: 1, profile: 10));
-
-          profile.profile.state = 11;
-          await tester.pump();
-          expect(states.last, (rating: 1, profile: 11));
-
-          // Replacing the media provider must retain the profile dependency.
-          replaceMedia(() => active = series);
-          await tester.pump();
-          expect(states.last, (rating: 0, profile: 11));
-
-          final countAfterReplacement = collectionCount;
-
-          // The old media notifier is no longer observed.
-          movie.rating.state = 2;
-          await tester.pump();
-          expect(collectionCount, countAfterReplacement);
-
-          // The unchanged ProfileNotifier remains observed.
-          profile.profile.state = 12;
-          await tester.pump();
-          expect(states.last, (rating: 0, profile: 12));
-
-          // The replacement media notifier is observed as well.
-          series.rating.state = 3;
-          await tester.pump();
-          expect(states.last, (rating: 3, profile: 12));
-
-          expect(collectionCount, countAfterReplacement + 2);
-
-          await tester.pumpWidget(const SizedBox());
-          movie.disposeResources();
-          series.disposeResources();
-          profile.disposeResources();
-        },
-      );
-
-      testWidgets(
-        'works with ChangeNotifierProxyProvider and reuses its notifier',
-        (tester) async {
-          var sourceValue = 1;
-          late StateSetter updateSource;
-          late _ProxyNotifier notifier;
-          var proxyUpdateCount = 0;
-          var collectionCount = 0;
-          final states = <int>[];
-
-          final engine = _engine<int>(
-            listenables: () {
-              collectionCount++;
-              return of<_ProxyNotifier>().watch;
-            },
-            builder: (_, state, _) {
-              states.add(state);
-              return const SizedBox();
-            },
-          );
-
-          await tester.pumpWidget(
-            _host(
-              StatefulBuilder(
-                builder: (_, setState) {
-                  updateSource = setState;
-                  return Provider<int>.value(
-                    value: sourceValue,
-                    child: ChangeNotifierProxyProvider<int, _ProxyNotifier>(
-                      create: (_) => notifier = _ProxyNotifier(),
-                      update: (_, value, previous) {
-                        proxyUpdateCount++;
-                        final current = previous!;
-                        current.updateSource(value);
-                        return current;
-                      },
-                      child: engine,
-                    ),
-                  );
-                },
-              ),
-            ),
-          );
-
-          expect(notifier.sourceValue, 1);
-          expect(states, [0]);
-          expect(collectionCount, 1);
-
-          final initialProxyUpdateCount = proxyUpdateCount;
-
-          // The proxy dependency changes, but the same notifier is reused.
-          updateSource(() => sourceValue = 2);
-          await tester.pump();
-
-          expect(proxyUpdateCount, greaterThan(initialProxyUpdateCount));
-          expect(notifier.sourceValue, 2);
-          expect(collectionCount, 1);
-          expect(states, [0]);
-
-          // The engine remains subscribed to the reused notifier.
-          notifier.state = 1;
-          await tester.pump();
-
-          expect(states, [0, 1]);
-          expect(collectionCount, 2);
-
-          // ChangeNotifierProxyProvider owns and disposes this notifier.
-          await tester.pumpWidget(const SizedBox());
-        },
-      );
-
-      testWidgets(
-        'supports ProxyProvider values feeding ListenableProxyProvider notifiers',
-        (tester) async {
-          final movie = _MovieNotifier();
-          final series = _SeriesNotifier();
-          var selection = 0;
-          late StateSetter updateSelection;
-          final ratings = <int>[];
-          var collectionCount = 0;
-
-          final engine = _engine<int>(
-            listenables: () {
-              collectionCount++;
-              return of<_MediaNotifier>().rating.watch;
-            },
-            builder: (_, state, _) {
-              ratings.add(state);
-              return const SizedBox();
-            },
-          );
-
-          await tester.pumpWidget(
-            _host(
-              StatefulBuilder(
-                builder: (_, setState) {
-                  updateSelection = setState;
-                  return Provider<int>.value(
-                    value: selection,
-                    child: ProxyProvider<int, _MediaSelection>(
-                      update: (_, index, _) => _MediaSelection(index),
-                      child:
-                          ListenableProxyProvider<
-                            _MediaSelection,
-                            _MediaNotifier
-                          >(
-                            update: (_, selected, _) =>
-                                selected.index == 0 ? movie : series,
-                            // These notifiers are externally owned by this test.
-                            dispose: (_, _) {},
-                            child: engine,
-                          ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          );
-
-          expect(ratings, [0]);
-          expect(collectionCount, 1);
-
-          movie.rating.state = 1;
-          await tester.pump();
-          expect(ratings, [0, 1]);
-
-          // ProxyProvider derives a new selection; ListenableProxyProvider
-          // then exposes the corresponding StateNotifier.
-          updateSelection(() => selection = 1);
-          await tester.pump();
-
-          expect(ratings, [0, 1, 0]);
-          expect(collectionCount, 3);
-
-          final countAfterReplacement = collectionCount;
-
-          movie.rating.state = 2;
-          await tester.pump();
-          expect(collectionCount, countAfterReplacement);
-
-          series.rating.state = 3;
-          await tester.pump();
-          expect(ratings, [0, 1, 0, 3]);
-          expect(collectionCount, countAfterReplacement + 1);
-
-          await tester.pumpWidget(const SizedBox());
-          movie.disposeResources();
-          series.disposeResources();
-        },
-      );
-
-      testWidgets(
-        'provider replacement rebuilds but does not dispatch the listener',
-        (tester) async {
-          final movie = _MovieNotifier();
-          final series = _SeriesNotifier()..state = 'Movie';
-          _MediaNotifier active = movie;
-          late StateSetter replaceProvider;
-          final buildStates = <String>[];
-          final listenerStates = <String>[];
-          var collectionCount = 0;
-
-          final engine = _engine<String>(
-            listenables: () {
-              collectionCount++;
-              return of<_MediaNotifier>().watch;
-            },
-            builder: (_, state, _) {
-              buildStates.add(state);
-              return Text(state);
-            },
-            listener: (_, state) => listenerStates.add(state),
-          );
-
-          await tester.pumpWidget(
-            _host(
-              _switchableMediaProvider(
-                value: () => active,
-                onStateSetter: (setState) => replaceProvider = setState,
-                child: engine,
-              ),
-            ),
-          );
-
-          expect(buildStates, ['Movie']);
-          expect(listenerStates, isEmpty);
-          expect(collectionCount, 1);
-
-          // A different provider instance with the same state still rebuilds
-          // the engine, but replacement itself is not a listener event.
-          replaceProvider(() => active = series);
-          await tester.pump();
-
-          expect(buildStates, ['Movie', 'Movie']);
-          expect(listenerStates, isEmpty);
-          expect(collectionCount, 2);
-
-          // A later state notification from the replacement is a real event.
-          series.state = 'Series updated';
-          await tester.pump();
-
-          expect(buildStates, ['Movie', 'Movie', 'Series updated']);
-          expect(listenerStates, ['Series updated']);
-          expect(collectionCount, 3);
-
-          await tester.pumpWidget(const SizedBox());
-          movie.disposeResources();
-          series.disposeResources();
-        },
-      );
-
-      testWidgets(
-        'throws ProviderNotFoundException when of provider is missing',
-        (tester) async {
-          await tester.pumpWidget(
-            _host(
-              _engine<String>(
-                listenables: () => of<_MediaNotifier>().watch,
-                builder: (_, state, _) => Text(state),
-              ),
-            ),
-          );
-
-          expect(tester.takeException(), isA<ProviderNotFoundException>());
-
-          expect(() => of<_MediaNotifier>(), throwsA(isA<StateError>()));
-        },
-      );
-    });
 
     group('lifecycle and validation', () {
       testWidgets('removes subscriptions when the engine is disposed', (
@@ -3194,9 +2322,6 @@ void main() {
         await tester.pumpWidget(const SizedBox());
         field.dispose();
       });
-      test('of throws outside a dependency collection', () {
-        expect(() => of<_MediaNotifier>(), throwsA(isA<StateError>()));
-      });
 
       testWidgets('asserts when no watched state source is collected', (
         tester,
@@ -3223,31 +2348,103 @@ void main() {
           field.dispose();
         },
       );
+    });
 
-      testWidgets('cleans the collection scope when listenables throws', (
-        tester,
-      ) async {
-        final field = StateField<int>(0);
+    group('External package integration', () {
+      testWidgets(
+        'collects and synchronizes resolved and watched dependencies during initialization and dependency changes',
+        (tester) async {
+          const firstOwner = _ResolvedOwner('owner', 1);
+          const secondOwner = _ResolvedOwner('owner', 2);
+          const thirdOwner = _ResolvedOwner('replacement-owner', 3);
 
-        await tester.pumpWidget(
-          _engine<int>(
-            listenables: () {
-              field.watch;
-              throw StateError('Collection failed');
-            },
-            builder: (_, state, _) => Text('$state'),
-          ),
-        );
+          var activeOwner = firstOwner;
+          late StateSetter updateOwner;
 
-        expect(tester.takeException(), isA<StateError>());
-        expect(() => of<_MediaNotifier>(), throwsA(isA<StateError>()));
+          final field = StateField<int>(10);
+          final buildValues = <(int, int)>[];
 
-        // Failed collection must not leave a subscription behind.
-        expect(field.hasListeners, isFalse);
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: StatefulBuilder(
+                builder: (context, setState) {
+                  updateOwner = setState;
 
-        await tester.pumpWidget(const SizedBox());
-        field.dispose();
-      });
+                  return _ResolvedOwnerScope(
+                    owner: activeOwner,
+                    child: StateBuilder.multi(
+                      listenables: () {
+                        final owner =
+                            resolveMultiStateDependency<_ResolvedOwner>(
+                              key: activeOwner.key,
+                              resolve: (context) {
+                                return context
+                                    .getInheritedWidgetOfExactType<
+                                      _ResolvedOwnerScope
+                                    >()!
+                                    .owner;
+                              },
+                              registerDependency: (context, value) {
+                                context
+                                    .dependOnInheritedWidgetOfExactType<
+                                      _ResolvedOwnerScope
+                                    >();
+                              },
+                            );
+
+                        return (
+                          ownerValue: owner.value,
+                          fieldValue: field.watch,
+                        );
+                      },
+                      builder: (context, state, child) {
+                        buildValues.add((state.ownerValue, state.fieldValue));
+
+                        return Text('${state.ownerValue} ${state.fieldValue}');
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+
+          // Initial collection and subscription synchronization.
+          expect(find.text('1 10'), findsOneWidget);
+          expect(field.hasListeners, isTrue);
+
+          // Same dependency key, different resolved object identity.
+          updateOwner(() {
+            activeOwner = secondOwner;
+          });
+          await tester.pump();
+
+          expect(find.text('2 10'), findsOneWidget);
+
+          // Different key, but the resolved dependency count remains one.
+          // Exercises the `next == null` branch in syncResolvedDependencies.
+          updateOwner(() {
+            activeOwner = thirdOwner;
+          });
+          await tester.pump();
+
+          expect(find.text('3 10'), findsOneWidget);
+
+          // Verify ordinary .watch subscriptions still work.
+          field.state = 11;
+          await tester.pump();
+
+          expect(find.text('3 11'), findsOneWidget);
+
+          expect(buildValues, [(1, 10), (2, 10), (3, 10), (3, 11)]);
+
+          await tester.pumpWidget(const SizedBox());
+
+          expect(field.hasListeners, isFalse);
+          field.dispose();
+        },
+      );
     });
   });
 }

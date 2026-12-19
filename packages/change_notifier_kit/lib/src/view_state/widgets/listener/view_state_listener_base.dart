@@ -3,12 +3,11 @@ part of 'view_state_listener.dart';
 /// Base class for [ViewStateListener] implementations.
 ///
 /// Provides shared configuration and behavior for listening to
-/// [ViewStateNotifier] instances and responding to their state changes.
-abstract class ViewStateListenerBase<P extends ViewStateNotifier<T>, T>
-    extends ViewStateListener<T> {
+/// [ViewStateListenable] instances and responding to their state changes.
+abstract class ViewStateListenerBase<T> extends ViewStateListener<T> implements ViewStateListenerDelegate<T> {
   const ViewStateListenerBase({
     super.key,
-    this.listenable,
+    required this.listenable,
     this.listenWhen,
     super.initialStateListener,
     super.loadingStateListener,
@@ -20,24 +19,22 @@ abstract class ViewStateListenerBase<P extends ViewStateNotifier<T>, T>
   }) : super.base();
 
   /// {@template change_notifier_kit.view_state_widget.listenable}
-  /// The view-state notifier whose state should be listened to.
-  ///
-  /// When null, the notifier is resolved from the current [BuildContext].
+  /// The view-state listenable whose state should be listened to.
   /// {@endtemplate}
-  final P? listenable;
+  final ViewStateListenable<T> listenable;
 
   /// {@template change_notifier_kit.view_state_listener.listen_when}
   /// Determines whether the listener should be called when the view state changes.
   /// The callback receives the previous and current view states.
   ///
-  /// When omitted, ChangeNotifierKit uses the state's `!=` comparison to determine
-  /// whether the state has changed.
+  /// When omitted, the state's `!=` comparison determines whether
+  /// the state has changed.
   /// {@endtemplate}
   final ListenWhen<ViewState<T>>? listenWhen;
 
-  /// Dispatches the current state to its corresponding callback.
+  @override
   void onStateChange(BuildContext context, ViewState<T> state) {
-    ViewStateWidgetUtils.handleListener<P, T>(
+    ViewStateWidgetUtils.handleListener<T>(
       context: context,
       listenable: listenable,
       state: state,
@@ -50,15 +47,15 @@ abstract class ViewStateListenerBase<P extends ViewStateNotifier<T>, T>
   }
 
   @override
-  State<ViewStateListenerBase<P, T>> createState() =>
-      _ViewStateListenerBaseState<P, T>();
+  State<ViewStateListenerBase<T>> createState() =>
+      _ViewStateListenerBaseState<T>();
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties
       ..add(
-        DiagnosticsProperty<P?>('listenable', listenable, defaultValue: null),
+        DiagnosticsProperty<ViewStateListenable<T>>('listenable', listenable),
       )
       ..add(
         ObjectFlagProperty<ListenWhen<ViewState<T>>?>.has(
@@ -70,11 +67,11 @@ abstract class ViewStateListenerBase<P extends ViewStateNotifier<T>, T>
 }
 
 /// Connects [ViewStateListenerBase] to the shared [StateEngine] implementation.
-class _ViewStateListenerBaseState<P extends ViewStateNotifier<T>, T>
-    extends SingleChildState<ViewStateListenerBase<P, T>> {
+class _ViewStateListenerBaseState<T>
+    extends SingleChildState<ViewStateListenerBase<T>> {
   @override
   Widget buildWithChild(BuildContext context, Widget? child) {
-    return StateEngine<P, ViewState<T>>(
+    return StateEngine<ViewState<T>>(
       listenable: widget.listenable,
       listenWhen: widget.listenWhen,
       callListenerOnInit: widget.callListenerOnInit,

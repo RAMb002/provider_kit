@@ -1,9 +1,10 @@
 part of 'state_consumer.dart';
 
-/// Private implementation of [StateConsumer.of].
+/// Provider.of-style implementation.
 ///
-/// Resolves the [StateListenable] from the widget tree.
-class _StateConsumerOf<P, T> extends _CallbackStateConsumerBase<P, T> {
+/// Resolves a Provider-managed [core.StateListenable] directly.
+class _StateConsumerOf<P extends core.StateListenable<T>, T>
+    extends _CallbackStateConsumerBase<P, T> {
   const _StateConsumerOf({
     super.key,
     required super.builder,
@@ -12,5 +13,5 @@ class _StateConsumerOf<P, T> extends _CallbackStateConsumerBase<P, T> {
     super.listenWhen,
     super.callListenerOnInit,
     super.child,
-  }) : super(listenable: null);
+  });
 }

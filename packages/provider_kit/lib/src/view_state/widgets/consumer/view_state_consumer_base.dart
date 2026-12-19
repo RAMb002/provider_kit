@@ -1,13 +1,23 @@
+// ignore_for_file: invalid_use_of_internal_member
+
 part of 'view_state_consumer.dart';
 
-/// Base class for single-view-state-notifier [ViewStateConsumer]
-/// implementations.
+/// Base class for ProviderKit [ViewStateConsumer] implementations.
 ///
-/// Stores the listenable configuration and delegates state tracking,
-/// rebuilding, and listener scheduling to [StateEngine].
-abstract class ViewStateConsumerBase<P extends ViewStateNotifier<T>, T>
-    extends ViewStateConsumer<T> {
-  const ViewStateConsumerBase({
+/// Uses [ProviderResolver] to obtain the listenable when one is not supplied
+/// directly, then delegates state tracking, rebuilding, listener scheduling,
+/// and disposal to ChangeNotifierKit.
+///
+/// Provides default implementations for building and handling ViewState
+/// changes. Subclasses can override either behavior independently.
+abstract class ProviderViewStateConsumerBase<
+  P extends core.ViewStateListenable<T>,
+  T
+> extends ViewStateConsumer<T>
+    implements
+        ProviderViewStateBuilderDelegate<T>,
+        ProviderViewStateListenerDelegate<T> {
+  const ProviderViewStateConsumerBase({
     super.key,
     this.listenable,
     this.rebuildWhen,
@@ -27,23 +37,28 @@ abstract class ViewStateConsumerBase<P extends ViewStateNotifier<T>, T>
     super.child,
   }) : super.base();
 
-  /// {@macro provider_kit.view_state_widget.listenable}
+  /// {@macro change_notifier_kit.view_state_widget.listenable}
+  ///
+  /// When null, the listenable is resolved from the current [BuildContext].
   final P? listenable;
 
-  /// {@macro provider_kit.view_state_builder.rebuild_when}
-  final RebuildWhen<ViewState<T>>? rebuildWhen;
+  /// {@macro change_notifier_kit.view_state_builder.rebuild_when}
+  final core.RebuildWhen<core.ViewState<T>>? rebuildWhen;
 
-  /// {@macro provider_kit.view_state_listener.listen_when}
-  final ListenWhen<ViewState<T>>? listenWhen;
+  /// {@macro change_notifier_kit.view_state_listener.listen_when}
+  final core.ListenWhen<core.ViewState<T>>? listenWhen;
+
 
   @override
-  State<ViewStateConsumerBase<P, T>> createState() =>
-      _ViewStateConsumerBaseState<P, T>();
-
-  Widget _buildState(BuildContext context, ViewState<T> state, Widget? child) {
-    return ViewStateWidgetUtils.buildStateWidget<P, T>(
+  Widget build(
+    BuildContext context,
+    core.ViewState<T> state,
+    Widget? child,
+    core.ViewStateListenable<T> resolvedListenable,
+  ) {
+    return ViewStateWidgetUtils.buildStateWidget<T>(
       context,
-      listenable,
+      resolvedListenable,
       state,
       initialBuilder,
       dataBuilder,
@@ -55,11 +70,16 @@ abstract class ViewStateConsumerBase<P extends ViewStateNotifier<T>, T>
     );
   }
 
-  void _handleStateChange(BuildContext context, ViewState<T> state) {
-    ViewStateWidgetUtils.handleListener<P, T>(
-      state: state,
+  @override
+  void onStateChange(
+    BuildContext context,
+    core.ViewState<T> state,
+    core.ViewStateListenable<T> resolvedListenable,
+  ) {
+    ViewStateWidgetUtils.handleListener<T>(
       context: context,
-      listenable: listenable,
+      listenable: resolvedListenable,
+      state: state,
       initialStateListener: initialStateListener,
       loadingStateListener: loadingStateListener,
       dataStateListener: dataStateListener,
@@ -69,21 +89,22 @@ abstract class ViewStateConsumerBase<P extends ViewStateNotifier<T>, T>
   }
 
   @override
+  State<ProviderViewStateConsumerBase<P, T>> createState() =>
+      _ProviderViewStateConsumerBaseState<P, T>();
+
+  @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
 
     properties
       ..add(
-        DiagnosticsProperty<P?>('listenable', listenable, defaultValue: null),
-      )
-      ..add(
-        ObjectFlagProperty<RebuildWhen<ViewState<T>>?>.has(
+        ObjectFlagProperty<core.RebuildWhen<core.ViewState<T>>?>.has(
           'rebuildWhen',
           rebuildWhen,
         ),
       )
       ..add(
-        ObjectFlagProperty<ListenWhen<ViewState<T>>?>.has(
+        ObjectFlagProperty<core.ListenWhen<core.ViewState<T>>?>.has(
           'listenWhen',
           listenWhen,
         ),
@@ -91,21 +112,46 @@ abstract class ViewStateConsumerBase<P extends ViewStateNotifier<T>, T>
   }
 }
 
-/// Delegates single-listenable state tracking, rebuilding, and listener
-/// scheduling to [StateEngine].
-class _ViewStateConsumerBaseState<P extends ViewStateNotifier<T>, T>
-    extends State<ViewStateConsumerBase<P, T>> {
+/// Connects [ProviderViewStateConsumerBase] to ProviderResolver and the
+/// ChangeNotifierKit [StateEngine].
+///
+/// Both the builder and listener receive the same resolved listenable.
+class _ProviderViewStateConsumerBaseState<
+  P extends core.ViewStateListenable<T>,
+  T
+> extends State<ProviderViewStateConsumerBase<P, T>> {
   @override
   Widget build(BuildContext context) {
-    return StateEngine<P, ViewState<T>>(
+    return ProviderResolver<P, core.ViewState<T>>(
       listenable: widget.listenable,
-      rebuildWhen: widget.rebuildWhen,
-      listenWhen: widget.listenWhen,
-      callListenerOnInit: widget.callListenerOnInit,
-      builder: widget._buildState,
-      listener: widget._handleStateChange,
-      widgetName: widget.debugWidgetName,
-      child: widget.child,
+      builder: (context, resolved) {
+        final viewStateListenable =
+            resolved as core.ViewStateListenable<T>;
+
+        return StateEngine<core.ViewState<T>>(
+          listenable: viewStateListenable,
+          rebuildWhen: widget.rebuildWhen,
+          listenWhen: widget.listenWhen,
+          callListenerOnInit: widget.callListenerOnInit,
+          builder: (context, state, child) {
+            return widget.build(
+              context,
+              state,
+              child,
+              viewStateListenable,
+            );
+          },
+          listener: (context, state) {
+            widget.onStateChange(
+              context,
+              state,
+              viewStateListenable,
+            );
+          },
+          widgetName: widget.debugWidgetName,
+          child: widget.child,
+        );
+      },
     );
   }
 }

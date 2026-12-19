@@ -8,13 +8,14 @@
 
 library;
 
-export 'src/base/index.dart';
-export 'src/cache/index.dart';
-export 'src/core/index.dart';
-export 'src/errors/index.dart';
-export 'src/mutation/index.dart';
-export 'src/observer/index.dart';
+export 'package:change_notifier_kit/change_notifier_kit.dart'
+    hide
+        StateListener,
+        StateBuilder,
+        StateConsumer,
+        ViewStateListener,
+        ViewStateBuilder,
+        ViewStateConsumer;
+
 export 'src/state/index.dart';
 export 'src/view_state/index.dart';
-export 'src/resources/index.dart';
-export 'package:rate_kit/rate_kit.dart';

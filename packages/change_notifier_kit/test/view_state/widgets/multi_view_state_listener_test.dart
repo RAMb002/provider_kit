@@ -327,7 +327,7 @@ void main() {
 
                 return TestLocaleInherited(
                   locale: locale,
-                  child: ViewStateWidgetsProvider(
+                  child: ViewStateWidgetDefaults(
                     initialStateBuilder: testDefaultInitialStateBuilder,
                     loadingStateBuilder: testDefaultLoadingStateBuilder,
                     emptyStateBuilder: testDefaultEmptyStateBuilder,

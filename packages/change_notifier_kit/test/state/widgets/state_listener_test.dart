@@ -2,8 +2,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nested/nested.dart';
-import 'package:provider/provider.dart';
 
 import '../../shared/mocks/notifiers.dart';
 import '../../shared/mocks/widgets.dart';
@@ -11,17 +9,6 @@ import '../../shared/mocks/widgets.dart';
 const listenerResetButtonKey = Key('listener_reset_button');
 const listenerNoopButtonKey = Key('listener_noop_button');
 const listenerIncrementButtonKey = Key('listener_increment_button');
-
-class _SelectableOwner extends ChangeNotifier {
-  _SelectableOwner() : selected = StateField<int>(10);
-
-  final StateField<int> selected;
-
-  void disposeResources() {
-    selected.dispose();
-    dispose();
-  }
-}
 
 class MyApp extends StatefulWidget {
   const MyApp({
@@ -245,77 +232,6 @@ void main() {
     );
 
     testWidgets(
-      'infers the listenable from the context using StateListener.of',
-      (tester) async {
-        final provider = CounterProvider();
-        int? latestPreviousState;
-        int listenWhenCallCount = 0;
-        final states = <int>[];
-        const expectedStates = [1];
-
-        await tester.pumpWidget(
-          ChangeNotifierProvider<CounterProvider>.value(
-            value: provider,
-            child: StateListener.of<CounterProvider, int>(
-              listenWhen: (previous, state) {
-                listenWhenCallCount++;
-                latestPreviousState = previous;
-                return true;
-              },
-              listener: (_, state) => states.add(state),
-              child: const SizedBox(),
-            ),
-          ),
-        );
-
-        provider.increment();
-        await tester.pump();
-        expect(states, expectedStates);
-        expect(listenWhenCallCount, 1);
-        expect(latestPreviousState, 0);
-      },
-    );
-
-    testWidgets(
-      'listens to a nested listenable using StateListener.select selector',
-      (tester) async {
-        final owner = _SelectableOwner();
-        final states = <int>[];
-
-        await tester.pumpWidget(
-          ChangeNotifierProvider<_SelectableOwner>.value(
-            value: owner,
-            child: StateListener.select<_SelectableOwner, int>(
-              selector: (notifier) => notifier.selected,
-              listener: (_, state) => states.add(state),
-              child: const SizedBox(),
-            ),
-          ),
-        );
-
-        expect(states, isEmpty);
-
-        owner.selected.state = 11;
-        await tester.pump();
-
-        expect(states, [11]);
-
-        await tester.pumpWidget(const SizedBox());
-        owner.disposeResources();
-      },
-    );
-    test('of returns StateListener<T>', () {
-      final StateListener<int> listener =
-          StateListener.of<CounterProvider, int>(
-            listener: (_, _) {},
-            child: const SizedBox(),
-          );
-
-      expect(listener, isA<StateListener<int>>());
-      expect(listener, isA<SingleChildWidget>());
-    });
-
-    testWidgets(
       'Does not trigger a framework crash (markNeedsBuild error) when a side-effect listener '
       'runs inside the state builder loop and successfully executes the side-effect',
       (tester) async {
@@ -372,40 +288,6 @@ void main() {
       expect(description, contains('has listenWhen'));
 
       expect(description, contains('callListenerOnInit: true'));
-    });
-
-    test('StateListener.of overrides debugFillProperties', () {
-      final builder = DiagnosticPropertiesBuilder();
-
-      StateListener.of<CounterProvider, int>(
-        listener: (_, _) {},
-        child: const SizedBox(),
-      ).debugFillProperties(builder);
-
-      final description = builder.properties
-          .where((node) => !node.isFiltered(DiagnosticLevel.info))
-          .map((node) => node.toString())
-          .toList();
-
-      expect(description, contains('has listener'));
-    });
-
-    test('StateListener.select overrides debugFillProperties', () {
-      final builder = DiagnosticPropertiesBuilder();
-
-      StateListener.select<CounterProvider, int>(
-        selector: (provider) => provider,
-        listener: (_, _) {},
-        child: const SizedBox(),
-      ).debugFillProperties(builder);
-
-      final description = builder.properties
-          .where((node) => !node.isFiltered(DiagnosticLevel.info))
-          .map((node) => node.toString())
-          .toList();
-
-      expect(description, contains('has listener'));
-      expect(description, contains('has selector'));
     });
   });
 }

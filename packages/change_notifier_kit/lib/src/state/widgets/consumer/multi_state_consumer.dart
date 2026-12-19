@@ -48,7 +48,7 @@ class _MultiStateConsumer<T> extends MultiStateConsumerBase<T> {
 /// The actual dependency tracking, state collection, subscriptions,
 /// equality checks, rebuild scheduling, and listener scheduling are handled
 /// by the internal [MultiStateEngine] implementation.
-abstract class MultiStateConsumerBase<T> extends StateConsumer<T> {
+abstract class MultiStateConsumerBase<T> extends StateConsumer<T>  implements MultiStateListenerDelegate<T>, MultiStateBuilderDelegate<T> {
   const MultiStateConsumerBase({
     super.key,
     required this.listenables,
@@ -63,12 +63,6 @@ abstract class MultiStateConsumerBase<T> extends StateConsumer<T> {
   /// The returned value becomes the combined state passed to `builder`,
   /// `listener`, [rebuildWhen], and [listenWhen].
   final MultiStateListenables<T> listenables;
-
-  /// Builds the widget tree from the current combined state.
-  Widget build(BuildContext context, T state, Widget? child);
-
-  /// Handles a listener notification for the current combined state.
-  void onStateChange(BuildContext context, T state);
 
   @override
   String get debugWidgetName => 'StateConsumer<$T>.multi';

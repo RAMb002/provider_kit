@@ -56,20 +56,21 @@ import 'package:flutter/foundation.dart';
 ///
 /// This avoids having to manually dispose each [StateField].
 ///
-/// When a [StateField] is owned by a [ChangeNotifier] and exposed through
-/// a provider, use `.select` to retrieve and listen to the field:
+/// When a [StateField] is owned by a [ChangeNotifier], pass the field
+/// directly to a state widget:
 ///
 /// ```dart
-/// StateBuilder.select<LoginNotifier, String>(
-///   selector: (notifier) => notifier.name,
+/// final loginNotifier = LoginNotifier();
+///
+/// StateBuilder(
+///   listenable: loginNotifier.name,
 ///   builder: (context, state, child) {
 ///     return Text(state);
 ///   },
 /// );
 /// ```
 ///
-/// The same approach works with `StateListener.select` and
-/// `StateConsumer.select`.
+/// The same approach works with `StateListener` and `StateConsumer`.
 /// {@endtemplate}
 class StateField<T> extends ChangeNotifier implements StateListenable<T> {
   /// {@macro change_notifier_kit.state_field}

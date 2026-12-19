@@ -1,12 +1,12 @@
 import 'package:change_notifier_kit/src/errors/error_info.dart';
+import 'package:change_notifier_kit/src/view_state/base/view_state_listenable.dart';
 import 'package:change_notifier_kit/src/view_state/notifiers/async/async_notifiers.dart';
 import 'package:change_notifier_kit/src/view_state/states/view_states.dart';
 import 'package:change_notifier_kit/src/view_state/type_defs/view_state_callbacks.dart';
-import 'package:change_notifier_kit/src/view_state/view_state_widgets_provider.dart';
+import 'package:change_notifier_kit/src/view_state/view_state_widget_defaults.dart';
 import 'package:change_notifier_kit/src/view_state/widgets/view_state_details.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:provider/provider.dart';
 
 @internal
 abstract class ViewStateWidgetUtils {
@@ -37,9 +37,9 @@ abstract class ViewStateWidgetUtils {
         : context.loadingStateWidget(context, details, isSliver);
   }
 
-  static Widget buildStateWidget<P, T>(
+  static Widget buildStateWidget<T>(
     BuildContext context,
-    P? listenable,
+    ViewStateListenable<T>? listenable,
     ViewState<T> state,
     InitialStateBuilder? initialBuilder,
     DataStateBuilder<T> dataBuilder,
@@ -63,7 +63,7 @@ abstract class ViewStateWidgetUtils {
         );
 
       case EmptyState<T>():
-        return _buildEmptyWidget<P, T>(
+        return _buildEmptyWidget<T>(
           listenable,
           context,
           emptyBuilder,
@@ -72,7 +72,7 @@ abstract class ViewStateWidgetUtils {
         );
 
       case ErrorState<T>():
-        return _buildErrorWidget<P, T>(
+        return _buildErrorWidget<T>(
           listenable,
           state,
           context,
@@ -85,16 +85,15 @@ abstract class ViewStateWidgetUtils {
     }
   }
 
-  static Widget _buildEmptyWidget<P, T>(
-    P? listenable,
+  static Widget _buildEmptyWidget<T>(
+    ViewStateListenable<T>? listenable,
     BuildContext context,
     EmptyStateBuilder? emptyBuilder,
     EmptyState<T> emptyState,
     bool isSliver,
   ) {
     final effectiveOnRefresh =
-        emptyState.onRefresh ??
-        _getRefreshFromListenable<P, T>(context, listenable);
+        emptyState.onRefresh ?? _getRefreshFromListenable<T>(listenable);
 
     final resolvedMessage = context.resolveViewStateMessage(emptyState.message);
 
@@ -107,16 +106,15 @@ abstract class ViewStateWidgetUtils {
         : context.emptyStateWidget(context, details, isSliver);
   }
 
-  static Widget _buildErrorWidget<P, T>(
-    P? listenable,
+  static Widget _buildErrorWidget<T>(
+    ViewStateListenable<T>? listenable,
     ErrorState<T> errorState,
     BuildContext context,
     ErrorStateBuilder? errorBuilder,
     bool isSliver,
   ) {
     final effectiveOnRetry =
-        errorState.onRetry ??
-        _getRefreshFromListenable<P, T>(context, listenable);
+        errorState.onRetry ?? _getRefreshFromListenable<T>(listenable);
 
     final resolvedErrorInfo = resolveErrorInfo(context, errorState.errorInfo);
 
@@ -143,10 +141,10 @@ abstract class ViewStateWidgetUtils {
     return ErrorInfo(message: resolvedMessage, code: errorInfo.code);
   }
 
-  static void handleListener<P, T>({
+  static void handleListener<T>({
     required BuildContext context,
     required ViewState<T> state,
-    required P? listenable,
+    required ViewStateListenable<T>? listenable,
     InitialStateListener? initialStateListener,
     LoadingStateListener? loadingStateListener,
     DataStateListener<T>? dataStateListener,
@@ -170,7 +168,7 @@ abstract class ViewStateWidgetUtils {
       },
       emptyState: (message, onRefresh) {
         final effectiveOnRefresh =
-            onRefresh ?? _getRefreshFromListenable<P, T>(context, listenable);
+            onRefresh ?? _getRefreshFromListenable<T>(listenable);
 
         final emptyDetails = EmptyStateDetails(
           message: context.resolveViewStateMessage(message),
@@ -181,7 +179,7 @@ abstract class ViewStateWidgetUtils {
       },
       errorState: (errorInfo, error, stackTrace, onRetry) {
         final effectiveOnRetry =
-            onRetry ?? _getRefreshFromListenable<P, T>(context, listenable);
+            onRetry ?? _getRefreshFromListenable<T>(listenable);
 
         final errorDetails = ErrorStateDetails(
           errorInfo: resolveErrorInfo(context, errorInfo),
@@ -195,11 +193,9 @@ abstract class ViewStateWidgetUtils {
     );
   }
 
-  static VoidCallback? _getRefreshFromListenable<P, T>(
-    BuildContext context,
-    P? listenableParam,
+  static VoidCallback? _getRefreshFromListenable<T>(
+    ViewStateListenable<T>? listenable,
   ) {
-    final listenable = listenableParam ?? context.read<P>();
     if (listenable is AsyncViewStateNotifier<T>) {
       return () => listenable.refresh().ignore();
     }

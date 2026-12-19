@@ -41,7 +41,8 @@ class _MultiStateBuilder<T> extends MultiStateBuilderBase<T> {
 /// The actual dependency tracking, state collection, subscriptions,
 /// equality checks, and rebuild scheduling are handled by the internal
 /// [MultiStateEngine] implementation.
-abstract class MultiStateBuilderBase<T> extends StateBuilder<T> {
+abstract class MultiStateBuilderBase<T> extends StateBuilder<T>
+    implements MultiStateBuilderDelegate<T> {
   const MultiStateBuilderBase({
     super.key,
     required this.listenables,
@@ -54,9 +55,6 @@ abstract class MultiStateBuilderBase<T> extends StateBuilder<T> {
   /// The returned value becomes the combined state passed to `builder` and
   /// [rebuildWhen].
   final MultiStateListenables<T> listenables;
-
-  /// Builds the widget tree from the current combined state.
-  Widget build(BuildContext context, T state, Widget? child);
 
   /// Name used by the shared multi-state implementation for diagnostics and
   /// error messages.

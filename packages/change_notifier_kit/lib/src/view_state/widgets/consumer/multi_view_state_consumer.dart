@@ -27,7 +27,10 @@ class _MultiViewStateConsumer<T> extends MultiViewStateConsumerBase<T> {
 ///
 /// Provides the configuration and behavior shared by multi-listenable
 /// ViewState consumers.
-abstract class MultiViewStateConsumerBase<T> extends ViewStateConsumer<T> {
+abstract class MultiViewStateConsumerBase<T> extends ViewStateConsumer<T>
+    implements
+        MultiViewStateListenerDelegate<T>,
+        MultiViewStateBuilderDelegate<T> {
   const MultiViewStateConsumerBase({
     super.key,
     required this.listenables,
@@ -64,10 +67,11 @@ abstract class MultiViewStateConsumerBase<T> extends ViewStateConsumer<T> {
   State<MultiViewStateConsumerBase<T>> createState() =>
       _MultiViewStateConsumerBaseState<T>();
 
-  Widget _buildState(
+  @override
+  Widget build(
     BuildContext context,
     T state,
-    MultiViewStateAggregate aggregate,
+    MultiViewStateAggregateSnapshot aggregate,
     Widget? child,
   ) {
     return MultiViewStateUtils.handleBuilder(
@@ -84,10 +88,11 @@ abstract class MultiViewStateConsumerBase<T> extends ViewStateConsumer<T> {
     );
   }
 
-  void _handleStateChange(
+  @override
+  void onStateChange(
     BuildContext context,
     T state,
-    MultiViewStateAggregate aggregate,
+    MultiViewStateAggregateSnapshot aggregate,
   ) {
     MultiViewStateUtils.handleListener(
       context,
@@ -127,8 +132,8 @@ class _MultiViewStateConsumerBaseState<T>
       rebuildWhen: widget.rebuildWhen,
       listenWhen: widget.listenWhen,
       callListenerOnInit: widget.callListenerOnInit,
-      builder: widget._buildState,
-      listener: widget._handleStateChange,
+      builder: widget.build,
+      listener: widget.onStateChange,
       child: widget.child,
     );
   }

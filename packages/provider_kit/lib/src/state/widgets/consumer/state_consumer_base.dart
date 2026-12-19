@@ -1,14 +1,15 @@
+// ignore_for_file: invalid_use_of_internal_member
+
 part of 'state_consumer.dart';
 
-/// Base class for [StateConsumer] implementations.
+/// Shared base implementation for ProviderKit StateConsumer variants.
 ///
-/// Provides shared configuration and behavior for single-listenable
-/// consumers.
-///
-/// The actual listenable resolution, subscriptions, equality checks, rebuild
-/// scheduling, and listener scheduling are handled by this base's state.
-abstract class StateConsumerBase<P, T> extends StateConsumer<T> {
-  const StateConsumerBase({
+/// Resolves the appropriate StateListenable and delegates state consumption
+/// to ChangeNotifierKit.
+abstract class ProviderStateConsumerBase<P extends Object, T>
+    extends StateConsumer<T>
+    implements StateListenerDelegate<T>, StateBuilderDelegate<T> {
+  const ProviderStateConsumerBase({
     super.key,
     this.listenable,
     this.selector,
@@ -16,38 +17,44 @@ abstract class StateConsumerBase<P, T> extends StateConsumer<T> {
     super.listenWhen,
     super.callListenerOnInit,
     super.child,
-  }) : super.base();
+  }) : assert(
+         listenable == null || selector == null,
+         'Provide either a listenable or a selector, not both.',
+       ),
+       super.base();
 
-  /// {@macro provider_kit.state_listener.listenable}
-  final StateListenable<T>? listenable;
+  /// {@macro change_notifier_kit.state_listener.listenable}
+  ///
+  /// When null, the listenable is resolved from the current [BuildContext].
+  final core.StateListenable<T>? listenable;
 
   /// {@macro provider_kit.state_listener.selector}
   final SelectStateListenable<P, T>? selector;
 
-  /// Builds the widget tree using the current state.
-  Widget build(BuildContext context, T state, Widget? child);
-
-  /// Handles a state change after [listenWhen] allows the notification.
-  void onStateChange(BuildContext context, T state);
-
   @override
-  State<StateConsumerBase<P, T>> createState() =>
-      _StateConsumerBaseState<P, T>();
+  State<ProviderStateConsumerBase<P, T>> createState() =>
+      _ProviderStateConsumerBaseState<P, T>();
 }
 
-class _StateConsumerBaseState<P, T> extends State<StateConsumerBase<P, T>> {
+/// Resolves the listenable and delegates to ChangeNotifierKit.
+class _ProviderStateConsumerBaseState<P extends Object, T>
+    extends State<ProviderStateConsumerBase<P, T>> {
   @override
   Widget build(BuildContext context) {
-    return StateEngine<P, T>(
+    return ProviderResolver<P, T>(
       listenable: widget.listenable,
       selector: widget.selector,
-      rebuildWhen: widget.rebuildWhen,
-      builder: widget.build,
-      listener: widget.onStateChange,
-      listenWhen: widget.listenWhen,
-      callListenerOnInit: widget.callListenerOnInit,
-      widgetName: widget.debugWidgetName,
-      child: widget.child,
+      builder: (context, listenable) {
+        return core.StateConsumer<T>(
+          listenable: listenable,
+          builder: widget.build,
+          listener: widget.onStateChange,
+          rebuildWhen: widget.rebuildWhen,
+          listenWhen: widget.listenWhen,
+          callListenerOnInit: widget.callListenerOnInit,
+          child: widget.child,
+        );
+      },
     );
   }
 }

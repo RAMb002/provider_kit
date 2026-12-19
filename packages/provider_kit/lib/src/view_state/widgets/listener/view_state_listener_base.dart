@@ -1,12 +1,18 @@
+// ignore_for_file: invalid_use_of_internal_member
+
 part of 'view_state_listener.dart';
 
-/// Base class for [ViewStateListener] implementations.
+/// Base class for ProviderKit [ViewStateListener] implementations.
 ///
-/// Provides shared configuration and behavior for listening to
-/// [ViewStateNotifier] instances and responding to their state changes.
-abstract class ViewStateListenerBase<P extends ViewStateNotifier<T>, T>
-    extends ViewStateListener<T> {
-  const ViewStateListenerBase({
+/// Resolves the listenable through [ProviderResolver] and delegates state
+/// subscription, filtering, scheduling, and disposal to ChangeNotifierKit.
+abstract class ProviderViewStateListenerBase<
+  P extends core.ViewStateListenable<T>,
+  T
+>
+    extends ViewStateListener<T>
+    implements ProviderViewStateListenerDelegate<T> {
+  const ProviderViewStateListenerBase({
     super.key,
     this.listenable,
     this.listenWhen,
@@ -19,27 +25,23 @@ abstract class ViewStateListenerBase<P extends ViewStateNotifier<T>, T>
     super.child,
   }) : super.base();
 
-  /// {@template provider_kit.view_state_widget.listenable}
-  /// The view-state notifier whose state should be listened to.
+  /// {@macro change_notifier_kit.view_state_widget.listenable}
   ///
-  /// When null, the notifier is resolved from the current [BuildContext].
-  /// {@endtemplate}
+  /// When null, the listenable is resolved from the current [BuildContext].
   final P? listenable;
 
-  /// {@template provider_kit.view_state_listener.listen_when}
-  /// Determines whether the listener should be called when the view state changes.
-  /// The callback receives the previous and current view states.
-  ///
-  /// When omitted, ProviderKit uses the state's `!=` comparison to determine
-  /// whether the state has changed.
-  /// {@endtemplate}
-  final ListenWhen<ViewState<T>>? listenWhen;
+  /// {@macro change_notifier_kit.view_state_listener.listen_when}
+  final core.ListenWhen<core.ViewState<T>>? listenWhen;
 
-  /// Dispatches the current state to its corresponding callback.
-  void onStateChange(BuildContext context, ViewState<T> state) {
-    ViewStateWidgetUtils.handleListener<P, T>(
+  @override
+  void onStateChange(
+    BuildContext context,
+    core.ViewState<T> state,
+    core.ViewStateListenable<T> resolvedListenable,
+  ) {
+    ViewStateWidgetUtils.handleListener<T>(
       context: context,
-      listenable: listenable,
+      listenable: resolvedListenable,
       state: state,
       initialStateListener: initialStateListener,
       loadingStateListener: loadingStateListener,
@@ -50,37 +52,46 @@ abstract class ViewStateListenerBase<P extends ViewStateNotifier<T>, T>
   }
 
   @override
-  State<ViewStateListenerBase<P, T>> createState() =>
-      _ViewStateListenerBaseState<P, T>();
+  State<ProviderViewStateListenerBase<P, T>> createState() =>
+      _ProviderViewStateListenerBaseState<P, T>();
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties
-      ..add(
-        DiagnosticsProperty<P?>('listenable', listenable, defaultValue: null),
-      )
-      ..add(
-        ObjectFlagProperty<ListenWhen<ViewState<T>>?>.has(
-          'listenWhen',
-          listenWhen,
-        ),
-      );
+
+    properties.add(
+      ObjectFlagProperty<core.ListenWhen<core.ViewState<T>>?>.has(
+        'listenWhen',
+        listenWhen,
+      ),
+    );
   }
 }
 
-/// Connects [ViewStateListenerBase] to the shared [StateEngine] implementation.
-class _ViewStateListenerBaseState<P extends ViewStateNotifier<T>, T>
-    extends SingleChildState<ViewStateListenerBase<P, T>> {
+/// Connects [ProviderViewStateListenerBase] to ProviderResolver and the shared
+/// ChangeNotifierKit [StateEngine].
+class _ProviderViewStateListenerBaseState<
+  P extends core.ViewStateListenable<T>,
+  T
+>
+    extends SingleChildState<ProviderViewStateListenerBase<P, T>> {
   @override
   Widget buildWithChild(BuildContext context, Widget? child) {
-    return StateEngine<P, ViewState<T>>(
+    return ProviderResolver<P, core.ViewState<T>>(
       listenable: widget.listenable,
-      listenWhen: widget.listenWhen,
-      callListenerOnInit: widget.callListenerOnInit,
-      listener: widget.onStateChange,
-      widgetName: widget.debugWidgetName,
-      child: child,
+      builder: (context, resolved) {
+        final viewStateListenable = resolved as core.ViewStateListenable<T>;
+        return StateEngine<core.ViewState<T>>(
+          listenable: resolved,
+          listenWhen: widget.listenWhen,
+          callListenerOnInit: widget.callListenerOnInit,
+          listener: (context, state) {
+            widget.onStateChange(context, state, viewStateListenable);
+          },
+          widgetName: widget.debugWidgetName,
+          child: child,
+        );
+      },
     );
   }
 }

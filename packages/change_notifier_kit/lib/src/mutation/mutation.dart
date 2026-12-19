@@ -67,12 +67,12 @@ part 'mutation_state.dart';
 /// }
 /// ```
 ///
-/// The mutation can then be provided to a `StateBuilder` or a `StateListener`
+/// The mutation can then be observed directly by a `StateBuilder` or a `StateListener`
 /// to react to its state.
 ///
 /// ```dart
-/// StateBuilder.select(
-///   selector: (AuthNotifier notifier) => notifier.signInMutation,
+/// StateBuilder(
+///   listenable: signInMutation,
 ///   builder: (context, state, child) {
 ///     return state.when(
 ///       idle: () => const Text('SignIn'),

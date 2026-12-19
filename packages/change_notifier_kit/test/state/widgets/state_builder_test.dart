@@ -2,7 +2,6 @@ import 'package:change_notifier_kit/change_notifier_kit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../shared/mocks/notifiers.dart';
 import '../../shared/mocks/providers.dart';
@@ -15,17 +14,6 @@ const myCounterAppKey = Key('myCounterApp');
 const myCounterAppTextConditionKey = Key('myCounterAppTextCondition');
 const myCounterAppTextKey = Key('myCounterAppText');
 const myCounterAppIncrementButtonKey = Key('myCounterAppIncrementButton');
-
-class _SelectableCounterProvider extends ChangeNotifier {
-  _SelectableCounterProvider() : selected = StateField<int>(10);
-
-  final StateField<int> selected;
-
-  void disposeResources() {
-    selected.dispose();
-    dispose();
-  }
-}
 
 class MyThemeApp extends StatefulWidget {
   const MyThemeApp({
@@ -246,88 +234,6 @@ void main() {
       },
     );
 
-    testWidgets(
-      'infers the listenable from the context using StateBuilder.of',
-      (tester) async {
-        final themeProvider = ThemeProvider();
-        var numBuilds = 0;
-        await tester.pumpWidget(
-          ChangeNotifierProvider<ThemeProvider>.value(
-            value: themeProvider,
-            child: StateBuilder.of<ThemeProvider, ThemeData>(
-              builder: (context, theme, child) {
-                numBuilds++;
-                return MaterialApp(
-                  key: materialAppKey,
-                  theme: theme,
-                  home: const SizedBox(),
-                );
-              },
-            ),
-          ),
-        );
-
-        themeProvider.setDarkTheme();
-        await tester.pump();
-
-        var materialApp = tester.widget<MaterialApp>(
-          find.byKey(materialAppKey),
-        );
-        expect(materialApp.theme, ThemeData.dark());
-        expect(numBuilds, 2);
-
-        themeProvider.setLightTheme();
-        await tester.pump();
-
-        materialApp = tester.widget<MaterialApp>(find.byKey(materialAppKey));
-        expect(materialApp.theme, ThemeData.light());
-        expect(numBuilds, 3);
-      },
-    );
-
-    testWidgets(
-      'listens to a nested listenable using StateBuilder.select selector',
-      (tester) async {
-        final provider = _SelectableCounterProvider();
-        final states = <int>[];
-
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: ChangeNotifierProvider<_SelectableCounterProvider>.value(
-              value: provider,
-              child: StateBuilder.select<_SelectableCounterProvider, int>(
-                selector: (notifier) => notifier.selected,
-                builder: (_, state, _) {
-                  states.add(state);
-                  return Text('$state');
-                },
-              ),
-            ),
-          ),
-        );
-
-        expect(states, [10]);
-
-        provider.selected.state = 11;
-        await tester.pump();
-
-        expect(states, [10, 11]);
-        expect(find.text('11'), findsOneWidget);
-
-        await tester.pumpWidget(const SizedBox());
-        provider.disposeResources();
-      },
-    );
-
-    test('of returns StateBuilder<T>', () {
-      final StateBuilder<int> builder = StateBuilder.of<CounterProvider, int>(
-        builder: (_, _, _) => const SizedBox(),
-      );
-
-      expect(builder, isA<StateBuilder<int>>());
-    });
-
     testWidgets('shows latest state instead of initial state', (tester) async {
       final themeProvider = ThemeProvider()..setDarkTheme();
 
@@ -369,37 +275,6 @@ void main() {
       expect(description, contains('has rebuildWhen'));
 
       expect(description.any((e) => e.startsWith('child: Text')), isTrue);
-    });
-    test('StateBuilder.of overrides debugFillProperties', () {
-      final builder = DiagnosticPropertiesBuilder();
-
-      StateBuilder.of<ThemeProvider, ThemeData>(
-        builder: (context, state, child) => const SizedBox(),
-      ).debugFillProperties(builder);
-
-      final description = builder.properties
-          .where((node) => !node.isFiltered(DiagnosticLevel.info))
-          .map((node) => node.toString())
-          .toList();
-
-      expect(description, contains('has builder'));
-    });
-
-    test('StateBuilder.select overrides debugFillProperties', () {
-      final builder = DiagnosticPropertiesBuilder();
-
-      StateBuilder.select<ThemeProvider, ThemeData>(
-        selector: (provider) => provider,
-        builder: (context, state, child) => const SizedBox(),
-      ).debugFillProperties(builder);
-
-      final description = builder.properties
-          .where((node) => !node.isFiltered(DiagnosticLevel.info))
-          .map((node) => node.toString())
-          .toList();
-
-      expect(description, contains('has builder'));
-      expect(description, contains('has selector'));
     });
   });
 }

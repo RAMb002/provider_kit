@@ -6,28 +6,24 @@ import 'package:change_notifier_kit/src/state/type_defs/state_callbacks.dart';
 import 'package:change_notifier_kit/src/utils/equality_check.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:provider/provider.dart';
 
 /// Internal engine shared by single-listenable state builders, listeners,
 /// and consumers.
 ///
-/// Manages listenable resolution, state subscriptions, state comparisons,
-/// callback scheduling, and disposal.
+/// Manages state subscriptions, state comparisons, callback scheduling,
+/// and disposal for an explicitly supplied [StateListenable].
 ///
 /// The [builder] and [listener] determine how the engine behaves:
 /// - A builder only rebuilds when [rebuildWhen] allows it.
 /// - A listener only invokes callbacks when [listenWhen] allows it.
 /// - Both callbacks can be supplied to support consumer widgets.
 ///
-/// When [listenable] is null, the provider is resolved from the current
-/// [BuildContext]. If [selector] is supplied, it selects the
-/// listenable from that provider; otherwise, the provider itself is used.
+/// The listenable must be resolved before being passed to this engine.
 @internal
-final class StateEngine<P, T> extends StatefulWidget {
+final class StateEngine<T> extends StatefulWidget {
   const StateEngine({
     super.key,
-    this.listenable,
-    this.selector,
+    required this.listenable,
     this.listener,
     this.listenWhen,
     this.rebuildWhen,
@@ -39,18 +35,9 @@ final class StateEngine<P, T> extends StatefulWidget {
 
   /// The listenable whose state is observed.
   ///
-  /// When null, the listenable is resolved from the Provider-managed object.
-  /// The optional [selector] determines which listenable is observed.
-  final StateListenable<T>? listenable;
-
-  /// Selects the listenable to observe from the provided object.
-  ///
-  /// When omitted, the provider itself must implement [StateListenable<T>].
-  ///
-  /// The selected listenable should normally retain its identity.
-  /// If it is replaced, the provider must notify its dependents so
-  /// the engine can update its subscription.
-  final SelectStateListenable<P, T>? selector;
+  /// The engine subscribes to this listenable and manages its observation
+  /// lifecycle. Dependency resolution is handled externally.
+  final StateListenable<T> listenable;
 
   /// Called when the state changes and [listenWhen] allows the notification.
   final ListenerCallback<T>? listener;
@@ -82,11 +69,11 @@ final class StateEngine<P, T> extends StatefulWidget {
   final String widgetName;
 
   @override
-  State<StateEngine<P, T>> createState() => _StateEngineState<P, T>();
+  State<StateEngine<T>> createState() => _StateEngineState<T>();
 }
 
 /// Manages the subscription and state lifecycle for [StateEngine].
-class _StateEngineState<P, T> extends State<StateEngine<P, T>> {
+class _StateEngineState<T> extends State<StateEngine<T>> {
   late StateListenable<T> _listenable;
   late T _previousState;
   late T _state;
@@ -101,7 +88,7 @@ class _StateEngineState<P, T> extends State<StateEngine<P, T>> {
   void initState() {
     super.initState();
 
-    _listenable = widget.listenable ?? _readListenable;
+    _listenable = widget.listenable;
 
     _state = _currentState;
     _previousState = _state;
@@ -125,7 +112,7 @@ class _StateEngineState<P, T> extends State<StateEngine<P, T>> {
   }
 
   @override
-  void didUpdateWidget(StateEngine<P, T> oldWidget) {
+  void didUpdateWidget(StateEngine<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
 
     _syncListenable();
@@ -137,23 +124,12 @@ class _StateEngineState<P, T> extends State<StateEngine<P, T>> {
     }
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-
-    // Context-resolved listenables may change independently of widget updates.
-    if (widget.listenable == null) {
-      _syncListenable();
-    }
-  }
-
-  /// Resolves the effective listenable and updates the subscription if needed.
+  /// Synchronizes the subscription when the supplied listenable changes.
   ///
   /// Replacing the listenable establishes a new state baseline without
   /// invoking listener or rebuild callbacks.
   void _syncListenable() {
-    final StateListenable<T> nextListenable =
-        widget.listenable ?? _readListenable;
+    final StateListenable<T> nextListenable = widget.listenable;
 
     if (identical(_listenable, nextListenable)) {
       return;
@@ -230,20 +206,6 @@ class _StateEngineState<P, T> extends State<StateEngine<P, T>> {
     listenable.removeListener(_handleChange);
   }
 
-  StateListenable<T> _resolveListenable(P provider) {
-    final selector = widget.selector;
-
-    return selector != null
-        ? selector(provider)
-        : provider as StateListenable<T>;
-  }
-
-  /// Reads the listenable from the current context.
-  /// Resolves the current listenable.
-  StateListenable<T> get _readListenable {
-    return _resolveListenable(context.read<P>());
-  }
-
   @override
   void dispose() {
     _listenerQueue.clear();
@@ -253,14 +215,6 @@ class _StateEngineState<P, T> extends State<StateEngine<P, T>> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.listenable == null) {
-      // Track listenable replacement without subscribing to every state
-      // notification through the Provider dependency.
-      context.select<P, bool>(
-        (provider) => identical(_listenable, _resolveListenable(provider)),
-      );
-    }
-
     final StateWidgetBuilder<T>? builder = widget.builder;
 
     if (builder != null) {

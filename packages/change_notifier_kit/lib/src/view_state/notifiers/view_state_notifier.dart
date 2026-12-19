@@ -1,11 +1,13 @@
 import 'package:change_notifier_kit/src/state/notifiers/state_notifier.dart';
+import 'package:change_notifier_kit/src/view_state/base/view_state_listenable.dart';
 import 'package:change_notifier_kit/src/view_state/states/view_states.dart';
 
 /// {@template change_notifier_kit.view_state_notifier}
 /// A notifier for managing a [ViewState] and exposing it to listeners.
 ///
-/// [ViewStateNotifier] extends [StateNotifier] and provides a convenient
-/// base class for notifiers whose state follows the [ViewState] model.
+/// [ViewStateNotifier] extends [StateNotifier] and implements
+/// [ViewStateListenable], providing a convenient base class for notifiers
+/// whose state follows the [ViewState] model.
 ///
 /// A view state can represent an initial, loading, data, empty, or error
 /// condition.
@@ -28,9 +30,8 @@ import 'package:change_notifier_kit/src/view_state/states/view_states.dart';
 /// ```
 ///
 /// {@endtemplate}
-
-abstract class ViewStateNotifier<State>
-    extends StateNotifier<ViewState<State>> {
+abstract class ViewStateNotifier<State> extends StateNotifier<ViewState<State>>
+    implements ViewStateListenable<State> {
   /// {@macro change_notifier_kit.view_state_notifier}
   ViewStateNotifier(super.state);
 
@@ -40,5 +41,6 @@ abstract class ViewStateNotifier<State>
   /// Throws a [StateError] otherwise.
   State get data => state.data;
 
+  /// Returns the data from the current [DataState], or `null` otherwise.
   State? get dataOrNull => state.dataOrNull;
 }

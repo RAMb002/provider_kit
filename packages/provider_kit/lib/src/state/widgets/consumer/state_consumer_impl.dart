@@ -1,13 +1,11 @@
 part of 'state_consumer.dart';
 
-/// Private implementation of [StateConsumer].
-///
-/// Configures a consumer for a [StateListenable] passed directly to the widget.
+/// Direct [core.StateListenable] implementation.
 class _StateConsumer<T>
-    extends _CallbackStateConsumerBase<StateListenable<T>, T> {
+    extends _CallbackStateConsumerBase<core.StateListenable<T>, T> {
   const _StateConsumer({
     super.key,
-    required StateListenable<T> listenable,
+    required core.StateListenable<T> listenable,
     required super.builder,
     required super.listener,
     super.rebuildWhen,
@@ -19,20 +17,21 @@ class _StateConsumer<T>
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
+
     properties.add(
-      DiagnosticsProperty<StateListenable<T>?>('listenable', listenable),
+      DiagnosticsProperty<core.StateListenable<T>>('listenable', listenable),
     );
   }
 }
 
 /// Shared implementation for callback-based [StateConsumer] variants.
-abstract class _CallbackStateConsumerBase<P, T>
-    extends StateConsumerBase<P, T> {
+abstract class _CallbackStateConsumerBase<P extends Object, T>
+    extends ProviderStateConsumerBase<P, T> {
   const _CallbackStateConsumerBase({
     super.key,
-    super.listenable,
     required this.builder,
     required this.listener,
+    super.listenable,
     super.selector,
     super.rebuildWhen,
     super.listenWhen,
@@ -40,11 +39,11 @@ abstract class _CallbackStateConsumerBase<P, T>
     super.child,
   });
 
-  /// {@macro provider_kit.state_builder.builder}
-  final StateWidgetBuilder<T> builder;
+  /// {@macro change_notifier_kit.state_builder.builder}
+  final core.StateWidgetBuilder<T> builder;
 
-  /// {@macro provider_kit.state_listener.listener}
-  final ListenerCallback<T> listener;
+  /// {@macro change_notifier_kit.state_listener.listener}
+  final core.ListenerCallback<T> listener;
 
   @override
   Widget build(BuildContext context, T state, Widget? child) {
@@ -59,8 +58,13 @@ abstract class _CallbackStateConsumerBase<P, T>
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
+
     properties
-      ..add(ObjectFlagProperty<StateWidgetBuilder<T>>.has('builder', builder))
-      ..add(ObjectFlagProperty<ListenerCallback<T>>.has('listener', listener));
+      ..add(
+        ObjectFlagProperty<core.StateWidgetBuilder<T>>.has('builder', builder),
+      )
+      ..add(
+        ObjectFlagProperty<core.ListenerCallback<T>>.has('listener', listener),
+      );
   }
 }

@@ -9,11 +9,11 @@ part of '../multi_state.dart';
 /// Two kinds of dependencies can be collected:
 ///
 /// - State dependencies discovered through `StateListenable.watch`.
-/// - Provider identity dependencies discovered through `of<P>()`.
+/// - Resolved dependencies obtained through [resolveDependency].
 ///
 /// State dependencies are subscribed to through [_DependencySubscription].
-/// Provider identity dependencies are used to detect when a provided
-/// [StateListenable] instance is replaced.
+/// Resolved dependencies are tracked separately so the owning widget can
+/// detect when a resolved object is replaced.
 final class _DependencyTracker {
   static final List<_DependencyScope> _scopes = <_DependencyScope>[];
 
@@ -34,46 +34,67 @@ final class _DependencyTracker {
     _scopes.last.dependencies.add(listenable);
   }
 
-  /// Resolves a Provider-managed [StateListenable] of type [P].
+  /// Resolves a dependency through a package integration.
   ///
-  /// The resolved instance is registered as a Provider identity dependency.
-  /// It is not registered as a state dependency automatically.
+  /// The resolved object is registered for identity tracking. It is not
+  /// automatically subscribed to for state changes.
   ///
-  /// To subscribe to its state changes, access it through `.watch` inside
-  /// the dependency-collecting callback.
+  /// To observe state changes, access a [StateListenable] exposed by the
+  /// resolved object through `.watch` inside the dependency-collecting
+  /// callback.
   ///
-  /// Must be called inside a supported ChangeNotifierKit dependency-collecting
-  /// callback through [of].
+  /// [key] identifies the dependency within the current collection.
+  /// Repeated resolutions using the same key replace the previous registration
+  /// within that collection.
   ///
-  /// Repeated resolutions of the same Provider type within one collection
-  /// share a single identity dependency.
-  static P readProvider<P extends ChangeNotifier>() {
+  /// [resolve] obtains the current object using the active collection's
+  /// [BuildContext].
+  ///
+  /// [registerDependency] provides the mechanism for detecting when the
+  /// resolved object is replaced. Its callback is retained and invoked later
+  /// by the owning widget during its build.
+  ///
+  /// Must be called synchronously inside a supported multi-state
+  /// dependency-collecting callback through the integration API.
+  ///
+  /// Throws [StateError] when called outside an active collection.
+  static T resolveDependency<T extends Object>({
+    required Object key,
+    required T Function(BuildContext context) resolve,
+    required void Function(BuildContext context, T value) registerDependency,
+  }) {
     if (_scopes.isEmpty) {
       throw StateError(
-        'of<$P>() can only be used inside a '
-        'dependency-collecting callback of a supported ChangeNotifierKit widget.',
+        'Dependencies can only be resolved inside a '
+        'dependency-collecting callback of a supported multi-state widget.',
       );
     }
 
     final _DependencyScope scope = _scopes.last;
 
-    // Resolve the current instance without establishing an inherited
-    // dependency. That is handled separately during the owning widget's build.
-    final P listenable = scope.context.read<P>();
+    final T value = resolve(scope.context);
 
-    // Track Provider replacement independently of state notifications.
-    scope.providerDependencies[P] = _TypedProviderDependency<P>(listenable);
+    scope.resolvedDependencies[key] = _ResolvedDependency(
+      identity: value,
+      registerDependency: (context) {
+        registerDependency(context, value);
+      },
+    );
 
-    return listenable;
+    return value;
   }
 
   /// Evaluates [callback] and collects the dependencies accessed during
   /// that evaluation.
   ///
-  /// State dependencies are collected through `.watch`, while Provider
-  /// identity dependencies are collected through [of].
+  /// State dependencies are collected through `.watch`, while resolved
+  /// dependencies are collected through [resolveDependency].
   ///
-  /// At least one state or Provider identity dependency must be collected.
+  /// [missingDependencyDiagnostic] overrides the default diagnostic when no
+  /// dependencies are collected. It is intended for package integrations
+  /// that can provide more specific guidance.
+  ///
+  /// At least one state or resolved dependency must be collected.
   ///
   /// Any exception thrown by [callback] propagates normally. The active
   /// collection scope is removed even when an exception occurs.
@@ -81,6 +102,7 @@ final class _DependencyTracker {
     BuildContext context,
     T Function() callback, {
     required String widgetName,
+    String? missingDependencyDiagnostic,
   }) {
     final _DependencyScope scope = _DependencyScope(context: context);
 
@@ -90,24 +112,24 @@ final class _DependencyTracker {
       final T value = callback();
 
       assert(
-        scope.dependencies.isNotEmpty || scope.providerDependencies.isNotEmpty,
-        '$widgetName requires at least one dependency.\n\n'
-        'Use `.watch` to observe a StateListenable or `of<P>()` '
-        'to resolve a Provider-managed StateListenable inside the '
-        'dependency-collecting callback.',
+        scope.dependencies.isNotEmpty || scope.resolvedDependencies.isNotEmpty,
+        missingDependencyDiagnostic ??
+            '$widgetName requires at least one dependency.\n\n'
+                'Use `.watch` to observe a StateListenable, or resolve a '
+                'dependency through a supported integration.',
       );
 
       return _DependencyCollection<T>(
         value: value,
         dependencies: scope.dependencies,
-        providerDependencies: Map<Type, _ProviderDependency>.unmodifiable(
-          scope.providerDependencies,
+        resolvedDependencies: Map<Object, _ResolvedDependency>.unmodifiable(
+          scope.resolvedDependencies,
         ),
       );
     } finally {
       assert(
         _scopes.isNotEmpty,
-        'Dependency tracker scope stack was unexpectedly empty.',
+        'Dependency tracker scope was unexpectedly empty.',
       );
 
       assert(

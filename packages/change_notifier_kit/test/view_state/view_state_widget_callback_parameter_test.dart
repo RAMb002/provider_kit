@@ -26,7 +26,7 @@ void main() {
       Widget? child,
     }) {
       return wrap(
-        ViewStateWidgetsProvider(
+        ViewStateWidgetDefaults(
           initialStateBuilder: (_, _) => const SizedBox(),
           loadingStateBuilder: (_, _, _) => const SizedBox(),
           emptyStateBuilder: (_, _, _) => const SizedBox(),
