@@ -50,7 +50,8 @@ The rules every source follows are listed on `StateSource`.
 
 ## Observer
 
-Set `StateObserver.current` to observe every source that reports to it:
+A `StateObserver` receives the creation, changes, errors, and disposal of the
+sources that report to it:
 
 ```dart
 final class LogObserver extends StateObserver {
@@ -72,14 +73,12 @@ final class LogObserver extends StateObserver {
     print('${source.runtimeType} failed: $error');
   }
 }
-
-void main() {
-  StateObserver.current = const LogObserver();
-}
 ```
 
-`onChange` is called before the new state is applied. When
-`StateObserver.current` is `null`, sources skip the observer entirely.
+Packages whose sources report take the observer through their configuration.
+Pass the same observer to each of them to observe every source in one place.
+`onChange` is called before the new state is applied, and sources without an
+observer skip it entirely.
 
 ## Errors
 

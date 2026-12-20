@@ -49,24 +49,6 @@ final class _RecordingObserver extends StateObserver {
 
 void main() {
   group('StateObserver', () {
-    tearDown(() {
-      StateObserver.current = null;
-    });
-
-    test('has no current observer by default', () {
-      expect(StateObserver.current, isNull);
-    });
-
-    test('keeps the current observer until it is cleared', () {
-      const StateObserver observer = _SilentObserver();
-
-      StateObserver.current = observer;
-      expect(StateObserver.current, same(observer));
-
-      StateObserver.current = null;
-      expect(StateObserver.current, isNull);
-    });
-
     test('ignores every event by default', () {
       const StateObserver observer = _SilentObserver();
       final _Source source = _Source();
@@ -82,15 +64,11 @@ void main() {
     test('receives the events a source reports', () {
       final _RecordingObserver observer = _RecordingObserver();
       final _Source source = _Source();
-      StateObserver.current = observer;
 
-      StateObserver.current?.onCreate(source);
-      StateObserver.current?.onChange(
-        source,
-        const StateChange<int>(previous: 0, next: 1),
-      );
-      StateObserver.current?.onError(source, 'failed', StackTrace.empty);
-      StateObserver.current?.onDispose(source);
+      observer.onCreate(source);
+      observer.onChange(source, const StateChange<int>(previous: 0, next: 1));
+      observer.onError(source, 'failed', StackTrace.empty);
+      observer.onDispose(source);
 
       expect(observer.events, <String>[
         'create',
