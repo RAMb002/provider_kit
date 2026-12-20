@@ -7,6 +7,7 @@ environment:
 workspace:
   - packages/state_core
   - packages/async_state
+  - packages/mutations
   - packages/rate_kit
   - packages/change_notifier_kit
   - packages/provider_kit
