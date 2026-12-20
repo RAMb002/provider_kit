@@ -5,7 +5,7 @@ void main() {
     return const ErrorInfo(message: 'Something went wrong.', code: 'unknown');
   }
 
-  final info = resolveErrorInfo(
+  final ErrorInfo info = resolveErrorInfo(
     StateError('boom'),
     StackTrace.current,
     mapper: mapper,

@@ -3,30 +3,112 @@
 Shared, framework-independent building blocks for Dart state-management
 packages.
 
+- `StateSource`: an object that holds a state and notifies subscribers when it
+  changes.
+- `StateObserver`: observes changes, errors, creation and disposal of every
+  state source.
 - `ErrorInfo`: a structured description of an error, with a `message` and an
   optional machine-readable `code`.
-- `ErrorInfoMapper`: converts an error and its stack trace into `ErrorInfo`.
-- `resolveErrorInfo`: applies a mapper safely. If the mapper throws, the failure
-  is reported to the current `Zone` and `defaultErrorInfoMapper` is used.
+- `GenerationGuard`: identifies outdated asynchronous work.
+
+## State sources
+
+A `StateSource` exposes its current `state`, and `subscribe()` calls a
+listener with each new state. Cancel the returned `StateSubscription` when the
+updates are no longer needed:
 
 ```dart
-final info = resolveErrorInfo(
+final StateSubscription subscription = source.subscribe((int state) {
+  print('New state: $state');
+});
+
+// Later:
+subscription.cancel();
+```
+
+The current state isn't delivered on subscribe; read `source.state` for it.
+After `cancel()` returns, the listener is never called again, and calling
+`cancel()` again does nothing.
+
+To implement a source, return a `StateSubscription` whose cancel action removes
+that one listener:
+
+```dart
+@override
+StateSubscription subscribe(StateSourceListener<int> listener) {
+  final _Entry entry = _Entry(listener);
+  _entries.add(entry);
+
+  return StateSubscription(() {
+    entry.isActive = false;
+    _entries.remove(entry);
+  });
+}
+```
+
+The rules every source follows are listed on `StateSource`.
+
+## Observer
+
+Set `StateObserver.current` to observe every source that reports to it:
+
+```dart
+final class LogObserver extends StateObserver {
+  const LogObserver();
+
+  @override
+  void onChange(StateSource<Object?> source, StateChange<Object?> change) {
+    super.onChange(source, change);
+    print('${source.runtimeType}: $change');
+  }
+
+  @override
+  void onError(
+    StateSource<Object?> source,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    super.onError(source, error, stackTrace);
+    print('${source.runtimeType} failed: $error');
+  }
+}
+
+void main() {
+  StateObserver.current = const LogObserver();
+}
+```
+
+`onChange` is called before the new state is applied. When
+`StateObserver.current` is `null`, sources skip the observer entirely.
+
+## Errors
+
+`ErrorInfoMapper` converts an error and its stack trace into `ErrorInfo`.
+`resolveErrorInfo` applies a mapper safely. If the mapper throws, the failure
+is reported to the current `Zone` and `defaultErrorInfoMapper` is used:
+
+```dart
+final ErrorInfo info = resolveErrorInfo(
   error,
   stackTrace,
-  mapper: (error, stackTrace) => ErrorInfo(message: 'Something went wrong.'),
+  mapper: (Object error, StackTrace stackTrace) {
+    return const ErrorInfo(message: 'Something went wrong.');
+  },
 );
 ```
 
-`GenerationGuard` identifies stale asynchronous work. Start a generation before
-the work, and apply the result only if no newer generation has started:
+## Outdated work
+
+`GenerationGuard` identifies outdated asynchronous work. Start a generation
+before the work, and apply the result only if no newer generation has started:
 
 ```dart
-final guard = GenerationGuard();
+final GenerationGuard guard = GenerationGuard();
 
 Future<void> load() async {
-  final token = guard.next();
+  final int token = guard.next();
 
-  final result = await fetch();
+  final Result result = await fetch();
 
   if (!guard.isCurrent(token)) return;
 

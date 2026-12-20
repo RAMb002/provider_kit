@@ -4,3 +4,5 @@ library;
 
 export 'src/concurrency/index.dart';
 export 'src/errors/index.dart';
+export 'src/observer/index.dart';
+export 'src/source/index.dart';
