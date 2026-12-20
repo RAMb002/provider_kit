@@ -173,7 +173,7 @@ part 'mutation_state.dart';
 ///
 /// - [MutationConcurrency.parallel] runs every execution concurrently.
 /// - [MutationConcurrency.latestOnly] commits only the latest execution.
-///   Earlier executions keep running, but their outcomes are ignored.
+///   The outcomes of earlier executions are ignored.
 /// - [MutationConcurrency.ignoreIfBusy] ignores new executions while another
 ///   one is active.
 /// - [MutationConcurrency.queue] runs executions one at a time, in order.
@@ -187,6 +187,27 @@ part 'mutation_state.dart';
 ///   concurrency: MutationConcurrency.ignoreIfBusy,
 /// );
 /// ```
+///
+/// ### Cancelling outdated work
+///
+/// An execution becomes outdated when a newer one replaces it, or when
+/// [reset] or [dispose] invalidates it. Its outcome is ignored, but its
+/// operation runs to the end unless it's cancelled. To cancel it, pass
+/// [whenOutdated] to work that can be cancelled, such as a network request:
+///
+/// ```dart
+/// final Mutation<List<Product>> search = Mutation<List<Product>>(
+///   concurrency: MutationConcurrency.latestOnly,
+/// );
+///
+/// Future<void> onQueryChanged(String query) async {
+///   await search.run(
+///     () => repository.search(query, cancelled: search.whenOutdated),
+///   );
+/// }
+/// ```
+///
+/// Each new query now cancels the previous request.
 ///
 /// ### Mutations for multiple items
 ///
@@ -210,8 +231,8 @@ part 'mutation_state.dart';
 /// mutation to [MutationIdle].
 ///
 /// Resetting also invalidates active executions whose outcomes haven't been
-/// committed, and ignores queued executions. Their operations aren't
-/// cancelled, but their outcomes are ignored.
+/// committed, and ignores queued executions. Their outcomes are ignored, and
+/// their operations can stop through [whenOutdated].
 ///
 /// ### Disposing
 ///
@@ -270,6 +291,10 @@ final class Mutation<T> implements StateSource<MutationState<T>> {
   /// Detects a state change started while another one is being reported.
   final GenerationGuard _stateChanges = GenerationGuard();
 
+  /// Identifies the execution whose action runs in the current zone, for
+  /// [whenOutdated].
+  final Object _executionZoneKey = Object();
+
   /// The entry of the [MutationGroup] that created this mutation, if any.
   _MutationGroupEntry<T>? _groupEntry;
 
@@ -313,6 +338,42 @@ final class Mutation<T> implements StateSource<MutationState<T>> {
 
   /// Whether [dispose] has been called.
   bool get isDisposed => _notifier.isDisposed;
+
+  /// Completes when the running execution becomes outdated: replaced under
+  /// [MutationConcurrency.latestOnly], or invalidated by [reset] or
+  /// [dispose].
+  ///
+  /// Pass it to work that can be cancelled, such as a network request, so
+  /// that an outdated request stops instead of running to the end:
+  ///
+  /// ```dart
+  /// await search.run(
+  ///   () => repository.search(query, cancelled: search.whenOutdated),
+  /// );
+  /// ```
+  ///
+  /// An outdated execution completes with [MutationIgnored], even when the
+  /// cancelled work throws, so cancelling never publishes an error.
+  ///
+  /// The future belongs to the execution that reads it. It never completes
+  /// once that execution's outcome is committed, and it's released with the
+  /// execution, so whatever is attached to it isn't kept afterwards.
+  ///
+  /// Only available inside the action passed to [run], including after its
+  /// `await`s and in the functions it calls. Throws a [StateError] anywhere
+  /// else.
+  Future<void> get whenOutdated {
+    final Object? execution = Zone.current[_executionZoneKey];
+
+    if (execution is! MutationExecution<T>) {
+      throw StateError(
+        '$runtimeType.whenOutdated is only available inside the action '
+        'passed to run().',
+      );
+    }
+
+    return execution.whenOutdated;
+  }
 
   /// Whether this mutation has subscriptions or pending executions.
   bool get _isInUse =>
@@ -364,8 +425,8 @@ final class Mutation<T> implements StateSource<MutationState<T>> {
   /// of them throws, the returned future completes with that error, and the
   /// published state is kept.
   ///
-  /// Operations aren't cancelled when they are ignored: their side effects
-  /// still happen, but their outcomes are ignored.
+  /// An ignored operation runs to the end, and its side effects still happen,
+  /// unless it's cancelled through [whenOutdated].
   ///
   /// ```dart
   /// final MutationResult<Todo> result = await createTodo.run(
@@ -409,8 +470,7 @@ final class Mutation<T> implements StateSource<MutationState<T>> {
   ///
   /// Active executions whose outcomes haven't been committed, and queued
   /// executions, complete with [MutationIgnored] and
-  /// [MutationIgnoreReason.reset]. Their operations aren't cancelled, but
-  /// their outcomes are ignored.
+  /// [MutationIgnoreReason.reset], and their [whenOutdated] completes.
   ///
   /// Must not be called after [dispose].
   void reset() {
@@ -425,9 +485,8 @@ final class Mutation<T> implements StateSource<MutationState<T>> {
   ///
   /// Active executions whose outcomes haven't been committed, and queued
   /// executions, complete with [MutationIgnored] and
-  /// [MutationIgnoreReason.disposed]. Their operations aren't cancelled, but
-  /// their outcomes are ignored. Committed outcomes still complete, and their
-  /// callbacks still finish.
+  /// [MutationIgnoreReason.disposed], and their [whenOutdated] completes.
+  /// Committed outcomes still complete, and their callbacks still finish.
   ///
   /// A disposed mutation doesn't publish states or call listeners anymore,
   /// and can't be used again. Calling [dispose] more than once has no effect.
@@ -461,7 +520,10 @@ final class Mutation<T> implements StateSource<MutationState<T>> {
     final T data;
 
     try {
-      data = await execution.action();
+      data = await runZoned(
+        execution.action,
+        zoneValues: <Object?, Object?>{_executionZoneKey: execution},
+      );
     } catch (error, stackTrace) {
       await _finishFailure(execution, error, stackTrace);
       return;
@@ -524,7 +586,7 @@ final class Mutation<T> implements StateSource<MutationState<T>> {
       return false;
     }
 
-    execution.isCommitted = true;
+    execution.commit();
     return true;
   }
 
@@ -542,10 +604,8 @@ final class Mutation<T> implements StateSource<MutationState<T>> {
     MutationExecution<T> execution,
     MutationIgnoreReason reason,
   ) {
-    _completeWithResult(
-      execution,
-      MutationIgnored<T>._(execution.ignoreReason ??= reason),
-    );
+    execution.ignore(reason);
+    _completeWithResult(execution, MutationIgnored<T>._(reason));
   }
 
   void _completeWithResult(

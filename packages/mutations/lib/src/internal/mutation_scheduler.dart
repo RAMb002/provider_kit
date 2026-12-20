@@ -36,15 +36,12 @@ final class MutationScheduler<T> {
         break;
 
       case MutationConcurrency.latestOnly:
-        final MutationExecution<T>? previous = _latest;
-        if (previous != null && !previous.isCommitted) {
-          previous.ignoreReason ??= MutationIgnoreReason.replaced;
-        }
+        _latest?.ignore(MutationIgnoreReason.replaced);
         _latest = execution;
 
       case MutationConcurrency.ignoreIfBusy:
         if (_active.isNotEmpty) {
-          execution.ignoreReason = MutationIgnoreReason.busy;
+          execution.ignore(MutationIgnoreReason.busy);
           return ScheduleDecision.ignore;
         }
 
@@ -73,14 +70,14 @@ final class MutationScheduler<T> {
     return next;
   }
 
-  /// Invalidates the active executions with [reason], and removes the queued
-  /// ones.
+  /// Ignores the active executions whose outcomes aren't committed for
+  /// [reason], and removes the queued ones.
   ///
   /// Active executions keep a reason they already have. Returns the removed
   /// executions, so that [Mutation] can complete them.
   Queue<MutationExecution<T>> invalidate(MutationIgnoreReason reason) {
     for (final MutationExecution<T> execution in _active) {
-      if (!execution.isCommitted) execution.ignoreReason ??= reason;
+      execution.ignore(reason);
     }
     _latest = null;
 

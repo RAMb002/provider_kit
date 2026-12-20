@@ -8,6 +8,7 @@
 - **Execution Results** — Every `run()` returns its own result, to react to one execution, such as navigating after a sign-in.
 - **Concurrency Policies** — Run overlapping executions in parallel, keep only the latest, ignore them while busy, or queue them.
 - **Async Safety** — Outcomes of replaced, reset, or disposed executions are ignored automatically.
+- **Cancellation** — Cancel outdated requests with `whenOutdated`, released as soon as each execution ends.
 - **Keyed Mutations** — Keep an independent mutation per item with `MutationGroup`, disposed automatically when unused.
 - **Error Mapping** — Centralize user-facing error information with a single global mapper.
 - **Observability** — Report the creation, changes, errors, and disposal of every mutation to a `StateObserver`.
@@ -21,6 +22,7 @@
   - [Handling MutationState](#handling-mutationstate)
   - [Handling execution results](#handling-execution-results)
   - [Concurrency](#concurrency)
+  - [Cancelling outdated work](#cancelling-outdated-work)
   - [Reset and disposal](#reset-and-disposal)
 - [MutationGroup](#mutationgroup)
   - [Automatic disposal](#automatic-disposal)
@@ -180,7 +182,52 @@ final Mutation<void> submitOrder = Mutation<void>(
 );
 ```
 
-Ignored executions complete with `MutationIgnored` and never change the state or call their callbacks. Their operations aren't cancelled: a replaced request still runs to the end, but its outcome is ignored.
+Ignored executions complete with `MutationIgnored` and never change the state or call their callbacks.
+
+### Cancelling outdated work
+
+An execution becomes outdated when a newer one replaces it, or when `reset()` or `dispose()` invalidates it. Its outcome is ignored automatically, but the operation itself still runs to the end. To stop it, pass `whenOutdated` to work that can be cancelled, such as a network request. It is a `Future<void>` that completes when the running execution becomes outdated:
+
+```dart
+final Mutation<List<Product>> search = Mutation<List<Product>>(
+  concurrency: MutationConcurrency.latestOnly,
+);
+
+Future<void> onQueryChanged(String query) async {
+  await search.run(
+    () => repository.search(query, cancelled: search.whenOutdated),
+  );
+}
+```
+
+Every new query now cancels the previous request. A `MutationGroup` works the same way, per key: `deleteTodo(todo.id).whenOutdated`.
+
+Only the code that talks to the network needs to know how to cancel. For example, with `dio`:
+
+```dart
+extension CancelSignalToDio on Future<void> {
+  CancelToken toCancelToken() {
+    final CancelToken cancelToken = CancelToken();
+    then((void _) => cancelToken.cancel());
+    return cancelToken;
+  }
+}
+
+Future<List<Product>> search(String query, {Future<void>? cancelled}) async {
+  final Response<List<Object?>> response = await dio.get<List<Object?>>(
+    '/products',
+    queryParameters: <String, Object?>{'q': query},
+    cancelToken: cancelled?.toCancelToken(),
+  );
+  return parseProducts(response.data);
+}
+```
+
+- **Cancelling never publishes an error.** The request throws when it's cancelled, but the execution is already outdated, so it completes with `MutationIgnored`, and the state and callbacks are left alone.
+- **Nothing is kept afterwards.** `whenOutdated` belongs to the execution that reads it, and is released when that execution ends, together with everything attached to it, such as the `CancelToken`. It never completes once the outcome is committed.
+- **It's only available inside the action passed to `run()`**, including after its `await`s and in the functions it calls. Reading it anywhere else throws a `StateError`.
+
+Passing `cancelled` is optional at every level. Without it, outdated outcomes are still ignored; the request just runs to the end.
 
 ### Reset and disposal
 
@@ -192,7 +239,7 @@ signIn.reset();
 
 Call `dispose()` when the owner of the mutation is disposed. A disposed mutation can't be used again.
 
-Both ignore the outcome of active executions that haven't completed, and of queued executions. An outcome that is already committed still completes, and its callbacks still finish.
+Both ignore the outcome of active executions that haven't completed, and of queued executions, and complete their [`whenOutdated`](#cancelling-outdated-work). An outcome that is already committed still completes, and its callbacks still finish.
 
 ## MutationGroup
 

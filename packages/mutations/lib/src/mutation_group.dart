@@ -76,6 +76,18 @@ part of 'mutation.dart';
 /// affect executions for another key. See [MutationConcurrency] for the
 /// available policies.
 ///
+/// Cancelling works per key as well: inside the action of a key's mutation,
+/// [Mutation.whenOutdated] completes only when that execution is replaced,
+/// reset, or disposed, including when the group disposes the key:
+///
+/// ```dart
+/// final Mutation<void> mutation = deleteTodo(todo.id);
+///
+/// await mutation.run(
+///   () => api.deleteTodo(todo.id, cancelled: mutation.whenOutdated),
+/// );
+/// ```
+///
 /// ### Automatic disposal
 ///
 /// The group disposes a mutation and forgets its key once the mutation is

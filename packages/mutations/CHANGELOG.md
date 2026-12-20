@@ -9,6 +9,8 @@
   `MutationIgnored`, and `MutationIgnoreReason`.
 - Add `MutationConcurrency` with the `parallel`, `latestOnly`, `ignoreIfBusy`,
   and `queue` policies.
+- Add `Mutation.whenOutdated`, which completes when the running execution is
+  replaced, reset, or disposed, to cancel its work.
 - Add `MutationGroup`, which keeps an independent mutation per key and
   disposes unused ones, and `KeepAliveState` to keep successes or errors.
 - Add `configureMutations` for the observer, the error mapping, and the

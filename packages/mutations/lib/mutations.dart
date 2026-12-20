@@ -2,7 +2,8 @@
 /// change data, such as saving a form or deleting an item.
 ///
 /// - `Mutation` runs an operation, publishes its `MutationState`, and returns
-///   a `MutationResult` for each execution.
+///   a `MutationResult` for each execution. Its `whenOutdated` cancels work
+///   that a newer execution, a reset, or a disposal makes outdated.
 /// - `MutationConcurrency` decides how overlapping executions are handled.
 /// - `MutationGroup` keeps an independent mutation per key, and disposes the
 ///   ones no longer in use.

@@ -25,8 +25,8 @@ part of 'mutation.dart';
 /// ```
 ///
 /// Ignored executions complete with [MutationIgnored], and never change the
-/// state or call their callbacks. Their operations aren't cancelled: a
-/// replaced request still runs to the end, but its outcome is ignored.
+/// state or call their callbacks. A replaced request still runs to the end
+/// unless it's cancelled through [Mutation.whenOutdated].
 enum MutationConcurrency {
   /// Starts every execution immediately.
   ///
