@@ -132,6 +132,54 @@ void main() {
       });
     });
 
+    group('is released when the execution ends', () {
+      test('so work that outlives it gets a new future', () async {
+        final Mutation<int> mutation = createMutation<int>();
+        final Completer<void> runEnded = Completer<void>();
+        final Completer<Future<void>> lateRead = Completer<Future<void>>();
+        late final Future<void> readDuringRun;
+
+        await mutation.run(() async {
+          readDuringRun = mutation.whenOutdated;
+          // Stands in for a timer started by the action that outlives it.
+          unawaited(
+            runEnded.future.then(
+              (void _) => lateRead.complete(mutation.whenOutdated),
+            ),
+          );
+          return 1;
+        });
+        runEnded.complete();
+        final Future<void> readAfterRun = await lateRead.future;
+
+        // The future read during the run, and what was attached to it, is
+        // no longer kept by the signal.
+        expect(readAfterRun, isNot(same(readDuringRun)));
+      });
+
+      test('and a later read never completes', () async {
+        final Mutation<int> mutation = createMutation<int>();
+        final Completer<void> runEnded = Completer<void>();
+        final Completer<Future<void>> lateRead = Completer<Future<void>>();
+        final _Outdated outdated = _Outdated();
+
+        await mutation.run(() async {
+          unawaited(
+            runEnded.future.then(
+              (void _) => lateRead.complete(mutation.whenOutdated),
+            ),
+          );
+          return 1;
+        });
+        runEnded.complete();
+        outdated.watch(await lateRead.future);
+        mutation.reset();
+        await flushMicrotasks();
+
+        expect(outdated.isCompleted, isFalse);
+      });
+    });
+
     group('is available', () {
       test('after awaits and in the functions the action calls', () async {
         final Completer<void> release = Completer<void>();

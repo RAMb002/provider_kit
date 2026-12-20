@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:meta/meta.dart';
 import 'package:state_core/state_core.dart';
 
 import 'package:mutations/src/mutations_configuration.dart';
@@ -9,6 +10,7 @@ import 'package:mutations/src/mutations_configuration.dart';
 ///
 /// Does nothing when no observer is set. An observer that throws never
 /// interrupts the source: its error is reported to the current zone.
+@internal
 final class ObserverReporter<S> {
   /// Creates a reporter for the events of [source].
   const ObserverReporter(this._source);

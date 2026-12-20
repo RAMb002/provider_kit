@@ -7,6 +7,7 @@ import 'package:state_core/state_core.dart';
 import 'package:mutations/src/internal/mutation_execution.dart';
 import 'package:mutations/src/internal/mutation_scheduler.dart';
 import 'package:mutations/src/internal/observer_reporter.dart';
+import 'package:mutations/src/internal/outdated_signal.dart';
 import 'package:mutations/src/internal/source_notifier.dart';
 import 'package:mutations/src/mutation_callbacks.dart';
 import 'package:mutations/src/mutations_configuration.dart';
@@ -291,8 +292,9 @@ final class Mutation<T> implements StateSource<MutationState<T>> {
   /// Detects a state change started while another one is being reported.
   final GenerationGuard _stateChanges = GenerationGuard();
 
-  /// Identifies the execution whose action runs in the current zone, for
-  /// [whenOutdated].
+  /// Identifies the [OutdatedSignal] of the execution whose action runs in
+  /// the current zone, for [whenOutdated]. Only the signal is stored, so
+  /// callbacks that outlive the action don't keep the execution.
   final Object _executionZoneKey = Object();
 
   /// The entry of the [MutationGroup] that created this mutation, if any.
@@ -356,23 +358,24 @@ final class Mutation<T> implements StateSource<MutationState<T>> {
   /// cancelled work throws, so cancelling never publishes an error.
   ///
   /// The future belongs to the execution that reads it. It never completes
-  /// once that execution's outcome is committed, and it's released with the
-  /// execution, so whatever is attached to it isn't kept afterwards.
+  /// once that execution's outcome is committed, and it's released when the
+  /// execution ends, so whatever is attached to it isn't kept afterwards,
+  /// even when work started by the action outlives the execution.
   ///
   /// Only available inside the action passed to [run], including after its
   /// `await`s and in the functions it calls. Throws a [StateError] anywhere
   /// else.
   Future<void> get whenOutdated {
-    final Object? execution = Zone.current[_executionZoneKey];
+    final Object? outdated = Zone.current[_executionZoneKey];
 
-    if (execution is! MutationExecution<T>) {
+    if (outdated is! OutdatedSignal) {
       throw StateError(
         '$runtimeType.whenOutdated is only available inside the action '
         'passed to run().',
       );
     }
 
-    return execution.whenOutdated;
+    return outdated.future;
   }
 
   /// Whether this mutation has subscriptions or pending executions.
@@ -522,7 +525,7 @@ final class Mutation<T> implements StateSource<MutationState<T>> {
     try {
       data = await runZoned(
         execution.action,
-        zoneValues: <Object?, Object?>{_executionZoneKey: execution},
+        zoneValues: <Object?, Object?>{_executionZoneKey: execution.outdated},
       );
     } catch (error, stackTrace) {
       await _finishFailure(execution, error, stackTrace);
@@ -631,6 +634,11 @@ final class Mutation<T> implements StateSource<MutationState<T>> {
     void Function() complete,
   ) {
     final MutationExecution<T>? next = _scheduler.complete(execution);
+
+    // The execution can no longer become outdated. Releasing its signal
+    // frees what was attached to whenOutdated, even when work started by the
+    // action outlives the execution and keeps its zone.
+    execution.outdated.release();
 
     complete();
 

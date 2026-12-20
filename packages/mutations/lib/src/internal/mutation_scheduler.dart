@@ -1,5 +1,6 @@
 import 'dart:collection';
 
+import 'package:meta/meta.dart';
 import 'package:mutations/src/internal/mutation_execution.dart';
 import 'package:mutations/src/mutation.dart';
 
@@ -9,6 +10,7 @@ import 'package:mutations/src/mutation.dart';
 /// It only tracks executions. Running them, publishing states, calling
 /// callbacks, and completing results remain the responsibilities of
 /// [Mutation].
+@internal
 final class MutationScheduler<T> {
   /// Creates a scheduler that applies [policy].
   MutationScheduler(MutationConcurrency policy) : _policy = policy;
@@ -88,6 +90,7 @@ final class MutationScheduler<T> {
 }
 
 /// What [MutationScheduler.schedule] decided for an execution.
+@internal
 enum ScheduleDecision {
   /// The execution starts now.
   start,

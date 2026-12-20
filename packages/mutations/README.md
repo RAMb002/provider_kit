@@ -103,7 +103,7 @@ final StateSubscription subscription = signIn.subscribe(
 subscription.cancel();
 ```
 
-The listener is called only when the state changes, not when you subscribe: read `state` for the current value. Call `cancel()` when you no longer need the updates, for example when the object that subscribed is disposed.
+Call `cancel()` when you no longer need the updates, for example when the object that subscribed is disposed.
 
 Mutations also provide `data` and `dataOrNull` getters, and `isIdle`, `isLoading`, `isSuccess`, and `isError` checks.
 
@@ -224,7 +224,7 @@ Future<List<Product>> search(String query, {Future<void>? cancelled}) async {
 ```
 
 - **Cancelling never publishes an error.** The request throws when it's cancelled, but the execution is already outdated, so it completes with `MutationIgnored`, and the state and callbacks are left alone.
-- **Nothing is kept afterwards.** `whenOutdated` belongs to the execution that reads it, and is released when that execution ends, together with everything attached to it, such as the `CancelToken`. It never completes once the outcome is committed.
+- **Nothing is kept afterwards.** `whenOutdated` belongs to the execution that reads it, and is released when that execution ends, together with everything attached to it, such as the `CancelToken`, even when work started by the action outlives the execution. It never completes once the outcome is committed.
 - **It's only available inside the action passed to `run()`**, including after its `await`s and in the functions it calls. Reading it anywhere else throws a `StateError`.
 
 Passing `cancelled` is optional at every level. Without it, outdated outcomes are still ignored; the request just runs to the end.

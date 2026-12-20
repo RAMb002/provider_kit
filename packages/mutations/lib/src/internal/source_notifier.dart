@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:meta/meta.dart';
 import 'package:listen/listen.dart' show ValueNotifier;
 import 'package:state_core/state_core.dart';
 
@@ -11,6 +12,7 @@ import 'package:state_core/state_core.dart';
 /// A listener can dispose this notifier while it notifies: the remaining
 /// listeners are skipped, and the underlying [ValueNotifier], which can't be
 /// disposed during a notification, is released once the notification ends.
+@internal
 final class SourceNotifier<S> extends ValueNotifier<S> {
   /// Creates a notifier holding [value].
   ///
