@@ -1,41 +1,32 @@
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
-.DS_Store
-.atom/
-.buildlog/
-.history
-.svn/
-migrate_working_dir/
-
-# IntelliJ / Android Studio
-*.iml
-*.ipr
-*.iws
-.idea/
-
-# VS Code
-# Uncomment if you do not want to commit VS Code settings.
-.vscode/
-
-# Dart / Flutter / Pub
+# Dart & Flutter
 .dart_tool/
-.packages
-.pub/
-**/pubspec.lock
-!packages/provider_kit/example/pubspec.lock
-
-# Generated files
-**/build/
-**/coverage/
-**/doc/api/
-
-# Flutter generated files
 .flutter-plugins
 .flutter-plugins-dependencies
 
-# Other
-*.vsix
+# Lock files (not committed, so CI tests the latest versions users get)
+**/pubspec.lock
+
+# Build output
+**/build/
+**/coverage/
+**/doc/api/
 .gradle/
+*.class
+migrate_working_dir/
+
+# Editors
+.vscode/
+.idea/
+*.iml
+*.ipr
+*.iws
+.history
+*.swp
+
+# Operating system
+.DS_Store
+
+# Other
+*.log
+*.pyc
+*.vsix

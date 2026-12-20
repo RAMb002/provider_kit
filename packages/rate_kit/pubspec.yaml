@@ -7,6 +7,8 @@ issue_tracker: https://github.com/RAMb002/provider_kit/issues
 environment:
   sdk: ^3.12.2
 
+resolution: workspace
+
 dev_dependencies:
   fake_async: ^1.3.3
   lints: ^6.1.0

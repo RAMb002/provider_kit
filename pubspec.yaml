@@ -1,0 +1,13 @@
+name: provider_kit_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+workspace:
+  - packages/state_core
+  - packages/async_state
+  - packages/rate_kit
+  - packages/change_notifier_kit
+  - packages/provider_kit
+  - packages/provider_kit/example
