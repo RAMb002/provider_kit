@@ -8,8 +8,8 @@
 - Add `FutureTask` and `StreamTask`, and their common `AsyncTask` interface.
 - Add `AsyncTask.whenOutdated` to cancel work in `build`, such as a network
   request, once the build becomes outdated.
-- Add `AsyncTask.token` and `AsyncTaskToken` to detect and cancel outdated
-  work outside `build`.
+- Add `AsyncTask.token` and `AsyncTaskToken` to detect outdated work outside
+  `build`.
 - Add `combine` and `combineInto` to combine a record of two to ten
   `AsyncState`s, or a list of them, into one.
 - Add `AsyncOperations`, the `refresh`, `rebuild`, and `invalidate`

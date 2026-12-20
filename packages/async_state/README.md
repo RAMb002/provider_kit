@@ -23,6 +23,7 @@
 - [AsyncState](#asyncstate)
   - [Handling AsyncState](#handling-asyncstate)
   - [Deriving a state](#deriving-a-state)
+  - [Combining states](#combining-states)
 - [Tasks](#tasks)
   - [FutureTask](#futuretask)
   - [StreamTask](#streamtask)
@@ -35,7 +36,6 @@
   - [Reusable tasks](#reusable-tasks)
   - [Error handling](#error-handling)
   - [Disposal](#disposal)
-- [Combining States](#combining-states)
 - [AsyncTask](#asynctask)
   - [AsyncOperations](#asyncoperations)
 - [Testing](#testing)
@@ -44,7 +44,7 @@
 
 ## Getting started
 
-#### Add it to your `pubspec.yaml` file
+Add it to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
@@ -54,6 +54,8 @@ dependencies:
 ```dart
 import 'package:async_state/async_state.dart';
 ```
+
+Runnable examples for every feature are in the [example](example/) folder.
 
 ## AsyncState
 
@@ -119,6 +121,60 @@ Only the data is transformed. Initial, loading, and error states are kept as the
 
 The original state is never changed. Keep the full data in your state, keep filter inputs such as a search query next to it, and derive what to show whenever you read it. There is no second copy to keep in sync, and refreshed data is filtered automatically.
 
+### Combining states
+
+Use `combine()` to handle several states as one, for example the states of several tasks shown on the same screen:
+
+```dart
+final AsyncState<(List<Movie>, Profile)> dashboard =
+    (moviesState, profileState).combine();
+
+dashboard.maybeWhen(
+  dataState: ((List<Movie>, Profile) data) {
+    final (List<Movie> movies, Profile profile) = data;
+    showDashboard(movies, profile);
+  },
+  errorState: (
+    ErrorInfo errorInfo,
+    Object error,
+    StackTrace stackTrace,
+    RetryCallback? onRetry,
+  ) =>
+      showError(errorInfo.message, onRetry: onRetry),
+  orElse: showLoading,
+);
+```
+
+The data of the combined state is a record of their data, in order. `orElse` shows the loading view for both the initial and loading states.
+
+The combined state is the first of these that applies:
+
+1. `AsyncError` when any state is an error. It shows the first error, and its `onRetry` retries every failed state.
+2. `AsyncInitial` when any state is initial.
+3. `AsyncLoading` when any state is loading, with the first message and the average progress.
+4. `AsyncData` when every state has data.
+
+Use `combineInto()` to combine the data into your own type. It is called only when every state has data:
+
+```dart
+final AsyncState<Dashboard> dashboard =
+    (moviesState, profileState).combineInto(Dashboard.new);
+
+dashboard.maybeWhen(
+  dataState: (Dashboard dashboard) =>
+      showDashboard(dashboard.movies, dashboard.profile),
+  orElse: showLoading,
+);
+```
+
+Records of two to ten states can be combined. To combine any number of states of the same type, use a list:
+
+```dart
+final AsyncState<List<User>> members = memberStates.combine();
+```
+
+Combining stores nothing and listens to nothing, so combine again whenever the states change, for example in a getter.
+
 ## Tasks
 
 A task runs your asynchronous work and publishes the resulting states. It never stores the state: the object that owns the state, called the owner, keeps it and passes the task two callbacks:
@@ -144,7 +200,7 @@ await productsTask.refresh();
 productsTask.dispose();
 ```
 
-`state` is wherever your state lives: a class field, a widget's state, or a state holder. The task starts its first build automatically, right after construction, so start the state at `AsyncLoading`.
+The task starts its first build automatically, right after construction, so start the state at `AsyncLoading`.
 
 ### StreamTask
 
@@ -258,9 +314,7 @@ Passing `cancelled` is optional at every level. Without it, outdated results are
 Future<void> loadNextPage() async {
   final AsyncTaskToken token = productsTask.token();
 
-  final List<Product> products = await repository.fetchNextPage(
-    cancelled: token.whenOutdated,
-  );
+  final List<Product> products = await repository.fetchNextPage();
 
   if (token.isOutdated) return;
 
@@ -268,7 +322,7 @@ Future<void> loadNextPage() async {
 }
 ```
 
-The token becomes outdated after a refresh, rebuild, invalidation, or disposal, so a page loaded for old data is never appended to new data. Check `isOutdated` after each `await`, and pass `token.whenOutdated` to work that can be cancelled.
+The token becomes outdated after a refresh, rebuild, invalidation, or disposal, so a page loaded for old data is never appended to new data. Check `isOutdated` after each `await`. The request itself isn't cancelled: it runs to the end, and its result is ignored.
 
 ### Publishing states
 
@@ -369,60 +423,6 @@ Use `onError` for side effects only, such as logging. To control the state a fai
 
 Call `dispose()` when the owner is disposed. Outdated work can still finish later; disposal ensures its results never reach an owner that no longer exists, and cancels a `StreamTask`'s subscription.
 
-## Combining States
-
-Use `combine()` to handle several states as one, for example the states of several tasks shown on the same screen:
-
-```dart
-final AsyncState<(List<Movie>, Profile)> dashboard =
-    (moviesState, profileState).combine();
-
-dashboard.maybeWhen(
-  dataState: ((List<Movie>, Profile) data) {
-    final (List<Movie> movies, Profile profile) = data;
-    showDashboard(movies, profile);
-  },
-  errorState: (
-    ErrorInfo errorInfo,
-    Object error,
-    StackTrace stackTrace,
-    RetryCallback? onRetry,
-  ) =>
-      showError(errorInfo.message, onRetry: onRetry),
-  orElse: showLoading,
-);
-```
-
-The data of the combined state is a record of their data, in order. `orElse` shows the loading view for both the initial and loading states.
-
-The combined state is the first of these that applies:
-
-1. `AsyncError` when any state is an error. It shows the first error, and its `onRetry` retries every failed state.
-2. `AsyncInitial` when any state is initial.
-3. `AsyncLoading` when any state is loading, with the first message and the average progress.
-4. `AsyncData` when every state has data.
-
-Use `combineInto()` to combine the data into your own type. It is called only when every state has data:
-
-```dart
-final AsyncState<Dashboard> dashboard =
-    (moviesState, profileState).combineInto(Dashboard.new);
-
-dashboard.maybeWhen(
-  dataState: (Dashboard dashboard) =>
-      showDashboard(dashboard.movies, dashboard.profile),
-  orElse: showLoading,
-);
-```
-
-Records of two to ten states can be combined. To combine any number of states of the same type, use a list:
-
-```dart
-final AsyncState<List<User>> members = memberStates.combine();
-```
-
-Combining stores nothing and listens to nothing, so combine again whenever the states change, for example in a getter.
-
 ## AsyncTask
 
 `AsyncTask<T>` is the common interface of `FutureTask` and `StreamTask`. Use it as a type for code that works with any task.
@@ -478,6 +478,7 @@ test('loads products', () async {
 ---
 
 ### 🛠 Features & Bug Reports
+
 Have a feature request or found a bug? Open an issue in the
 [GitHub Issue Tracker](https://github.com/RAMb002/provider_kit/issues).
 

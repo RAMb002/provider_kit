@@ -5,7 +5,8 @@
 /// - `combine` and `combineInto` combine several states into one.
 /// - `FutureTask` and `StreamTask` execute work and publish `AsyncState`
 ///   transitions to the owner of that state.
-/// - `whenOutdated` and `AsyncTaskToken` stop work that has become outdated.
+/// - `whenOutdated` cancels work in `build` once it is outdated, and
+///   `AsyncTaskToken` detects outdated work outside `build`.
 /// - `AsyncOperations` lets other code reload a task's state, and
 ///   `AsyncOperations.combine` reloads several together.
 library;

@@ -13,9 +13,7 @@ import 'package:async_state/src/task/async_task.dart';
 /// Future<void> loadNextPage() async {
 ///   final AsyncTaskToken token = productsTask.token();
 ///
-///   final List<Product> products = await repository.fetchNextPage(
-///     cancelled: token.whenOutdated,
-///   );
+///   final List<Product> products = await repository.fetchNextPage();
 ///
 ///   if (token.isOutdated) return;
 ///
@@ -23,17 +21,11 @@ import 'package:async_state/src/task/async_task.dart';
 /// }
 /// ```
 ///
-/// Pass [whenOutdated] to work that can be cancelled, such as a network
-/// request, so it stops as soon as the token is outdated.
+/// The work itself isn't cancelled: it runs to the end, and the check keeps
+/// its result from being applied.
 ///
 /// Outdated tokens never become current again.
 abstract interface class AsyncTaskToken {
   /// Whether the task has moved on since this token was captured.
   bool get isOutdated;
-
-  /// Completes when the task moves on.
-  ///
-  /// Completes right away when the token is already outdated, and never
-  /// completes while it stays current. It never completes with an error.
-  Future<void> get whenOutdated;
 }

@@ -1273,7 +1273,6 @@ void main() {
         final AsyncTaskToken token = task.token();
 
         expect(token.isOutdated, isFalse);
-        expect(await hasCompleted(token.whenOutdated), isFalse);
       });
 
       test('stays current when a build completes', () async {
@@ -1310,34 +1309,13 @@ void main() {
         },
       );
 
-      test('whenOutdated completes when the task moves on', () async {
-        await createLoadedTask(1);
-        final AsyncTaskToken token = task.token();
-        final Future<void> signal = token.whenOutdated;
-
-        task.refresh().ignore();
-
-        expect(await hasCompleted(signal), isTrue);
-      });
-
-      test('whenOutdated completes when the task is disposed', () async {
-        await createLoadedTask(1);
-        final AsyncTaskToken token = task.token();
-        final Future<void> signal = token.whenOutdated;
-
-        task.dispose();
-
-        expect(await hasCompleted(signal), isTrue);
-      });
-
-      test('a token captured after disposal is outdated', () async {
+      test('a token captured after disposal is outdated', () {
         createTask();
         task.dispose();
 
         final AsyncTaskToken token = task.token();
 
         expect(token.isOutdated, isTrue);
-        expect(await hasCompleted(token.whenOutdated), isTrue);
       });
 
       test(

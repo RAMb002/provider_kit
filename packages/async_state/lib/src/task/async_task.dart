@@ -217,15 +217,13 @@ part 'stream_task.dart';
 ///
 /// For asynchronous work outside `build` that updates the same state, such as
 /// loading the next page, capture a [token] first and check it after each
-/// `await`:
+/// `await`, so an outdated result is never applied:
 ///
 /// ```dart
 /// Future<void> loadNextPage() async {
 ///   final AsyncTaskToken token = productsTask.token();
 ///
-///   final List<Product> products = await repository.fetchNextPage(
-///     cancelled: token.whenOutdated,
-///   );
+///   final List<Product> products = await repository.fetchNextPage();
 ///
 ///   if (token.isOutdated) return;
 ///
@@ -364,9 +362,7 @@ abstract interface class AsyncTask<T> implements AsyncOperations {
   /// Future<void> loadNextPage() async {
   ///   final AsyncTaskToken token = productsTask.token();
   ///
-  ///   final List<Product> products = await repository.fetchNextPage(
-  ///     cancelled: token.whenOutdated,
-  ///   );
+  ///   final List<Product> products = await repository.fetchNextPage();
   ///
   ///   if (token.isOutdated) return;
   ///
