@@ -1,8 +1,26 @@
-/// Support for doing something awesome.
+/// Framework-independent mutations: observable states for operations that
+/// change data, such as saving a form or deleting an item.
 ///
-/// More dartdocs go here.
+/// - `Mutation` runs an operation, publishes its `MutationState`, and returns
+///   a `MutationResult` for each execution.
+/// - `MutationConcurrency` decides how overlapping executions are handled.
+/// - `MutationGroup` keeps an independent mutation per key, and disposes the
+///   ones no longer in use.
+/// - `configureMutations` sets the observer, the error mapping, and the
+///   default concurrency of every mutation.
 library;
 
-export 'src/mutations_base.dart';
+export 'package:state_core/state_core.dart'
+    show
+        ErrorInfo,
+        ErrorInfoMapper,
+        StateChange,
+        StateObserver,
+        StateSource,
+        StateSourceListener,
+        StateSubscription;
 
-// TODO: Export any libraries intended for clients of this package.
+export 'src/mutation.dart';
+export 'src/mutation_callbacks.dart';
+export 'src/mutations_configuration.dart'
+    show configureMutations, resetMutationsForTesting;
