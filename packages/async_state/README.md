@@ -7,8 +7,12 @@
 - **Structured Async States** — Initial, loading, data, and error states with `when`, `map`, and exhaustive `switch` support.
 - **Future and Stream Tasks** — Load a single result with `FutureTask` or follow continuous updates with `StreamTask`.
 - **Async Safety** — Results, events, and states from outdated builds are ignored automatically.
+- **Cancellation** — Stop outdated work, such as a network request, the moment a newer build replaces it.
 - **Refresh, Rebuild, and Invalidate** — Keep data visible while refreshing, reload when inputs change, or stop current work.
 - **Cached Data** — Publish cached data while fresh data loads, protected against outdated builds.
+- **Derived States** — Filter, sort, or convert the data of a state without storing a second copy.
+- **Combined States** — Combine several states into one, with a single loading state, error, and retry.
+- **Combined Operations** — Refresh, rebuild, or invalidate several tasks at once.
 - **Error Mapping** — Centralize user-facing error information with a single global mapper.
 - **Reusable Tasks** — Extend a task once and reuse it across features.
 - **Framework Independent** — Pure Dart, works in Dart and Flutter, with or without a state-management package.
@@ -18,6 +22,7 @@
 - [Getting started](#getting-started)
 - [AsyncState](#asyncstate)
   - [Handling AsyncState](#handling-asyncstate)
+  - [Deriving a state](#deriving-a-state)
 - [Tasks](#tasks)
   - [FutureTask](#futuretask)
   - [StreamTask](#streamtask)
@@ -25,11 +30,15 @@
   - [Constructor options](#constructor-options)
   - [Refresh and rebuild](#refresh-and-rebuild)
   - [Invalidate the current build](#invalidate-the-current-build)
+  - [Outdated work](#outdated-work)
   - [Publishing states](#publishing-states)
   - [Reusable tasks](#reusable-tasks)
   - [Error handling](#error-handling)
   - [Disposal](#disposal)
+- [Combining States](#combining-states)
 - [AsyncTask](#asynctask)
+  - [AsyncOperations](#asyncoperations)
+- [Testing](#testing)
 
 ---
 
@@ -57,33 +66,58 @@ import 'package:async_state/async_state.dart';
 
 States are immutable and compare by value. `AsyncState<T>` also provides `data` and `dataOrNull` getters, and `isInitial`, `isLoading`, `isData`, and `isError` checks.
 
-An empty result is still a successful result: an empty list is represented as `AsyncData<List<Product>>([])`, and how to present it is up to your application.
-
 ### Handling AsyncState
 
-`AsyncState<T>` is sealed, so a `switch` handles every state:
+Use `when()` to handle every state:
 
 ```dart
-final text = switch (state) {
-  AsyncInitial() => 'Nothing loaded yet',
-  AsyncLoading(:final message) => message ?? 'Loading...',
-  AsyncData(:final data) => '${data.length} products',
-  AsyncError(:final errorInfo) => errorInfo.message,
-};
-```
-
-It also provides `when()`, `maybeWhen()`, `whenOrNull()`, `map()`, `maybeMap()`, and `mapOrNull()`:
-
-```dart
-state.when(
-  initialState: () => ...,
-  loadingState: (message, progress) => ...,
-  dataState: (data) => ...,
-  errorState: (errorInfo, error, stackTrace, onRetry) => ...,
+final String text = state.when(
+  initialState: () => 'Nothing loaded yet',
+  loadingState: (String? message, double? progress) => message ?? 'Loading...',
+  dataState: (List<Product> products) => '${products.length} products',
+  errorState: (
+    ErrorInfo errorInfo,
+    Object error,
+    StackTrace stackTrace,
+    RetryCallback? onRetry,
+  ) =>
+      errorInfo.message,
 );
 ```
 
-Use `map()` when you need to handle the concrete state objects instead. The `maybe` and `OrNull` variants let you handle only the states you need.
+Use `maybeWhen()` to handle only the states you need. `orElse` handles the rest, for example the initial and loading states together:
+
+```dart
+final String text = state.maybeWhen(
+  dataState: (List<Product> products) => '${products.length} products',
+  orElse: () => 'Loading...',
+);
+```
+
+Use `whenOrNull()` when the other states need no result:
+
+```dart
+final int? count = state.whenOrNull(
+  dataState: (List<Product> products) => products.length,
+);
+```
+
+`map()`, `maybeMap()`, and `mapOrNull()` work the same way, but receive the complete state objects instead of their values.
+
+### Deriving a state
+
+Use `mapData()` to derive a state from another one, such as a filtered list:
+
+```dart
+AsyncState<List<Product>> get inStockState => productsState.mapData(
+  (List<Product> products) =>
+      products.where((Product product) => product.inStock).toList(),
+);
+```
+
+Only the data is transformed. Initial, loading, and error states are kept as they are, so the derived state loads and fails together with the original. If the transform throws, the derived state is an `AsyncError`.
+
+The original state is never changed. Keep the full data in your state, keep filter inputs such as a search query next to it, and derive what to show whenever you read it. There is no second copy to keep in sync, and refreshed data is filtered automatically.
 
 ## Tasks
 
@@ -92,17 +126,17 @@ A task runs your asynchronous work and publishes the resulting states. It never 
 - `getState` — reads the owner's current state.
 - `setState` — publishes a new state through the owner.
 
-Tasks are designed for owners whose whole state is one `AsyncState<T>`. Inputs such as identifiers, queries, and filters are parameters or fields of the owner, not part of its state.
+The state can live anywhere: a class field, a widget's state, or a property of a larger state object. The task only reads and writes that one `AsyncState<T>`.
 
 ### FutureTask
 
 `FutureTask<T>` loads a single result through a `Future`. Provide `build`, and the task publishes `AsyncLoading`, then `AsyncData` or `AsyncError`.
 
 ```dart
-final productsTask = FutureTask<List<Product>>(
+final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
   build: repository.fetchProducts,
   getState: () => state,
-  setState: (next) => state = next,
+  setState: (AsyncState<List<Product>> next) => state = next,
 );
 
 await productsTask.refresh();
@@ -117,10 +151,10 @@ productsTask.dispose();
 `StreamTask<T>` follows continuous updates through a `Stream`. Provide `build`, and the task manages the subscription and publishes each event as `AsyncData`.
 
 ```dart
-final messagesTask = StreamTask<List<Message>>(
+final StreamTask<List<Message>> messagesTask = StreamTask<List<Message>>(
   build: () => repository.watchMessages(roomId: roomId),
   getState: () => state,
-  setState: (next) => state = next,
+  setState: (AsyncState<List<Message>> next) => state = next,
 );
 
 await messagesTask.refresh();
@@ -147,12 +181,12 @@ Use `refresh()` to rerun `build` with the same inputs. Use `rebuild()` when an i
 When the current state is `AsyncData`, `refresh()` keeps the existing data visible while loading. The new result replaces it when available, and if the refresh fails, the existing data is preserved. `rebuild()` always publishes `AsyncLoading`, because the old data belongs to the old inputs.
 
 ```dart
-var query = '';
+String query = '';
 
-final productsTask = FutureTask<List<Product>>(
+final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
   build: () => repository.fetchProducts(query: query),
   getState: () => state,
-  setState: (next) => state = next,
+  setState: (AsyncState<List<Product>> next) => state = next,
 );
 
 void search(String value) {
@@ -160,6 +194,8 @@ void search(String value) {
   productsTask.rebuild();
 }
 ```
+
+A `refresh()` while a build is running joins that build instead of starting another. Several `rebuild()` calls made before the next build starts run a single build with the latest inputs.
 
 Both return a future that completes when the latest relevant build finishes, and fails with its original error and stack trace. You can also ignore it.
 
@@ -171,41 +207,86 @@ Use `invalidate()` to stop the current build without starting a replacement or c
 productsTask.invalidate();
 ```
 
-> **Outdated builds:** Tasks automatically protect against outdated builds. When `refresh()` or `rebuild()` starts a new build, later results, events, and states from the previous build are ignored. This prevents older builds from overwriting newer state.
+### Outdated work
 
-For asynchronous work outside `build`, use `checkStaleness()` to ensure its result is still relevant before applying it.
+A build becomes outdated when `rebuild()`, `invalidate()`, or `dispose()` replaces or stops it. Its later results, events, and published states are ignored automatically, so an older build never overwrites newer state.
 
-For example, `loadNextPage()` may still be running when `rebuild()` starts a new build. If the page request completes afterward, its result is stale and must not be appended to the current `AsyncData`.
+`refresh()` never makes a build outdated. It joins a running build, because that build's result is still the one that will be published, and it starts a new build only when none is running.
+
+The outdated work itself still runs to the end, though. To stop it, pass `whenOutdated` to work that can be cancelled, such as a network request. It is a `Future<void>` that completes when the running build becomes outdated:
 
 ```dart
-Future<void> loadNextPage() async {
-  final isStale = productsTask.checkStaleness();
+late final FutureTask<List<Product>> searchTask;
 
-  final products = await repository.fetchNextPage();
+searchTask = FutureTask<List<Product>>(
+  build: () => repository.search(query, cancelled: searchTask.whenOutdated),
+  getState: () => state,
+  setState: (AsyncState<List<Product>> next) => state = next,
+);
+```
 
-  if (isStale()) return;
+Every keystroke that calls `searchTask.rebuild()` now cancels the previous request.
 
-  state = AsyncData([...state.data, ...products]);
+Only the code that talks to the network needs to know how to cancel. For example, with `dio`:
+
+```dart
+extension CancelSignalToDio on Future<void> {
+  CancelToken toCancelToken() {
+    final CancelToken cancelToken = CancelToken();
+    then((void _) => cancelToken.cancel());
+    return cancelToken;
+  }
+}
+
+Future<List<Product>> search(String query, {Future<void>? cancelled}) async {
+  final Response<List<Object?>> response = await dio.get<List<Object?>>(
+    '/products',
+    queryParameters: <String, Object?>{'q': query},
+    cancelToken: cancelled?.toCancelToken(),
+  );
+  return parseProducts(response.data);
 }
 ```
 
-The captured check returns `true` after a refresh, rebuild, invalidation, or disposal. It does not cancel the underlying asynchronous work.
+Passing `cancelled` is optional at every level. Without it, outdated results are still ignored; the request just runs to the end.
+
+#### Work outside build
+
+`whenOutdated` is only available inside `build`. For asynchronous work outside `build` that updates the same state, such as loading the next page, capture a `token()` first:
+
+```dart
+Future<void> loadNextPage() async {
+  final AsyncTaskToken token = productsTask.token();
+
+  final List<Product> products = await repository.fetchNextPage(
+    cancelled: token.whenOutdated,
+  );
+
+  if (token.isOutdated) return;
+
+  state = AsyncData<List<Product>>(<Product>[...state.data, ...products]);
+}
+```
+
+The token becomes outdated after a refresh, rebuild, invalidation, or disposal, so a page loaded for old data is never appended to new data. Check `isOutdated` after each `await`, and pass `token.whenOutdated` to work that can be cancelled.
 
 ### Publishing states
 
 Use `publish()` to publish a state through the owner. Inside `build`, a published state is ignored once that build is outdated. This makes it the right way to show cached data while fresh data loads:
 
 ```dart
-productsTask = FutureTask(
-  build: () async {
-    final cached = await cache.readProducts();
+late final FutureTask<List<Product>> productsTask;
 
-    if (cached != null) productsTask.publish(AsyncData(cached));
+productsTask = FutureTask<List<Product>>(
+  build: () async {
+    final List<Product>? cached = await cache.readProducts();
+
+    if (cached != null) productsTask.publish(AsyncData<List<Product>>(cached));
 
     return repository.fetchProducts();
   },
   getState: () => state,
-  setState: (next) => state = next,
+  setState: (AsyncState<List<Product>> next) => state = next,
 );
 ```
 
@@ -234,14 +315,14 @@ class ProductsTask extends FutureTask<List<Product>> {
 }
 ```
 
-The first build starts after the constructor completes, so `build()` can use the task's fields. Inside an overridden `build()`, call `publish()` directly.
+The first build starts after the constructor completes, so `build()` can use the task's fields. Inside an overridden `build()`, call `publish()` and `whenOutdated` directly.
 
 To show `AsyncLoading` instead of keeping data during a refresh, override `refresh()`:
 
 ```dart
 @override
 Future<void> refresh() {
-  publish(const AsyncLoading());
+  publish(const AsyncLoading<List<Product>>());
   return super.refresh();
 }
 ```
@@ -257,7 +338,7 @@ Besides the original error and stack trace, `AsyncError` contains an `ErrorInfo`
 ```dart
 void main() {
   configureAsyncState(
-    errorInfoMapper: (error, stackTrace) {
+    errorInfoMapper: (Object error, StackTrace stackTrace) {
       if (error is AuthException) {
         return const ErrorInfo(
           message: 'Authentication failed.',
@@ -278,7 +359,8 @@ Configuring `ErrorInfoMapper` is optional. If omitted, `error.toString()` is use
 Use `onError` to be notified of every failure, including a failed refresh that keeps the data visible:
 
 ```dart
-onError: (error, stackTrace) => logger.error('Products failed', error, stackTrace),
+onError: (Object error, StackTrace stackTrace) =>
+    logger.error('Products failed', error, stackTrace),
 ```
 
 Use `onError` for side effects only, such as logging. To control the state a failure produces, catch the error inside `build`, `publish()` an `AsyncError`, and rethrow.
@@ -287,17 +369,111 @@ Use `onError` for side effects only, such as logging. To control the state a fai
 
 Call `dispose()` when the owner is disposed. Outdated work can still finish later; disposal ensures its results never reach an owner that no longer exists, and cancels a `StreamTask`'s subscription.
 
-## AsyncTask
+## Combining States
 
-`AsyncTask<T>` is the common interface of `FutureTask` and `StreamTask`. Use it as a type for code that works with any task:
+Use `combine()` to handle several states as one, for example the states of several tasks shown on the same screen:
 
 ```dart
-Future<void> refreshAll(Iterable<AsyncTask<Object?>> tasks) {
-  return Future.wait(tasks.map((task) => task.refresh()));
-}
+final AsyncState<(List<Movie>, Profile)> dashboard =
+    (moviesState, profileState).combine();
+
+dashboard.maybeWhen(
+  dataState: ((List<Movie>, Profile) data) {
+    final (List<Movie> movies, Profile profile) = data;
+    showDashboard(movies, profile);
+  },
+  errorState: (
+    ErrorInfo errorInfo,
+    Object error,
+    StackTrace stackTrace,
+    RetryCallback? onRetry,
+  ) =>
+      showError(errorInfo.message, onRetry: onRetry),
+  orElse: showLoading,
+);
 ```
 
+The data of the combined state is a record of their data, in order. `orElse` shows the loading view for both the initial and loading states.
+
+The combined state is the first of these that applies:
+
+1. `AsyncError` when any state is an error. It shows the first error, and its `onRetry` retries every failed state.
+2. `AsyncInitial` when any state is initial.
+3. `AsyncLoading` when any state is loading, with the first message and the average progress.
+4. `AsyncData` when every state has data.
+
+Use `combineInto()` to combine the data into your own type. It is called only when every state has data:
+
+```dart
+final AsyncState<Dashboard> dashboard =
+    (moviesState, profileState).combineInto(Dashboard.new);
+
+dashboard.maybeWhen(
+  dataState: (Dashboard dashboard) =>
+      showDashboard(dashboard.movies, dashboard.profile),
+  orElse: showLoading,
+);
+```
+
+Records of two to ten states can be combined. To combine any number of states of the same type, use a list:
+
+```dart
+final AsyncState<List<User>> members = memberStates.combine();
+```
+
+Combining stores nothing and listens to nothing, so combine again whenever the states change, for example in a getter.
+
+## AsyncTask
+
+`AsyncTask<T>` is the common interface of `FutureTask` and `StreamTask`. Use it as a type for code that works with any task.
+
 Extend `FutureTask` or `StreamTask` to create your own tasks. Implement `AsyncTask` directly only for types that must be usable wherever a task is accepted, such as test doubles.
+
+### AsyncOperations
+
+`AsyncOperations` is the interface with `refresh()`, `rebuild()`, and `invalidate()`, and every task implements it. Expose a task as `AsyncOperations` to let other code reload its state without being able to publish states or dispose the task:
+
+```dart
+AsyncOperations get products => productsTask;
+```
+
+Use `AsyncOperations.combine()` to reload several tasks together, for example every task behind one screen:
+
+```dart
+final AsyncOperations dashboard = AsyncOperations.combine(
+  <AsyncOperations>[moviesTask, profileTask],
+);
+
+await dashboard.refresh();
+```
+
+`refresh()` and `rebuild()` run every operation together and complete when all of them finish. If any fail, the first failure in list order is rethrown. `invalidate()` invalidates every operation.
+
+The result is an `AsyncOperations` too, so it can be exposed like a single task. Each owner still disposes its own tasks.
+
+## Testing
+
+Tasks are plain Dart objects, so they can be tested directly. Set `startInitialBuild` to `false` to control when loading starts:
+
+```dart
+test('loads products', () async {
+  AsyncState<List<String>> state = const AsyncInitial<List<String>>();
+
+  final FutureTask<List<String>> task = FutureTask<List<String>>(
+    build: () async => <String>['Lamp', 'Chair'],
+    getState: () => state,
+    setState: (AsyncState<List<String>> next) => state = next,
+    startInitialBuild: false,
+  );
+  addTearDown(task.dispose);
+
+  await task.refresh();
+
+  expect(state.data, <String>['Lamp', 'Chair']);
+});
+```
+
+`configureAsyncState` can only be called once. If your tests configure it, reset it after each test with `tearDown(resetAsyncStateForTesting);`.
 
 ---
 

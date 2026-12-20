@@ -10,10 +10,10 @@ part of 'async_task.dart';
 /// ### Basic Usage
 ///
 /// ```dart
-/// final productsTask = FutureTask<List<Product>>(
+/// final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
 ///   build: repository.fetchProducts,
 ///   getState: () => state,
-///   setState: (next) => state = next,
+///   setState: (AsyncState<List<Product>> next) => state = next,
 /// );
 ///
 /// await productsTask.refresh();
@@ -50,10 +50,10 @@ part of 'async_task.dart';
 /// cached value through [publish], then return the remote result:
 ///
 /// ```dart
-/// productsTask = FutureTask(
+/// productsTask = FutureTask<List<Product>>(
 ///   build: () async {
 ///     try {
-///       final cached = await cache.readProducts();
+///       final List<Product>? cached = await cache.readProducts();
 ///
 ///       if (cached != null) {
 ///         productsTask.publish(AsyncData<List<Product>>(cached));
@@ -65,7 +65,7 @@ part of 'async_task.dart';
 ///     return repository.fetchProducts();
 ///   },
 ///   getState: () => state,
-///   setState: (next) => state = next,
+///   setState: (AsyncState<List<Product>> next) => state = next,
 /// );
 /// ```
 ///
@@ -134,12 +134,12 @@ part of 'async_task.dart';
 /// filter:
 ///
 /// ```dart
-/// var query = '';
+/// String query = '';
 ///
-/// final productsTask = FutureTask<List<Product>>(
+/// final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
 ///   build: () => repository.fetchProducts(query: query),
 ///   getState: () => state,
-///   setState: (next) => state = next,
+///   setState: (AsyncState<List<Product>> next) => state = next,
 /// );
 ///
 /// void search(String value) {
@@ -218,7 +218,7 @@ part of 'async_task.dart';
 ///
 ///   @override
 ///   Future<List<Product>> build() async {
-///     final cached = await cache.readProducts(categoryId);
+///     final List<Product>? cached = await cache.readProducts(categoryId);
 ///
 ///     if (cached != null) publish(AsyncData<List<Product>>(cached));
 ///
@@ -237,7 +237,7 @@ part of 'async_task.dart';
 ///
 /// {@macro async_state.async_task.error_handling}
 ///
-/// {@macro async_state.async_task.check_staleness}
+/// {@macro async_state.async_task.outdated_work}
 class FutureTask<T> extends _AsyncTaskEngine<T> {
   /// {@macro async_state.future_task.basic_usage}
   /// {@macro async_state.async_task.constructor_options}
@@ -270,7 +270,7 @@ class FutureTask<T> extends _AsyncTaskEngine<T> {
   /// failure.
   @visibleForOverriding
   Future<T> build() {
-    final build = _build;
+    final Future<T> Function()? build = _build;
     if (build == null) throw _missingBuild(runtimeType);
 
     return build();
@@ -288,7 +288,7 @@ class FutureTask<T> extends _AsyncTaskEngine<T> {
 
       // The build's generation follows its asynchronous execution, including
       // states published after await.
-      final result = await _runInBuild(token, build);
+      final T result = await _runInBuild(token, build);
 
       _publish(token, AsyncData<T>(result));
     } catch (error, stackTrace) {

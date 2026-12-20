@@ -11,10 +11,10 @@ part of 'async_task.dart';
 /// ### Basic Usage
 ///
 /// ```dart
-/// final messagesTask = StreamTask<List<Message>>(
+/// final StreamTask<List<Message>> messagesTask = StreamTask<List<Message>>(
 ///   build: () => repository.watchMessages(roomId: roomId),
 ///   getState: () => state,
-///   setState: (next) => state = next,
+///   setState: (AsyncState<List<Message>> next) => state = next,
 /// );
 ///
 /// await messagesTask.refresh();
@@ -132,7 +132,7 @@ part of 'async_task.dart';
 ///
 /// {@macro async_state.async_task.error_handling}
 ///
-/// {@macro async_state.async_task.check_staleness}
+/// {@macro async_state.async_task.outdated_work}
 class StreamTask<T> extends _AsyncTaskEngine<T> {
   /// {@macro async_state.stream_task.basic_usage}
   /// {@macro async_state.async_task.constructor_options}
@@ -167,7 +167,7 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
   /// failure.
   @visibleForOverriding
   Stream<T> build() {
-    final build = _build;
+    final Stream<T> Function()? build = _build;
     if (build == null) throw _missingBuild(runtimeType);
 
     return build();
@@ -188,7 +188,7 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
     try {
       // Detach the old subscription before notifying the owner. Its events
       // are already stale because the manager has issued a new generation.
-      final previousSubscription = _detachSubscription();
+      final StreamSubscription<T>? previousSubscription = _detachSubscription();
 
       _prepareBuild(token, reason);
 
@@ -203,7 +203,7 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
       // This matters for async* generators: their bodies execute as the
       // stream is listened to, and may publish states after an await.
       await _runInBuild(token, () async {
-        final stream = build();
+        final Stream<T> stream = build();
 
         // build() can synchronously trigger another rebuild or disposal.
         if (!_isCurrent(token)) return;
@@ -216,10 +216,10 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
   }
 
   Future<void> _subscribe(Stream<T> stream, int token) async {
-    var subscriptionDone = false;
+    bool subscriptionDone = false;
 
-    final subscription = stream.listen(
-      (data) => _publish(token, AsyncData<T>(data)),
+    final StreamSubscription<T> subscription = stream.listen(
+      (T data) => _publish(token, AsyncData<T>(data)),
       onError: (Object error, StackTrace stackTrace) {
         _handleFailure(token, error, stackTrace);
       },
@@ -251,7 +251,7 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
   }
 
   StreamSubscription<T>? _detachSubscription() {
-    final subscription = _subscription;
+    final StreamSubscription<T>? subscription = _subscription;
     _subscription = null;
     return subscription;
   }

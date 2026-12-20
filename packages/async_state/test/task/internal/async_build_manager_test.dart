@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:async_state/src/task/internal/async_build_manager.dart';
 import 'package:test/test.dart';
 
-const _testTimeout = Duration(seconds: 3);
+const Duration _testTimeout = Duration(seconds: 3);
 
 Future<T> _within<T>(Future<T> future) {
   return future.timeout(_testTimeout);
@@ -33,10 +33,10 @@ final class _ControlledExecutor {
   int calls = 0;
 
   Iterable<Future<void>> get finishedFutures =>
-      finished.map((completer) => completer.future);
+      finished.map((Completer<void> completer) => completer.future);
 
   Future<void> call(int token, AsyncBuildReason reason) async {
-    final index = calls++;
+    final int index = calls++;
 
     if (index >= gates.length) {
       throw StateError('Unexpected build execution: ${index + 1}.');
@@ -70,7 +70,7 @@ final class _ControlledExecutor {
   }
 
   void releaseAll() {
-    for (final gate in gates) {
+    for (final Completer<void> gate in gates) {
       if (!gate.isCompleted) {
         gate.complete();
       }
@@ -103,8 +103,8 @@ void _registerCleanup(AsyncBuildManager manager, _ControlledExecutor executor) {
 
     // Wait only for operations that actually started. Pending operations that
     // never started intentionally have no executor completion to wait for.
-    final startedOperations = [
-      for (var i = 0; i < executor.calls; i++) executor.finished[i].future,
+    final List<Future<void>> startedOperations = [
+      for (int i = 0; i < executor.calls; i++) executor.finished[i].future,
     ];
 
     if (startedOperations.isNotEmpty) {
@@ -119,15 +119,15 @@ void main() {
       test(
         'starts initial work once and joins an active initial operation',
         () async {
-          final manager = AsyncBuildManager();
-          final executor = _ControlledExecutor(1);
+          final AsyncBuildManager manager = AsyncBuildManager();
+          final _ControlledExecutor executor = _ControlledExecutor(1);
 
           _registerCleanup(manager, executor);
 
-          final first = manager.startInitial(executor.call);
-          final token = await _within(executor.started[0].future);
+          final Future<void> first = manager.startInitial(executor.call);
+          final int token = await _within(executor.started[0].future);
 
-          final second = manager.startInitial(executor.call);
+          final Future<void> second = manager.startInitial(executor.call);
 
           expect(executor.calls, 1);
           expect(executor.reasons, [AsyncBuildReason.initial]);
@@ -144,25 +144,25 @@ void main() {
 
       test('coalesces pending rebuilds and joins the same operation from '
           'initial and refresh requests', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        var invalidations = 0;
+        int invalidations = 0;
         manager.bindOperationInvalidator(() => invalidations++);
 
-        final first = manager.rebuild(executor.call);
-        final second = manager.rebuild(executor.call);
-        final third = manager.rebuild(executor.call);
+        final Future<void> first = manager.rebuild(executor.call);
+        final Future<void> second = manager.rebuild(executor.call);
+        final Future<void> third = manager.rebuild(executor.call);
 
         // Rebuild execution is deferred to a microtask.
         expect(executor.calls, 0);
 
-        final initial = manager.startInitial(executor.call);
-        final refresh = manager.refresh(executor.call);
+        final Future<void> initial = manager.startInitial(executor.call);
+        final Future<void> refresh = manager.refresh(executor.call);
 
-        final token = await _within(executor.started[0].future);
+        final int token = await _within(executor.started[0].future);
 
         expect(executor.calls, 1);
         expect(executor.reasons, [AsyncBuildReason.rebuild]);
@@ -185,18 +185,18 @@ void main() {
       test(
         'starts a new operation once the previous one has completed',
         () async {
-          final manager = AsyncBuildManager();
-          final executor = _ControlledExecutor(2);
+          final AsyncBuildManager manager = AsyncBuildManager();
+          final _ControlledExecutor executor = _ControlledExecutor(2);
 
           _registerCleanup(manager, executor);
 
-          final first = manager.startInitial(executor.call);
-          final firstToken = await _within(executor.started[0].future);
+          final Future<void> first = manager.startInitial(executor.call);
+          final int firstToken = await _within(executor.started[0].future);
           executor.release(0);
           await _within(first);
 
-          final second = manager.startInitial(executor.call);
-          final secondToken = await _within(executor.started[1].future);
+          final Future<void> second = manager.startInitial(executor.call);
+          final int secondToken = await _within(executor.started[1].future);
           executor.release(1);
           await _within(second);
 
@@ -210,10 +210,10 @@ void main() {
       );
 
       test('does not start an initial operation when its invalidator disposes the manager', () async {
-        final manager = AsyncBuildManager();
+        final AsyncBuildManager manager = AsyncBuildManager();
         addTearDown(manager.dispose);
 
-        var executionCount = 0;
+        int executionCount = 0;
 
         // Simulate disposal between the initial lifecycle check and start.
         manager.bindOperationInvalidator(manager.dispose);
@@ -229,13 +229,15 @@ void main() {
       test(
         'propagates an error when an operation completed before invalidation',
         () async {
-          final manager = AsyncBuildManager();
+          final AsyncBuildManager manager = AsyncBuildManager();
           addTearDown(manager.dispose);
 
-          final completer = Completer<void>();
-          final error = StateError('Build failed');
+          final Completer<void> completer = Completer<void>();
+          final StateError error = StateError('Build failed');
 
-          final waiting = manager.startInitial((_, _) => completer.future);
+          final Future<void> waiting = manager.startInitial(
+            (_, _) => completer.future,
+          );
 
           completer.completeError(error, StackTrace.current);
 
@@ -248,16 +250,16 @@ void main() {
       );
       test('disposal releases active and pending waiters and prevents '
           'scheduled work from starting', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        final initial = manager.startInitial(executor.call);
-        final token = await _within(executor.started[0].future);
+        final Future<void> initial = manager.startInitial(executor.call);
+        final int token = await _within(executor.started[0].future);
 
         // The replacement is pending; its scheduled microtask has not run yet.
-        final pending = manager.rebuild(executor.call);
+        final Future<void> pending = manager.rebuild(executor.call);
 
         manager.dispose();
 
@@ -288,16 +290,16 @@ void main() {
       test(
         'defers execution to a microtask and uses the rebuild reason',
         () async {
-          final manager = AsyncBuildManager();
-          final executor = _ControlledExecutor(1);
+          final AsyncBuildManager manager = AsyncBuildManager();
+          final _ControlledExecutor executor = _ControlledExecutor(1);
 
           _registerCleanup(manager, executor);
 
-          final rebuild = manager.rebuild(executor.call);
+          final Future<void> rebuild = manager.rebuild(executor.call);
 
           expect(executor.calls, 0);
 
-          final token = await _within(executor.started[0].future);
+          final int token = await _within(executor.started[0].future);
 
           expect(executor.reasons, [AsyncBuildReason.rebuild]);
           expect(manager.isCurrent(token), isTrue);
@@ -309,25 +311,25 @@ void main() {
 
       test('coalesces pending rebuilds and joins the same operation from '
           'initial and refresh requests', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        var invalidations = 0;
+        int invalidations = 0;
         manager.bindOperationInvalidator(() => invalidations++);
 
-        final first = manager.rebuild(executor.call);
-        final second = manager.rebuild(executor.call);
-        final third = manager.rebuild(executor.call);
+        final Future<void> first = manager.rebuild(executor.call);
+        final Future<void> second = manager.rebuild(executor.call);
+        final Future<void> third = manager.rebuild(executor.call);
 
         // Rebuild execution is deferred to a microtask.
         expect(executor.calls, 0);
 
-        final initial = manager.startInitial(executor.call);
-        final refresh = manager.refresh(executor.call);
+        final Future<void> initial = manager.startInitial(executor.call);
+        final Future<void> refresh = manager.refresh(executor.call);
 
-        final token = await _within(executor.started[0].future);
+        final int token = await _within(executor.started[0].future);
 
         expect(executor.calls, 1);
         expect(executor.reasons, [AsyncBuildReason.rebuild]);
@@ -349,27 +351,27 @@ void main() {
 
       test('all waiters follow successive replacements without waiting for '
           'outdated work to finish', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(3);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(3);
 
         _registerCleanup(manager, executor);
 
-        final initial = manager.startInitial(executor.call);
-        final initialToken = await _within(executor.started[0].future);
+        final Future<void> initial = manager.startInitial(executor.call);
+        final int initialToken = await _within(executor.started[0].future);
 
         // Refresh joins the active initial operation.
-        final refresh = manager.refresh(executor.call);
+        final Future<void> refresh = manager.refresh(executor.call);
 
         // Build B replaces A.
-        final rebuildB = manager.rebuild(executor.call);
-        final tokenB = await _within(executor.started[1].future);
+        final Future<void> rebuildB = manager.rebuild(executor.call);
+        final int tokenB = await _within(executor.started[1].future);
 
         expect(manager.isCurrent(initialToken), isFalse);
         expect(manager.isCurrent(tokenB), isTrue);
 
         // Build C replaces B before B finishes.
-        final rebuildC = manager.rebuild(executor.call);
-        final tokenC = await _within(executor.started[2].future);
+        final Future<void> rebuildC = manager.rebuild(executor.call);
+        final int tokenC = await _within(executor.started[2].future);
 
         expect(manager.isCurrent(tokenB), isFalse);
         expect(manager.isCurrent(tokenC), isTrue);
@@ -400,15 +402,15 @@ void main() {
       test(
         'obsolete operations settling do not release waiters early',
         () async {
-          for (final obsoleteFails in [false, true]) {
-            final manager = AsyncBuildManager();
-            final executor = _ControlledExecutor(2);
+          for (final bool obsoleteFails in [false, true]) {
+            final AsyncBuildManager manager = AsyncBuildManager();
+            final _ControlledExecutor executor = _ControlledExecutor(2);
 
             _registerCleanup(manager, executor);
 
-            var initialDone = false;
+            bool initialDone = false;
 
-            final initial = manager.startInitial(executor.call);
+            final Future<void> initial = manager.startInitial(executor.call);
 
             // Observe completion without creating an unhandled derived error.
             initial.then<void>(
@@ -418,7 +420,7 @@ void main() {
 
             await _within(executor.started[0].future);
 
-            final rebuild = manager.rebuild(executor.call);
+            final Future<void> rebuild = manager.rebuild(executor.call);
             await _within(executor.started[1].future);
 
             // A is obsolete, while replacement B remains blocked.
@@ -457,15 +459,15 @@ void main() {
       test(
         'ignores an obsolete build failure when its replacement succeeds',
         () async {
-          final manager = AsyncBuildManager();
-          final executor = _ControlledExecutor(2);
+          final AsyncBuildManager manager = AsyncBuildManager();
+          final _ControlledExecutor executor = _ControlledExecutor(2);
 
           _registerCleanup(manager, executor);
 
-          final initial = manager.startInitial(executor.call);
+          final Future<void> initial = manager.startInitial(executor.call);
           await _within(executor.started[0].future);
 
-          final rebuild = manager.rebuild(executor.call);
+          final Future<void> rebuild = manager.rebuild(executor.call);
           await _within(executor.started[1].future);
 
           // A fails after B has replaced it.
@@ -489,30 +491,32 @@ void main() {
 
       test('propagates a current initial failure to all joined callers and '
           'allows a subsequent refresh to recover', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(2);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(2);
 
         _registerCleanup(manager, executor);
 
-        final expectedError = StateError('Initial build failed');
-        final expectedStackTrace = StackTrace.current;
+        final StateError expectedError = StateError('Initial build failed');
+        final StackTrace expectedStackTrace = StackTrace.current;
 
         // Attach the first error handler immediately.
-        final initialFailure = _captureFailure(
+        final Future<_CapturedFailure> initialFailure = _captureFailure(
           manager.startInitial(executor.call),
         );
 
-        final initialToken = await _within(executor.started[0].future);
+        final int initialToken = await _within(executor.started[0].future);
 
         // These callers join the same active initial operation.
-        final secondInitialFailure = _captureFailure(
+        final Future<_CapturedFailure> secondInitialFailure = _captureFailure(
           manager.startInitial(executor.call),
         );
-        final refreshFailure = _captureFailure(manager.refresh(executor.call));
+        final Future<_CapturedFailure> refreshFailure = _captureFailure(
+          manager.refresh(executor.call),
+        );
 
         executor.fail(0, expectedError, expectedStackTrace);
 
-        final failures = await _within(
+        final List<_CapturedFailure> failures = await _within(
           Future.wait<_CapturedFailure>([
             initialFailure,
             secondInitialFailure,
@@ -522,7 +526,7 @@ void main() {
 
         expect(manager.isCurrent(initialToken), isTrue);
 
-        for (final failure in failures) {
+        for (final _CapturedFailure failure in failures) {
           expect(failure.error, same(expectedError));
           expect(failure.stackTrace, same(expectedStackTrace));
         }
@@ -530,8 +534,8 @@ void main() {
         expect(executor.finished[0].isCompleted, isTrue);
 
         // The failed operation must not remain active and block a new refresh.
-        final recovery = manager.refresh(executor.call);
-        final recoveryToken = await _within(executor.started[1].future);
+        final Future<void> recovery = manager.refresh(executor.call);
+        final int recoveryToken = await _within(executor.started[1].future);
 
         expect(executor.calls, 2);
         expect(executor.reasons, [
@@ -549,23 +553,27 @@ void main() {
 
       test('propagates a replacement failure with its original stack trace '
           'without waiting for obsolete work', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(2);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(2);
 
         _registerCleanup(manager, executor);
 
-        final expectedError = StateError('Replacement build failed');
-        final expectedStackTrace = StackTrace.current;
+        final StateError expectedError = StateError('Replacement build failed');
+        final StackTrace expectedStackTrace = StackTrace.current;
 
-        final initialFailure = _captureFailure(
+        final Future<_CapturedFailure> initialFailure = _captureFailure(
           manager.startInitial(executor.call),
         );
 
         await _within(executor.started[0].future);
 
-        final refreshFailure = _captureFailure(manager.refresh(executor.call));
+        final Future<_CapturedFailure> refreshFailure = _captureFailure(
+          manager.refresh(executor.call),
+        );
 
-        final rebuildFailure = _captureFailure(manager.rebuild(executor.call));
+        final Future<_CapturedFailure> rebuildFailure = _captureFailure(
+          manager.rebuild(executor.call),
+        );
 
         await _within(executor.started[1].future);
 
@@ -573,7 +581,7 @@ void main() {
         executor.fail(1, expectedError, expectedStackTrace);
 
         // All three handlers were attached before the replacement failed.
-        final failures = await _within(
+        final List<_CapturedFailure> failures = await _within(
           Future.wait<_CapturedFailure>([
             initialFailure,
             refreshFailure,
@@ -581,7 +589,7 @@ void main() {
           ]),
         );
 
-        for (final failure in failures) {
+        for (final _CapturedFailure failure in failures) {
           expect(failure.error, same(expectedError));
           expect(failure.stackTrace, same(expectedStackTrace));
         }
@@ -597,15 +605,15 @@ void main() {
       test(
         'completes a pending rebuild when its invalidator disposes the manager',
         () async {
-          final manager = AsyncBuildManager();
+          final AsyncBuildManager manager = AsyncBuildManager();
           addTearDown(manager.dispose);
 
-          var executionCount = 0;
+          int executionCount = 0;
 
           // Simulate re-entrant disposal during rebuild invalidation.
           manager.bindOperationInvalidator(manager.dispose);
 
-          final rebuildFuture = manager.rebuild((_, _) async {
+          final Future<void> rebuildFuture = manager.rebuild((_, _) async {
             executionCount++;
           });
 
@@ -619,10 +627,10 @@ void main() {
       );
 
       test('does not start an initial operation when its invalidator disposes the manager', () async {
-        final manager = AsyncBuildManager();
+        final AsyncBuildManager manager = AsyncBuildManager();
         addTearDown(manager.dispose);
 
-        var executionCount = 0;
+        int executionCount = 0;
 
         // Simulate disposal between the initial lifecycle check and start.
         manager.bindOperationInvalidator(manager.dispose);
@@ -638,13 +646,15 @@ void main() {
       test(
         'propagates an error when an operation completed before invalidation',
         () async {
-          final manager = AsyncBuildManager();
+          final AsyncBuildManager manager = AsyncBuildManager();
           addTearDown(manager.dispose);
 
-          final completer = Completer<void>();
-          final error = StateError('Build failed');
+          final Completer<void> completer = Completer<void>();
+          final StateError error = StateError('Build failed');
 
-          final waiting = manager.startInitial((_, _) => completer.future);
+          final Future<void> waiting = manager.startInitial(
+            (_, _) => completer.future,
+          );
 
           completer.completeError(error, StackTrace.current);
 
@@ -657,16 +667,16 @@ void main() {
       );
       test('disposal releases active and pending waiters and prevents '
           'scheduled work from starting', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        final initial = manager.startInitial(executor.call);
-        final token = await _within(executor.started[0].future);
+        final Future<void> initial = manager.startInitial(executor.call);
+        final int token = await _within(executor.started[0].future);
 
         // The replacement is pending; its scheduled microtask has not run yet.
-        final pending = manager.rebuild(executor.call);
+        final Future<void> pending = manager.rebuild(executor.call);
 
         manager.dispose();
 
@@ -695,13 +705,13 @@ void main() {
 
     group('refresh', () {
       test('starts a refresh operation when no work is running', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        final refresh = manager.refresh(executor.call);
-        final token = await _within(executor.started[0].future);
+        final Future<void> refresh = manager.refresh(executor.call);
+        final int token = await _within(executor.started[0].future);
 
         expect(executor.reasons, [AsyncBuildReason.refresh]);
         expect(manager.isCurrent(token), isTrue);
@@ -711,15 +721,15 @@ void main() {
       });
 
       test('joins a running operation instead of starting another', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        final refresh = manager.refresh(executor.call);
+        final Future<void> refresh = manager.refresh(executor.call);
         await _within(executor.started[0].future);
 
-        final joined = manager.refresh(executor.call);
+        final Future<void> joined = manager.refresh(executor.call);
 
         executor.release(0);
         await _withinAll([refresh, joined]);
@@ -728,21 +738,21 @@ void main() {
       });
 
       test('a fresh refresh follows a rebuild that supersedes it', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(2);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(2);
 
         _registerCleanup(manager, executor);
 
         // No work exists, so refresh starts its own operation.
-        final refresh = manager.refresh(executor.call);
-        final refreshToken = await _within(executor.started[0].future);
+        final Future<void> refresh = manager.refresh(executor.call);
+        final int refreshToken = await _within(executor.started[0].future);
 
         expect(executor.reasons, [AsyncBuildReason.refresh]);
         expect(manager.isCurrent(refreshToken), isTrue);
 
         // The rebuild replaces the running refresh.
-        final rebuild = manager.rebuild(executor.call);
-        final rebuildToken = await _within(executor.started[1].future);
+        final Future<void> rebuild = manager.rebuild(executor.call);
+        final int rebuildToken = await _within(executor.started[1].future);
 
         expect(manager.isCurrent(refreshToken), isFalse);
         expect(manager.isCurrent(rebuildToken), isTrue);
@@ -762,30 +772,32 @@ void main() {
 
       test('propagates a current initial failure to all joined callers and '
           'allows a subsequent refresh to recover', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(2);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(2);
 
         _registerCleanup(manager, executor);
 
-        final expectedError = StateError('Initial build failed');
-        final expectedStackTrace = StackTrace.current;
+        final StateError expectedError = StateError('Initial build failed');
+        final StackTrace expectedStackTrace = StackTrace.current;
 
         // Attach the first error handler immediately.
-        final initialFailure = _captureFailure(
+        final Future<_CapturedFailure> initialFailure = _captureFailure(
           manager.startInitial(executor.call),
         );
 
-        final initialToken = await _within(executor.started[0].future);
+        final int initialToken = await _within(executor.started[0].future);
 
         // These callers join the same active initial operation.
-        final secondInitialFailure = _captureFailure(
+        final Future<_CapturedFailure> secondInitialFailure = _captureFailure(
           manager.startInitial(executor.call),
         );
-        final refreshFailure = _captureFailure(manager.refresh(executor.call));
+        final Future<_CapturedFailure> refreshFailure = _captureFailure(
+          manager.refresh(executor.call),
+        );
 
         executor.fail(0, expectedError, expectedStackTrace);
 
-        final failures = await _within(
+        final List<_CapturedFailure> failures = await _within(
           Future.wait<_CapturedFailure>([
             initialFailure,
             secondInitialFailure,
@@ -795,7 +807,7 @@ void main() {
 
         expect(manager.isCurrent(initialToken), isTrue);
 
-        for (final failure in failures) {
+        for (final _CapturedFailure failure in failures) {
           expect(failure.error, same(expectedError));
           expect(failure.stackTrace, same(expectedStackTrace));
         }
@@ -803,8 +815,8 @@ void main() {
         expect(executor.finished[0].isCompleted, isTrue);
 
         // The failed operation must not remain active and block a new refresh.
-        final recovery = manager.refresh(executor.call);
-        final recoveryToken = await _within(executor.started[1].future);
+        final Future<void> recovery = manager.refresh(executor.call);
+        final int recoveryToken = await _within(executor.started[1].future);
 
         expect(executor.calls, 2);
         expect(executor.reasons, [
@@ -823,13 +835,13 @@ void main() {
 
     group('invalidate', () {
       test('releases waiting callers without an error', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        final initial = manager.startInitial(executor.call);
-        final token = await _within(executor.started[0].future);
+        final Future<void> initial = manager.startInitial(executor.call);
+        final int token = await _within(executor.started[0].future);
 
         manager.invalidate();
 
@@ -840,12 +852,12 @@ void main() {
       });
 
       test('ignores a failure of work it has invalidated', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        final initial = manager.startInitial(executor.call);
+        final Future<void> initial = manager.startInitial(executor.call);
         await _within(executor.started[0].future);
 
         manager.invalidate();
@@ -860,13 +872,13 @@ void main() {
       });
 
       test('can be called repeatedly while work is running', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        final initial = manager.startInitial(executor.call);
-        final token = await _within(executor.started[0].future);
+        final Future<void> initial = manager.startInitial(executor.call);
+        final int token = await _within(executor.started[0].future);
 
         manager
           ..invalidate()
@@ -878,12 +890,12 @@ void main() {
       });
 
       test('cancels a pending rebuild before it starts', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        final rebuild = manager.rebuild(executor.call);
+        final Future<void> rebuild = manager.rebuild(executor.call);
 
         manager.invalidate();
 
@@ -894,10 +906,10 @@ void main() {
       });
 
       test('invokes the operation invalidator', () {
-        final manager = AsyncBuildManager();
+        final AsyncBuildManager manager = AsyncBuildManager();
         addTearDown(manager.dispose);
 
-        var invalidations = 0;
+        int invalidations = 0;
         manager
           ..bindOperationInvalidator(() => invalidations++)
           ..invalidate();
@@ -906,19 +918,19 @@ void main() {
       });
 
       test('allows new work to start afterwards', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(2);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(2);
 
         _registerCleanup(manager, executor);
 
-        final initial = manager.startInitial(executor.call);
+        final Future<void> initial = manager.startInitial(executor.call);
         await _within(executor.started[0].future);
 
         manager.invalidate();
         await _within(initial);
 
-        final refresh = manager.refresh(executor.call);
-        final token = await _within(executor.started[1].future);
+        final Future<void> refresh = manager.refresh(executor.call);
+        final int token = await _within(executor.started[1].future);
 
         expect(executor.reasons.last, AsyncBuildReason.refresh);
         expect(manager.isCurrent(token), isTrue);
@@ -930,13 +942,15 @@ void main() {
       test(
         'propagates an error when an operation completed before invalidation',
         () async {
-          final manager = AsyncBuildManager();
+          final AsyncBuildManager manager = AsyncBuildManager();
           addTearDown(manager.dispose);
 
-          final completer = Completer<void>();
-          final error = StateError('Build failed');
+          final Completer<void> completer = Completer<void>();
+          final StateError error = StateError('Build failed');
 
-          final waiting = manager.startInitial((_, _) => completer.future);
+          final Future<void> waiting = manager.startInitial(
+            (_, _) => completer.future,
+          );
 
           completer.completeError(error, StackTrace.current);
 
@@ -949,16 +963,16 @@ void main() {
       );
       test('disposal releases active and pending waiters and prevents '
           'scheduled work from starting', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        final initial = manager.startInitial(executor.call);
-        final token = await _within(executor.started[0].future);
+        final Future<void> initial = manager.startInitial(executor.call);
+        final int token = await _within(executor.started[0].future);
 
         // The replacement is pending; its scheduled microtask has not run yet.
-        final pending = manager.rebuild(executor.call);
+        final Future<void> pending = manager.rebuild(executor.call);
 
         manager.dispose();
 
@@ -985,9 +999,9 @@ void main() {
       });
 
       test('does nothing after disposal', () {
-        final manager = AsyncBuildManager();
+        final AsyncBuildManager manager = AsyncBuildManager();
 
-        var invalidations = 0;
+        int invalidations = 0;
         manager
           ..bindOperationInvalidator(() => invalidations++)
           ..dispose()
@@ -1000,29 +1014,29 @@ void main() {
     group('bindOperationInvalidator', () {
       test('invokes the currently registered invalidator for each accepted '
           'request and permits rebinding', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(3);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(3);
 
         _registerCleanup(manager, executor);
 
-        var firstInvalidatorCalls = 0;
-        var secondInvalidatorCalls = 0;
+        int firstInvalidatorCalls = 0;
+        int secondInvalidatorCalls = 0;
 
         manager.bindOperationInvalidator(() => firstInvalidatorCalls++);
 
-        final initial = manager.startInitial(executor.call);
+        final Future<void> initial = manager.startInitial(executor.call);
         await _within(executor.started[0].future);
         executor.release(0);
         await _within(initial);
 
         manager.bindOperationInvalidator(() => secondInvalidatorCalls++);
 
-        final refresh = manager.refresh(executor.call);
+        final Future<void> refresh = manager.refresh(executor.call);
         await _within(executor.started[1].future);
         executor.release(1);
         await _within(refresh);
 
-        final rebuild = manager.rebuild(executor.call);
+        final Future<void> rebuild = manager.rebuild(executor.call);
         await _within(executor.started[2].future);
         executor.release(2);
         await _within(rebuild);
@@ -1035,16 +1049,16 @@ void main() {
     group('dispose', () {
       test('disposal releases active and pending waiters and prevents '
           'scheduled work from starting', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        final initial = manager.startInitial(executor.call);
-        final token = await _within(executor.started[0].future);
+        final Future<void> initial = manager.startInitial(executor.call);
+        final int token = await _within(executor.started[0].future);
 
         // The replacement is pending; its scheduled microtask has not run yet.
-        final pending = manager.rebuild(executor.call);
+        final Future<void> pending = manager.rebuild(executor.call);
 
         manager.dispose();
 
@@ -1071,15 +1085,15 @@ void main() {
       });
 
       test('disposal releases callers waiting on a replacement', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(2);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(2);
 
         _registerCleanup(manager, executor);
 
-        final initial = manager.startInitial(executor.call);
+        final Future<void> initial = manager.startInitial(executor.call);
         await _within(executor.started[0].future);
 
-        final rebuild = manager.rebuild(executor.call);
+        final Future<void> rebuild = manager.rebuild(executor.call);
         await _within(executor.started[1].future);
 
         // Allow the initial waiter to process the supersession and follow B.
@@ -1099,12 +1113,12 @@ void main() {
 
       test('suppresses a late executor failure after disposal has already '
           'completed its operation', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        final operation = manager.startInitial(executor.call);
+        final Future<void> operation = manager.startInitial(executor.call);
 
         await _within(executor.started[0].future);
 
@@ -1129,13 +1143,13 @@ void main() {
       });
 
       test('makes every token outdated', () async {
-        final manager = AsyncBuildManager();
-        final executor = _ControlledExecutor(1);
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
 
         _registerCleanup(manager, executor);
 
-        final initial = manager.startInitial(executor.call);
-        final token = await _within(executor.started[0].future);
+        final Future<void> initial = manager.startInitial(executor.call);
+        final int token = await _within(executor.started[0].future);
 
         manager.dispose();
         await _within(initial);
@@ -1145,7 +1159,7 @@ void main() {
       });
 
       test('can be called more than once', () {
-        final manager = AsyncBuildManager()..dispose();
+        final AsyncBuildManager manager = AsyncBuildManager()..dispose();
 
         expect(manager.dispose, returnsNormally);
       });

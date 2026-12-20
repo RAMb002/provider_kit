@@ -14,7 +14,7 @@ final class ControlledBuilds<T> {
   Completer<T> get last => calls.last;
 
   Future<T> call() {
-    final completer = Completer<T>();
+    final Completer<T> completer = Completer<T>();
     calls.add(completer);
     return completer.future;
   }

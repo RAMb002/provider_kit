@@ -1,13 +1,16 @@
 import 'dart:async';
 
+import 'package:meta/meta.dart';
 import 'package:state_core/state_core.dart' show GenerationGuard;
 
 /// Why a build operation was started.
+@internal
 enum AsyncBuildReason { initial, refresh, rebuild }
 
 /// Coordinates asynchronous build operations and generation tracking.
 ///
 /// State transitions and error handling remain the task's responsibility.
+@internal
 final class AsyncBuildManager {
   final GenerationGuard _generationGuard = GenerationGuard();
 
@@ -42,23 +45,29 @@ final class AsyncBuildManager {
     return !_disposed && _generationGuard.isCurrent(token);
   }
 
+  /// Completes when the generation of [token] becomes outdated.
+  Future<void> whenOutdated(int token) => _generationGuard.whenOutdated(token);
+
   /// Starts the initial operation unless current work already represents it.
   Future<void> startInitial(AsyncBuildExecutor execute) {
     if (_disposed) return Future<void>.value();
 
-    final pending = _pendingRebuild;
+    final _AsyncBuildOperation? pending = _pendingRebuild;
     if (pending != null) {
       return _waitForLatestOperation(pending);
     }
 
-    final active = _activeOperation;
+    final _AsyncBuildOperation? active = _activeOperation;
     if (active != null && _isCurrentOperation(active)) {
       return _waitForLatestOperation(active);
     }
 
     _invalidateOperations();
 
-    final operation = _startNewOperation(AsyncBuildReason.initial, execute);
+    final _AsyncBuildOperation operation = _startNewOperation(
+      AsyncBuildReason.initial,
+      execute,
+    );
 
     return _waitForLatestOperation(operation);
   }
@@ -79,8 +88,8 @@ final class AsyncBuildManager {
 
     _invalidateOperations();
 
-    final token = _generationGuard.next();
-    final pending = _pendingRebuild;
+    final int token = _generationGuard.next();
+    final _AsyncBuildOperation? pending = _pendingRebuild;
 
     if (pending != null) {
       // Reuse the pending operation, but make it represent the latest request.
@@ -92,7 +101,7 @@ final class AsyncBuildManager {
       return _waitForLatestOperation(pending);
     }
 
-    final operation = _AsyncBuildOperation(
+    final _AsyncBuildOperation operation = _AsyncBuildOperation(
       token: token,
       reason: AsyncBuildReason.rebuild,
     );
@@ -134,12 +143,12 @@ final class AsyncBuildManager {
     _generationGuard.next();
 
     // Cancel any rebuild that has not started yet.
-    final pending = _pendingRebuild;
+    final _AsyncBuildOperation? pending = _pendingRebuild;
     _pendingRebuild = null;
     pending?.invalidate();
 
     // Invalidate running operations and release their waiting callers.
-    for (final operation in _runningOperations.toList()) {
+    for (final _AsyncBuildOperation operation in _runningOperations.toList()) {
       operation.invalidate();
     }
 
@@ -166,8 +175,8 @@ final class AsyncBuildManager {
 
       if (_disposed || operation.isInvalidated) return;
 
-      final wasReplaced = operation.isSuperseded;
-      final hasFinished = operation.hasExecutionCompleted;
+      final bool wasReplaced = operation.isSuperseded;
+      final bool hasFinished = operation.hasExecutionCompleted;
 
       // Follow the newer build when this one was replaced.
       // Also follow it when this operation is outdated but hasn't finished.
@@ -236,14 +245,14 @@ final class AsyncBuildManager {
 
     _invalidateOperations();
 
-    final pending = _pendingRebuild;
+    final _AsyncBuildOperation? pending = _pendingRebuild;
 
     if (pending != null) {
       await _waitForLatestOperation(pending);
       return;
     }
 
-    final active = _activeOperation;
+    final _AsyncBuildOperation? active = _activeOperation;
 
     if (active != null && _isCurrentOperation(active)) {
       await _waitForLatestOperation(active);
@@ -251,7 +260,10 @@ final class AsyncBuildManager {
     }
 
     // No valid operation is running or pending: refresh starts fresh work.
-    final operation = _startNewOperation(AsyncBuildReason.refresh, execute);
+    final _AsyncBuildOperation operation = _startNewOperation(
+      AsyncBuildReason.refresh,
+      execute,
+    );
 
     await _waitForLatestOperation(operation);
   }
@@ -260,7 +272,7 @@ final class AsyncBuildManager {
     AsyncBuildReason reason,
     AsyncBuildExecutor execute,
   ) {
-    final operation = _AsyncBuildOperation(
+    final _AsyncBuildOperation operation = _AsyncBuildOperation(
       token: _generationGuard.next(),
       reason: reason,
     );
@@ -278,7 +290,7 @@ final class AsyncBuildManager {
   /// Signals running operations that no longer belong to the current
   /// generation so their waiting callers can follow the replacement.
   void _supersedeOutdatedRunningOperations() {
-    for (final operation in _runningOperations.toList()) {
+    for (final _AsyncBuildOperation operation in _runningOperations.toList()) {
       if (!_isCurrentOperation(operation)) {
         operation.markSuperseded();
       }
@@ -304,7 +316,7 @@ final class AsyncBuildManager {
     _AsyncBuildOperation operation,
     AsyncBuildExecutor execute,
   ) async {
-    final token = operation.token;
+    final int token = operation.token;
 
     try {
       await execute(token, operation.reason);
@@ -337,7 +349,7 @@ final class AsyncBuildManager {
 
     // Release callers awaiting running operations. The underlying asynchronous
     // work may continue, but its results are no longer valid.
-    for (final operation in _runningOperations.toList()) {
+    for (final _AsyncBuildOperation operation in _runningOperations.toList()) {
       operation.complete();
     }
 
@@ -347,6 +359,8 @@ final class AsyncBuildManager {
   }
 }
 
+/// Runs one build operation identified by [token], started for [reason].
+@internal
 typedef AsyncBuildExecutor = Future<void> Function(
   int token,
   AsyncBuildReason reason,

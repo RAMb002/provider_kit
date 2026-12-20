@@ -1,5 +1,6 @@
 import 'package:async_state/src/state/async_state_callbacks.dart';
 import 'package:async_state/src/state/async_state_configuration.dart';
+import 'package:async_state/src/state/internal/combine_async_states.dart';
 import 'package:state_core/state_core.dart';
 
 /// {@template async_state.async_state}
@@ -26,11 +27,11 @@ import 'package:state_core/state_core.dart';
 /// their partial variants:
 ///
 /// ```dart
-/// final text = switch (state) {
+/// final String text = switch (state) {
 ///   AsyncInitial() => 'Initial',
 ///   AsyncLoading() => 'Loading',
-///   AsyncData(:final data) => 'Data: $data',
-///   AsyncError(:final errorInfo) => errorInfo.message,
+///   AsyncData(:final List<Product> data) => '${data.length} products',
+///   AsyncError(:final ErrorInfo errorInfo) => errorInfo.message,
 /// };
 /// ```
 /// {@endtemplate}
@@ -48,7 +49,7 @@ sealed class AsyncState<T> {
   /// ### Example
   ///
   /// ```dart
-  /// final text = state.when(
+  /// final String text = state.when(
   ///   initialState: () => 'Initial',
   ///   loadingState: (message, progress) => 'Loading',
   ///   dataState: (data) => 'Data: $data',
@@ -176,7 +177,7 @@ sealed class AsyncState<T> {
   /// ### Example
   ///
   /// ```dart
-  /// final text = state.map(
+  /// final String text = state.map(
   ///   initialState: (_) => 'Initial',
   ///   loadingState: (state) => 'Loading: ${state.message}',
   ///   dataState: (state) => 'Data: ${state.data}',
@@ -212,7 +213,7 @@ sealed class AsyncState<T> {
   /// ### Example
   ///
   /// ```dart
-  /// final text = state.maybeMap(
+  /// final String text = state.maybeMap(
   ///   dataState: (state) => 'Data: ${state.data}',
   ///   errorState: (state) => state.errorInfo.message,
   ///   orElse: () => 'Please wait',
@@ -290,16 +291,16 @@ sealed class AsyncState<T> {
   /// This is useful when the current state may not contain data.
   ///
   /// ```dart
-  /// final value = state.dataOrNull;
-  /// if (value != null) {
-  ///   // Use value.
+  /// final List<Product>? products = state.dataOrNull;
+  /// if (products != null) {
+  ///   // Use products.
   /// }
   /// ```
   ///
   /// When [T] is nullable, `null` is also returned for an [AsyncData] holding
   /// `null`. Use [isData] to tell the two apart.
   T? get dataOrNull => switch (this) {
-    AsyncData<T>(:final data) => data,
+    AsyncData<T>(:final T data) => data,
     _ => null,
   };
 
@@ -311,13 +312,57 @@ sealed class AsyncState<T> {
   /// [AsyncError].
   ///
   /// ```dart
-  /// final value = state.data;
+  /// final List<Product> products = state.data;
   /// ```
   T get data {
     throw StateError(
       'Data is only available when the current state is an AsyncData. '
       'Current state: $runtimeType.',
     );
+  }
+
+  /// Transforms the data of this state with [transform], and keeps every other
+  /// state as it is.
+  ///
+  /// Use it to derive a state from another one, such as a filtered or sorted
+  /// list, without storing a second copy:
+  ///
+  /// ```dart
+  /// final AsyncState<List<Product>> inStock = productsState.mapData(
+  ///   (List<Product> products) =>
+  ///       products.where((Product product) => product.inStock).toList(),
+  /// );
+  /// ```
+  ///
+  /// The derived state is:
+  ///
+  /// - [AsyncInitial] when this state is initial.
+  /// - [AsyncLoading] with the same message and progress when this state is
+  ///   loading.
+  /// - [AsyncError] with the same error, error information, and
+  ///   [AsyncError.onRetry] when this state is an error.
+  /// - [AsyncData] with the value returned by [transform] when this state has
+  ///   data.
+  ///
+  /// [transform] is called only when this state has data. If it throws, the
+  /// derived state is an [AsyncError] with that error and no
+  /// [AsyncError.onRetry]. Its error information comes from the mapper
+  /// configured through [configureAsyncState].
+  ///
+  /// This state is not changed, and nothing is stored. Map again whenever
+  /// this state changes, for example in a getter.
+  ///
+  /// Mapping equal states gives equal results, provided [transform] returns
+  /// equal values. A transform that builds a new list each time gives results
+  /// that never compare equal, because lists compare by identity.
+  ///
+  /// Unlike [map], which turns the state into any value, [mapData] transforms
+  /// only the data and returns another [AsyncState].
+  AsyncState<R> mapData<R>(R Function(T data) transform) {
+    // A single state follows the same rules as combining states.
+    final List<AsyncState<T>> states = <AsyncState<T>>[this];
+
+    return combineAsyncStates<R>(states, () => transform(data));
   }
 }
 
@@ -450,7 +495,7 @@ final class AsyncError<T> extends AsyncState<T> {
   /// Called when the failed operation should be retried, when available.
   ///
   /// Error states published by tasks retry through the task's `refresh`.
-  final void Function()? onRetry;
+  final RetryCallback? onRetry;
 
   /// The message provided by [errorInfo].
   ///

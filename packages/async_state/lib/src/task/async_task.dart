@@ -1,11 +1,15 @@
 import 'dart:async';
 
 import 'package:async_state/src/state/async_state.dart';
+import 'package:async_state/src/task/async_operations.dart';
+import 'package:async_state/src/task/async_task_token.dart';
 import 'package:async_state/src/task/internal/async_build_manager.dart';
 import 'package:state_core/state_core.dart' show GenerationGuard;
 import 'package:meta/meta.dart';
 
 part 'future_task.dart';
+part 'internal/async_task_engine.dart';
+part 'internal/async_task_engine_token.dart';
 part 'stream_task.dart';
 
 /// {@template async_state.async_task.intro}
@@ -19,6 +23,9 @@ part 'stream_task.dart';
 /// such as refreshing or disposing several tasks together.
 /// {@endtemplate}
 ///
+/// To let other code reload a task without being able to publish states or
+/// dispose it, expose the task as [AsyncOperations].
+///
 /// ### Implementing AsyncTask
 ///
 /// [FutureTask] and [StreamTask] provide the complete build behavior and
@@ -26,7 +33,7 @@ part 'stream_task.dart';
 ///
 /// Implement [AsyncTask] directly only when a type must be usable wherever
 /// a task is accepted without being a [FutureTask] or [StreamTask], such as
-/// a test double or an object that coordinates several tasks:
+/// a test double:
 ///
 /// ```dart
 /// final class FakeTask<T> implements AsyncTask<T> {
@@ -40,7 +47,8 @@ part 'stream_task.dart';
 /// ```
 ///
 /// Implementations are expected to follow the contract documented on each
-/// member.
+/// member. To reload several tasks together, implement [AsyncOperations]
+/// instead.
 ///
 /// {@template async_state.async_task.ownership}
 /// ### Ownership
@@ -99,10 +107,10 @@ part 'stream_task.dart';
 /// a widget's `initState`, so it starts reliably:
 ///
 /// ```dart
-/// final productsTask = FutureTask<List<Product>>(
+/// final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
 ///   build: repository.fetchProducts,
 ///   getState: () => state,
-///   setState: (next) => state = next,
+///   setState: (AsyncState<List<Product>> next) => state = next,
 /// );
 ///
 /// await productsTask.refresh();
@@ -190,40 +198,42 @@ part 'stream_task.dart';
 /// Errors from outdated operations are ignored, while errors from the latest
 /// relevant operation can be propagated to the caller.
 ///
-/// Refreshing or rebuilding invalidates previously captured staleness checks.
-/// These checks prevent outdated asynchronous work from continuing to act on
-/// the current state, but do not cancel the underlying work automatically.
+/// Refreshing or rebuilding makes previously captured tokens outdated. See
+/// [token].
 /// {@endtemplate}
 ///
-/// {@template async_state.async_task.check_staleness}
-/// ### Protect other asynchronous operations
+/// {@template async_state.async_task.outdated_work}
+/// ### Outdated work
 ///
-/// States published by the task itself, and through [publish] from within
-/// `build`, are already protected against outdated builds. For other
-/// asynchronous work that updates the same state,
-/// use [checkStaleness] to detect when a refresh, rebuild, explicit build
-/// invalidation, or disposal has made the operation outdated:
+/// Results, events, and states published through [publish] from an outdated
+/// build are already ignored. Outdated work still runs to the end, though.
+///
+/// Inside `build`, pass [whenOutdated] to work that can be cancelled, such as
+/// a network request, so it stops as soon as the build is outdated:
+///
+/// ```dart
+/// build: () => repository.fetchProducts(cancelled: productsTask.whenOutdated),
+/// ```
+///
+/// For asynchronous work outside `build` that updates the same state, such as
+/// loading the next page, capture a [token] first and check it after each
+/// `await`:
 ///
 /// ```dart
 /// Future<void> loadNextPage() async {
-///   final isStale = productsTask.checkStaleness();
+///   final AsyncTaskToken token = productsTask.token();
 ///
-///   final products = await repository.fetchNextPage();
+///   final List<Product> products = await repository.fetchNextPage(
+///     cancelled: token.whenOutdated,
+///   );
 ///
-///   if (isStale()) return;
+///   if (token.isOutdated) return;
 ///
-///   state = AsyncData([...state.data, ...products]);
+///   state = AsyncData<List<Product>>(<Product>[...state.data, ...products]);
 /// }
 /// ```
-///
-/// Check the staleness callback after asynchronous gaps before continuing work
-/// or updating state. This doesn't cancel an in-flight request; it lets you
-/// stop subsequent work when the operation becomes outdated.
-///
-/// The staleness check becomes invalid when the task is refreshed, rebuilt,
-/// explicitly invalidated, or disposed.
 /// {@endtemplate}
-abstract interface class AsyncTask<T> {
+abstract interface class AsyncTask<T> implements AsyncOperations {
   /// Whether [dispose] has been called.
   bool get isDisposed;
 
@@ -244,8 +254,8 @@ abstract interface class AsyncTask<T> {
   ///
   /// Subclasses of [FutureTask] and [StreamTask] can override this method to
   /// customize refreshing, for example to show [AsyncLoading] instead of
-  /// preserving existing data. Overrides must call `super.refresh()`. [AsyncError.onRetry] also goes
-  /// through the override.
+  /// preserving existing data. Overrides must call `super.refresh()`.
+  /// [AsyncError.onRetry] also goes through the override.
   ///
   /// ```dart
   /// @override
@@ -254,6 +264,7 @@ abstract interface class AsyncTask<T> {
   ///   return super.refresh();
   /// }
   /// ```
+  @override
   Future<void> refresh();
 
   /// Schedules a rebuild using the latest inputs.
@@ -274,6 +285,7 @@ abstract interface class AsyncTask<T> {
   /// and stack trace.
   ///
   /// Calling this method after [dispose] has no effect.
+  @override
   Future<void> rebuild();
 
   /// Invalidates the current build without starting a replacement.
@@ -289,6 +301,7 @@ abstract interface class AsyncTask<T> {
   /// required.
   ///
   /// Unlike [rebuild], this method does not schedule another build.
+  @override
   void invalidate();
 
   /// Publishes [next] through the owner's `setState`, protected against
@@ -307,7 +320,7 @@ abstract interface class AsyncTask<T> {
   ///
   /// ```dart
   /// build: () async {
-  ///   final cached = await cache.readProducts();
+  ///   final List<Product>? cached = await cache.readProducts();
   ///
   ///   if (cached != null) {
   ///     productsTask.publish(AsyncData<List<Product>>(cached));
@@ -321,33 +334,51 @@ abstract interface class AsyncTask<T> {
   /// not protected against outdated builds.
   void publish(AsyncState<T> next);
 
-  /// Returns a callback that checks whether an asynchronous operation
-  /// has become outdated.
+  /// Completes when the running build becomes outdated: after a rebuild, an
+  /// invalidation, or disposal.
   ///
-  /// Capture the callback before starting work and check it after each
-  /// `await`, before continuing work or updating state.
+  /// Pass it to work that can be cancelled, such as a network request, so the
+  /// work stops as soon as its result would be ignored:
   ///
-  /// A refresh, rebuild, invalidation, or disposal can invalidate the
-  /// captured operation. This does not cancel in-flight asynchronous work.
+  /// ```dart
+  /// build: () => repository.fetchProducts(cancelled: productsTask.whenOutdated),
+  /// ```
   ///
-  /// States published from within `build` through [publish] are already
-  /// protected and do not need this check.
+  /// A [refresh] that joins the running build does not make it outdated,
+  /// because its result is still the one that will be published.
   ///
-  /// Example:
+  /// Completes right away when the build is already outdated, and never
+  /// completes while it stays current. It never completes with an error.
+  ///
+  /// Only available inside `build`, including after `await`. Throws a
+  /// [StateError] elsewhere; use [token] for work outside `build`.
+  Future<void> get whenOutdated;
+
+  /// Captures the task's current work, for asynchronous work outside `build`
+  /// that updates the same state.
+  ///
+  /// The returned token becomes outdated after a refresh, rebuild,
+  /// invalidation, or disposal:
   ///
   /// ```dart
   /// Future<void> loadNextPage() async {
-  ///   final isStale = productsTask.checkStaleness();
+  ///   final AsyncTaskToken token = productsTask.token();
   ///
-  ///   final products = await repository.fetchNextPage();
+  ///   final List<Product> products = await repository.fetchNextPage(
+  ///     cancelled: token.whenOutdated,
+  ///   );
   ///
-  ///   if (isStale()) return;
+  ///   if (token.isOutdated) return;
   ///
-  ///   state = AsyncData([...state.data, ...products]);
+  ///   state = AsyncData<List<Product>>(<Product>[...state.data, ...products]);
   /// }
   /// ```
+  ///
+  /// Capture the token before the work starts, and check it after each
+  /// `await`. States published from within `build` through [publish] are
+  /// already protected and don't need a token.
   @useResult
-  bool Function() checkStaleness();
+  AsyncTaskToken token();
 
   /// Permanently stops this task.
   ///
@@ -363,224 +394,4 @@ abstract interface class AsyncTask<T> {
   /// Subclasses of [FutureTask] and [StreamTask] that override this method
   /// to release their own resources must call `super.dispose()`.
   void dispose();
-}
-
-/// The engine shared by [FutureTask] and [StreamTask].
-///
-/// It coordinates builds through an [AsyncBuildManager], applies the state
-/// rules and error policy, and protects publications against outdated builds.
-sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
-  _AsyncTaskEngine({
-    required this._getState,
-    required this._setState,
-    this._onError,
-    this._loadingMessage,
-    bool startInitialBuild = true,
-  }) {
-    _buildManager.bindOperationInvalidator(_stalenessGuard.invalidate);
-
-    if (startInitialBuild) scheduleMicrotask(_activate);
-  }
-
-  final AsyncState<T> Function() _getState;
-  final void Function(AsyncState<T> next) _setState;
-  final void Function(Object error, StackTrace stackTrace)? _onError;
-  final String? _loadingMessage;
-
-  final AsyncBuildManager _buildManager = AsyncBuildManager();
-
-  /// Tracks the validity of staleness checks captured outside a build.
-  final GenerationGuard _stalenessGuard = GenerationGuard();
-
-  /// A unique Zone key carrying the generation token of a running build.
-  final Object _buildZoneKey = Object();
-
-  bool _isDisposed = false;
-
-  @override
-  bool get isDisposed => _isDisposed;
-
-  @override
-  @mustCallSuper
-  Future<void> refresh() {
-    if (_isDisposed) return Future<void>.value();
-
-    final operation = _buildManager.refresh(_execute);
-
-    // Also support callers that intentionally do not await refresh.
-    operation.ignore();
-
-    return operation;
-  }
-
-  @override
-  @nonVirtual
-  Future<void> rebuild() {
-    final operation = _buildManager.rebuild(_execute);
-
-    // Callers may await the original future to observe its error.
-    operation.ignore();
-
-    return operation;
-  }
-
-  @override
-  @nonVirtual
-  void invalidate() {
-    if (_isDisposed) return;
-
-    _buildManager.invalidate();
-    _releaseBuildResources();
-  }
-
-  @override
-  @nonVirtual
-  void publish(AsyncState<T> next) {
-    if (_isDisposed || _isInOutdatedBuild()) return;
-
-    _callOwner(() => _setState(next));
-  }
-
-  @override
-  @nonVirtual
-  @useResult
-  bool Function() checkStaleness() {
-    final generation = _stalenessGuard.currentGenerationToken;
-    return () => _isDisposed || !_stalenessGuard.isCurrent(generation);
-  }
-
-  @override
-  @mustCallSuper
-  void dispose() {
-    if (_isDisposed) return;
-
-    _isDisposed = true;
-    _buildManager.dispose();
-
-    // Keep the existing staleness guard and invalidate it during disposal.
-    _stalenessGuard.invalidate();
-
-    _releaseBuildResources();
-  }
-
-  /// Starts the initial build unless the task was disposed first.
-  void _activate() {
-    if (_isDisposed) return;
-
-    _buildManager.startInitial(_execute).ignore();
-  }
-
-  /// Implements the lifecycle specific to a Future- or Stream-based task.
-  Future<void> _execute(int token, AsyncBuildReason reason);
-
-  /// Releases resources owned by the current build when it is invalidated
-  /// or the task is disposed.
-  void _releaseBuildResources() {}
-
-  /// Whether [token] still belongs to the active build generation.
-  bool _isCurrent(int token) => !_isDisposed && _buildManager.isCurrent(token);
-
-  /// Runs [body] as part of the build for [token].
-  ///
-  /// The token follows the body's asynchronous execution, so [publish]
-  /// calls made inside it, including after `await`, are checked against
-  /// this build.
-  R _runInBuild<R>(int token, R Function() body) {
-    return runZoned(body, zoneValues: {_buildZoneKey: token});
-  }
-
-  /// Whether the current code runs inside a build that is no longer current.
-  bool _isInOutdatedBuild() {
-    final token = Zone.current[_buildZoneKey];
-    return token is int && !_isCurrent(token);
-  }
-
-  /// Calls owner code outside any build, so owner callbacks never inherit
-  /// the generation of the originating build.
-  void _callOwner(void Function() body) {
-    runZoned(body, zoneValues: {_buildZoneKey: null});
-  }
-
-  /// Publishes [next] through the owner while [token] is current.
-  void _publish(int token, AsyncState<T> next) {
-    if (_isCurrent(token)) _callOwner(() => _setState(next));
-  }
-
-  /// Applies the default loading-state policy before executing a build.
-  void _prepareBuild(int token, AsyncBuildReason reason) {
-    final currentState = _getState();
-
-    // Initial builds and refreshes preserve existing data.
-    final preserveData =
-        reason != AsyncBuildReason.rebuild && currentState.isData;
-
-    // Preserve a custom loading state supplied by the owner.
-    final preserveInitialLoading =
-        reason == AsyncBuildReason.initial && currentState.isLoading;
-
-    if (preserveData || preserveInitialLoading) return;
-
-    final loadingState = AsyncLoading<T>(_loadingMessage);
-
-    if (currentState != loadingState) _publish(token, loadingState);
-  }
-
-  /// Applies the default error policy to a failure of the build for [token].
-  ///
-  /// Existing data or an existing error is preserved. Without either, the
-  /// failure is published as [AsyncError]. The failure is always passed to
-  /// `onError`.
-  void _handleFailure(int token, Object error, StackTrace stackTrace) {
-    if (!_isCurrent(token)) return;
-
-    final currentState = _getState();
-
-    if (!currentState.isData && !currentState.isError) {
-      _publish(token, AsyncError<T>(error, stackTrace, onRetry: _retry));
-    }
-
-    if (_isDisposed) return;
-    _notifyError(token, error, stackTrace);
-  }
-
-  /// Applies the default error policy, then rethrows the failure so an
-  /// explicitly awaited refresh or rebuild can receive it.
-  void _handleBuildFailure(int token, Object error, StackTrace stackTrace) {
-    _handleFailure(token, error, stackTrace);
-
-    // The owner and onError can synchronously trigger another operation.
-    if (!_isCurrent(token)) return;
-
-    Error.throwWithStackTrace(error, stackTrace);
-  }
-
-  /// The default [AsyncError.onRetry] callback.
-  ///
-  /// A method tear-off, so error states published by the same task compare
-  /// equal.
-  void _retry() => refresh().ignore();
-
-  /// Calls `onError` in the context of the failing build, so states it
-  /// publishes through [publish] are ignored once that build is outdated.
-  void _notifyError(int token, Object error, StackTrace stackTrace) {
-    final onError = _onError;
-    if (onError == null) return;
-
-    _runInBuild(token, () {
-      try {
-        onError(error, stackTrace);
-      } catch (callbackError, callbackStackTrace) {
-        Zone.current.handleUncaughtError(callbackError, callbackStackTrace);
-      }
-    });
-  }
-}
-
-/// The error thrown when a task has neither a `build` callback nor an
-/// overridden `build` method.
-UnimplementedError _missingBuild(Type taskType) {
-  return UnimplementedError(
-    '$taskType has no build: pass `build` to the constructor or override '
-    'the build method.',
-  );
 }

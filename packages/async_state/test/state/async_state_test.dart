@@ -2,16 +2,25 @@ import 'package:async_state/async_state.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final error = StateError('Request failed.');
-  final stackTrace = StackTrace.current;
+  final StateError error = StateError('Request failed.');
+  final StackTrace stackTrace = StackTrace.current;
   void retry() {}
 
-  const initial = AsyncInitial<int>();
-  const loading = AsyncLoading<int>('Loading items.', 0.5);
-  const data = AsyncData<int>(42);
-  final failure = AsyncError<int>(error, stackTrace, onRetry: retry);
+  const AsyncInitial<int> initial = AsyncInitial<int>();
+  const AsyncLoading<int> loading = AsyncLoading<int>('Loading items.', 0.5);
+  const AsyncData<int> data = AsyncData<int>(42);
+  final AsyncError<int> failure = AsyncError<int>(
+    error,
+    stackTrace,
+    onRetry: retry,
+  );
 
-  final states = <AsyncState<int>>[initial, loading, data, failure];
+  final List<AsyncState<int>> states = <AsyncState<int>>[
+    initial,
+    loading,
+    data,
+    failure,
+  ];
 
   group('AsyncInitial', () {
     test('instances of the same type are equal', () {
@@ -35,7 +44,7 @@ void main() {
       });
 
       test('message and progress default to null', () {
-        const state = AsyncLoading<int>();
+        const AsyncLoading<int> state = AsyncLoading<int>();
 
         expect(state.message, isNull);
         expect(state.progress, isNull);
@@ -44,8 +53,8 @@ void main() {
 
     group('equality', () {
       test('instances with equal values are equal', () {
-        const first = AsyncLoading<int>('Loading.', 0.5);
-        const second = AsyncLoading<int>('Loading.', 0.5);
+        const AsyncLoading<int> first = AsyncLoading<int>('Loading.', 0.5);
+        const AsyncLoading<int> second = AsyncLoading<int>('Loading.', 0.5);
 
         expect(first, second);
         expect(first.hashCode, second.hashCode);
@@ -81,14 +90,14 @@ void main() {
       });
 
       test('represents an empty collection as data', () {
-        const state = AsyncData<List<int>>([]);
+        const AsyncData<List<int>> state = AsyncData<List<int>>([]);
 
         expect(state.isData, isTrue);
         expect(state.data, isEmpty);
       });
 
       test('represents null as data for nullable types', () {
-        const state = AsyncData<int?>(null);
+        const AsyncData<int?> state = AsyncData<int?>(null);
 
         expect(state.isData, isTrue);
         expect(state.data, isNull);
@@ -109,7 +118,7 @@ void main() {
       });
 
       test('uses the equality of the data', () {
-        final items = [1, 2];
+        final List<int> items = [1, 2];
 
         expect(AsyncData<List<int>>(items), AsyncData<List<int>>(items));
         expect(
@@ -127,22 +136,26 @@ void main() {
   group('AsyncError', () {
     group('construction', () {
       test('stores the original error and stack trace', () {
-        final state = AsyncError<int>(error, stackTrace);
+        final AsyncError<int> state = AsyncError<int>(error, stackTrace);
 
         expect(state.error, same(error));
         expect(state.stackTrace, same(stackTrace));
       });
 
       test('generates error information when none is provided', () {
-        final state = AsyncError<int>(error, stackTrace);
+        final AsyncError<int> state = AsyncError<int>(error, stackTrace);
 
         expect(state.errorInfo, ErrorInfo(message: error.toString()));
       });
 
       test('uses explicitly provided error information', () {
-        const info = ErrorInfo(message: 'Mapped.', code: 'mapped');
+        const ErrorInfo info = ErrorInfo(message: 'Mapped.', code: 'mapped');
 
-        final state = AsyncError<int>(error, stackTrace, errorInfo: info);
+        final AsyncError<int> state = AsyncError<int>(
+          error,
+          stackTrace,
+          errorInfo: info,
+        );
 
         expect(state.errorInfo, same(info));
       });
@@ -156,9 +169,13 @@ void main() {
       });
 
       test('message returns the error information message', () {
-        const info = ErrorInfo(message: 'Mapped.');
+        const ErrorInfo info = ErrorInfo(message: 'Mapped.');
 
-        final state = AsyncError<int>(error, stackTrace, errorInfo: info);
+        final AsyncError<int> state = AsyncError<int>(
+          error,
+          stackTrace,
+          errorInfo: info,
+        );
 
         expect(state.message, 'Mapped.');
       });
@@ -166,8 +183,16 @@ void main() {
 
     group('equality', () {
       test('instances with equal fields are equal', () {
-        final first = AsyncError<int>(error, stackTrace, onRetry: retry);
-        final second = AsyncError<int>(error, stackTrace, onRetry: retry);
+        final AsyncError<int> first = AsyncError<int>(
+          error,
+          stackTrace,
+          onRetry: retry,
+        );
+        final AsyncError<int> second = AsyncError<int>(
+          error,
+          stackTrace,
+          onRetry: retry,
+        );
 
         expect(first, second);
         expect(first.hashCode, second.hashCode);
@@ -210,9 +235,9 @@ void main() {
 
     group('toString', () {
       test('includes the error details', () {
-        const info = ErrorInfo(message: 'Mapped.', code: 'mapped');
+        const ErrorInfo info = ErrorInfo(message: 'Mapped.', code: 'mapped');
 
-        final state = AsyncError<int>(
+        final AsyncError<int> state = AsyncError<int>(
           error,
           StackTrace.empty,
           errorInfo: info,
@@ -238,8 +263,8 @@ void main() {
   group('AsyncState', () {
     group('equality across variants', () {
       test('states of different variants are not equal', () {
-        for (final first in states) {
-          for (final second in states) {
+        for (final AsyncState<int> first in states) {
+          for (final AsyncState<int> second in states) {
             if (identical(first, second)) continue;
 
             expect(first, isNot(second));
@@ -262,9 +287,10 @@ void main() {
       test('matches each variant and destructures its fields', () {
         String describe(AsyncState<int> state) => switch (state) {
           AsyncInitial() => 'initial',
-          AsyncLoading(:final message) => 'loading $message',
-          AsyncData(:final data) => 'data $data',
-          AsyncError(:final errorInfo) => 'error ${errorInfo.message}',
+          AsyncLoading(:final String? message) => 'loading $message',
+          AsyncData(:final int data) => 'data $data',
+          AsyncError(:final ErrorInfo errorInfo) =>
+            'error ${errorInfo.message}',
         };
 
         expect(states.map(describe), [
@@ -279,9 +305,15 @@ void main() {
     group('when', () {
       String describe(AsyncState<int> state) => state.when(
         initialState: () => 'initial',
-        loadingState: (message, progress) => 'loading $message $progress',
-        dataState: (data) => 'data $data',
-        errorState: (errorInfo, error, stackTrace, onRetry) => 'error',
+        loadingState: (String? message, double? progress) =>
+            'loading $message $progress',
+        dataState: (int data) => 'data $data',
+        errorState: (
+          ErrorInfo errorInfo,
+          Object error,
+          StackTrace stackTrace,
+          RetryCallback? onRetry,
+        ) => 'error',
       );
 
       test('invokes the callback of each state', () {
@@ -300,9 +332,15 @@ void main() {
           initialState: () => fail('Unexpected initial state.'),
           loadingState: (_, _) => fail('Unexpected loading state.'),
           dataState: (_) => fail('Unexpected data state.'),
-          errorState: (errorInfo, error, stackTrace, onRetry) {
-            received = [errorInfo, error, stackTrace, onRetry];
-          },
+          errorState:
+              (
+                ErrorInfo errorInfo,
+                Object error,
+                StackTrace stackTrace,
+                RetryCallback? onRetry,
+              ) {
+                received = [errorInfo, error, stackTrace, onRetry];
+              },
         );
 
         expect(received, [
@@ -314,9 +352,10 @@ void main() {
       });
 
       test('passes null loading values as provided', () {
-        final result = const AsyncLoading<int>().when(
+        final String result = const AsyncLoading<int>().when(
           initialState: () => 'initial',
-          loadingState: (message, progress) => '$message $progress',
+          loadingState: (String? message, double? progress) =>
+              '$message $progress',
           dataState: (_) => 'data',
           errorState: (_, _, _, _) => 'error',
         );
@@ -327,13 +366,18 @@ void main() {
 
     group('maybeWhen', () {
       test('invokes the matching callback when provided', () {
-        final results = states.map(
-          (state) => state.maybeWhen(
+        final Iterable<String> results = states.map(
+          (AsyncState<int> state) => state.maybeWhen(
             initialState: () => 'initial',
-            loadingState: (message, progress) => 'loading $progress',
-            dataState: (data) => 'data $data',
-            errorState: (errorInfo, error, stackTrace, onRetry) =>
-                'error ${identical(onRetry, retry)}',
+            loadingState: (String? message, double? progress) =>
+                'loading $progress',
+            dataState: (int data) => 'data $data',
+            errorState: (
+              ErrorInfo errorInfo,
+              Object error,
+              StackTrace stackTrace,
+              RetryCallback? onRetry,
+            ) => 'error ${identical(onRetry, retry)}',
             orElse: () => 'else',
           ),
         );
@@ -342,17 +386,22 @@ void main() {
       });
 
       test('invokes orElse for every state without a callback', () {
-        final results = states.map(
-          (state) => state.maybeWhen(orElse: () => 'else'),
+        final Iterable<String> results = states.map(
+          (AsyncState<int> state) => state.maybeWhen(orElse: () => 'else'),
         );
 
         expect(results, ['else', 'else', 'else', 'else']);
       });
 
       test('invokes orElse only for states without a callback', () {
-        final results = states.map(
-          (state) => state.maybeWhen(
-            errorState: (errorInfo, error, stackTrace, onRetry) => 'error',
+        final Iterable<String> results = states.map(
+          (AsyncState<int> state) => state.maybeWhen(
+            errorState: (
+              ErrorInfo errorInfo,
+              Object error,
+              StackTrace stackTrace,
+              RetryCallback? onRetry,
+            ) => 'error',
             orElse: () => 'else',
           ),
         );
@@ -361,7 +410,7 @@ void main() {
       });
 
       test('returns a null result from a matching callback', () {
-        final result = data.maybeWhen<String?>(
+        final String? result = data.maybeWhen<String?>(
           dataState: (_) => null,
           orElse: () => 'else',
         );
@@ -372,13 +421,18 @@ void main() {
 
     group('whenOrNull', () {
       test('invokes the matching callback when provided', () {
-        final results = states.map(
-          (state) => state.whenOrNull(
+        final Iterable<String?> results = states.map(
+          (AsyncState<int> state) => state.whenOrNull(
             initialState: () => 'initial',
-            loadingState: (message, progress) => 'loading $message',
-            dataState: (data) => 'data $data',
-            errorState: (errorInfo, error, stackTrace, onRetry) =>
-                'error ${errorInfo.message}',
+            loadingState: (String? message, double? progress) =>
+                'loading $message',
+            dataState: (int data) => 'data $data',
+            errorState: (
+              ErrorInfo errorInfo,
+              Object error,
+              StackTrace stackTrace,
+              RetryCallback? onRetry,
+            ) => 'error ${errorInfo.message}',
           ),
         );
 
@@ -391,23 +445,21 @@ void main() {
       });
 
       test('returns null for every state without a callback', () {
-        expect(states.map((state) => state.whenOrNull<String>()), [
-          null,
-          null,
-          null,
-          null,
-        ]);
+        expect(
+          states.map((AsyncState<int> state) => state.whenOrNull<String>()),
+          [null, null, null, null],
+        );
       });
     });
 
     group('map', () {
       test('passes each complete state to its mapper', () {
-        final results = states.map(
-          (state) => state.map<AsyncState<int>>(
-            initialState: (state) => state,
-            loadingState: (state) => state,
-            dataState: (state) => state,
-            errorState: (state) => state,
+        final Iterable<AsyncState<int>> results = states.map(
+          (AsyncState<int> state) => state.map<AsyncState<int>>(
+            initialState: (AsyncInitial<int> state) => state,
+            loadingState: (AsyncLoading<int> state) => state,
+            dataState: (AsyncData<int> state) => state,
+            errorState: (AsyncError<int> state) => state,
           ),
         );
 
@@ -422,12 +474,12 @@ void main() {
 
     group('maybeMap', () {
       test('passes the complete state to the matching mapper', () {
-        final results = states.map(
-          (state) => state.maybeMap<AsyncState<int>?>(
-            initialState: (state) => state,
-            loadingState: (state) => state,
-            dataState: (state) => state,
-            errorState: (state) => state,
+        final Iterable<AsyncState<int>?> results = states.map(
+          (AsyncState<int> state) => state.maybeMap<AsyncState<int>?>(
+            initialState: (AsyncInitial<int> state) => state,
+            loadingState: (AsyncLoading<int> state) => state,
+            dataState: (AsyncData<int> state) => state,
+            errorState: (AsyncError<int> state) => state,
             orElse: () => null,
           ),
         );
@@ -441,17 +493,17 @@ void main() {
       });
 
       test('invokes orElse for every state without a mapper', () {
-        final results = states.map(
-          (state) => state.maybeMap(orElse: () => 'else'),
+        final Iterable<String> results = states.map(
+          (AsyncState<int> state) => state.maybeMap(orElse: () => 'else'),
         );
 
         expect(results, ['else', 'else', 'else', 'else']);
       });
 
       test('invokes orElse only for states without a mapper', () {
-        final results = states.map(
-          (state) => state.maybeMap(
-            dataState: (state) => 'data ${state.data}',
+        final Iterable<String> results = states.map(
+          (AsyncState<int> state) => state.maybeMap(
+            dataState: (AsyncData<int> state) => 'data ${state.data}',
             orElse: () => 'else',
           ),
         );
@@ -462,12 +514,12 @@ void main() {
 
     group('mapOrNull', () {
       test('passes the complete state to the matching mapper', () {
-        final results = states.map(
-          (state) => state.mapOrNull<AsyncState<int>>(
-            initialState: (state) => state,
-            loadingState: (state) => state,
-            dataState: (state) => state,
-            errorState: (state) => state,
+        final Iterable<AsyncState<int>?> results = states.map(
+          (AsyncState<int> state) => state.mapOrNull<AsyncState<int>>(
+            initialState: (AsyncInitial<int> state) => state,
+            loadingState: (AsyncLoading<int> state) => state,
+            dataState: (AsyncData<int> state) => state,
+            errorState: (AsyncError<int> state) => state,
           ),
         );
 
@@ -480,12 +532,10 @@ void main() {
       });
 
       test('returns null for every state without a mapper', () {
-        expect(states.map((state) => state.mapOrNull<String>()), [
-          null,
-          null,
-          null,
-          null,
-        ]);
+        expect(
+          states.map((AsyncState<int> state) => state.mapOrNull<String>()),
+          [null, null, null, null],
+        );
       });
     });
 
@@ -513,11 +563,14 @@ void main() {
       });
 
       test('returns null for states without data', () {
-        expect([initial, loading, failure].map((state) => state.dataOrNull), [
-          null,
-          null,
-          null,
-        ]);
+        expect(
+          [
+            initial,
+            loading,
+            failure,
+          ].map((AsyncState<int> state) => state.dataOrNull),
+          [null, null, null],
+        );
       });
     });
 
@@ -529,17 +582,135 @@ void main() {
       });
 
       test('throws a StateError naming the current state otherwise', () {
-        for (final state in [initial, loading, failure]) {
+        for (final AsyncState<int> state in [initial, loading, failure]) {
           expect(
             () => state.data,
             throwsA(
               isA<StateError>().having(
-                (error) => error.message,
+                (StateError error) => error.message,
                 'message',
                 contains('Current state: ${state.runtimeType}.'),
               ),
             ),
           );
+        }
+      });
+    });
+
+    group('mapData', () {
+      String describe(int value) => 'value $value';
+
+      tearDown(resetAsyncStateForTesting);
+
+      test('transforms the data of AsyncData', () {
+        final AsyncState<String> mapped = data.mapData(describe);
+
+        expect(mapped, const AsyncData<String>('value 42'));
+      });
+
+      test('keeps AsyncInitial', () {
+        final AsyncState<String> mapped = initial.mapData(describe);
+
+        expect(mapped, const AsyncInitial<String>());
+      });
+
+      test('keeps the message and progress of AsyncLoading', () {
+        final AsyncState<String> mapped = loading.mapData(describe);
+
+        expect(mapped, const AsyncLoading<String>('Loading items.', 0.5));
+      });
+
+      test('keeps the error, error information and retry of AsyncError', () {
+        final AsyncState<String> mapped = failure.mapData(describe);
+
+        expect(
+          mapped,
+          isA<AsyncError<String>>()
+              .having((AsyncError<String> e) => e.error, 'error', same(error))
+              .having(
+                (AsyncError<String> e) => e.stackTrace,
+                'stackTrace',
+                same(stackTrace),
+              )
+              .having(
+                (AsyncError<String> e) => e.errorInfo,
+                'errorInfo',
+                failure.errorInfo,
+              )
+              .having(
+                (AsyncError<String> e) => e.onRetry,
+                'onRetry',
+                same(retry),
+              ),
+        );
+      });
+
+      test('calls transform only for AsyncData', () {
+        final List<int> received = <int>[];
+
+        for (final AsyncState<int> state in states) {
+          state.mapData((int value) => received.add(value));
+        }
+
+        expect(received, <int>[42]);
+      });
+
+      test('a failing transform gives an AsyncError without retry', () {
+        final AsyncState<String> mapped = data.mapData(
+          (int value) => throw StateError('Transform failed.'),
+        );
+
+        expect(
+          mapped,
+          isA<AsyncError<String>>()
+              .having(
+                (AsyncError<String> e) => e.error,
+                'error',
+                isA<StateError>(),
+              )
+              .having((AsyncError<String> e) => e.onRetry, 'onRetry', isNull),
+        );
+      });
+
+      test('a failing transform uses the configured error mapper', () {
+        configureAsyncState(
+          errorInfoMapper: (Object error, StackTrace stackTrace) =>
+              const ErrorInfo(message: 'Mapped.'),
+        );
+
+        final AsyncState<String> mapped = data.mapData(
+          (int value) => throw StateError('Transform failed.'),
+        );
+
+        expect(
+          mapped,
+          isA<AsyncError<String>>().having(
+            (AsyncError<String> e) => e.message,
+            'message',
+            'Mapped.',
+          ),
+        );
+      });
+
+      test('leaves the original data unchanged', () {
+        const AsyncData<List<int>> numbers = AsyncData<List<int>>(<int>[
+          1,
+          2,
+          3,
+        ]);
+
+        final AsyncState<List<int>> odd = numbers.mapData(
+          (List<int> values) =>
+              values.where((int value) => value.isOdd).toList(),
+        );
+
+        expect(odd.data, <int>[1, 3]);
+        expect(numbers.data, <int>[1, 2, 3]);
+      });
+
+      test('mapping equal states gives equal results', () {
+        for (final AsyncState<int> state in states) {
+          expect(state.mapData(describe), state.mapData(describe));
         }
       });
     });

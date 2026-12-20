@@ -21,6 +21,11 @@ typedef LoadingStateCallback<R> = R Function(String? message, double? progress);
 /// {@endtemplate}
 typedef DataStateCallback<T, R> = R Function(T data);
 
+/// Retries the work that failed.
+///
+/// Used by [AsyncError.onRetry].
+typedef RetryCallback = void Function();
+
 /// {@template async_state.error_state_callback}
 /// A callback invoked for the [AsyncError] state.
 ///
@@ -33,7 +38,7 @@ typedef ErrorStateCallback<R> = R Function(
   ErrorInfo errorInfo,
   Object error,
   StackTrace stackTrace,
-  void Function()? onRetry,
+  RetryCallback? onRetry,
 );
 
 /// {@template async_state.initial_state_mapper}

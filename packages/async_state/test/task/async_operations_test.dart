@@ -1,0 +1,309 @@
+import 'dart:async';
+
+import 'package:async_state/async_state.dart';
+import 'package:test/test.dart';
+
+import '../support/controlled_builds.dart';
+import '../support/test_error.dart';
+import '../support/test_owner.dart';
+
+/// Tests [AsyncOperations.combine].
+void main() {
+  group('AsyncOperations.combine', () {
+    late List<String> calls;
+
+    /// Creates operations named [name] that record their calls in [calls].
+    _ControlledOperations operations(String name) {
+      return _ControlledOperations(name, calls);
+    }
+
+    /// Whether [future] has completed, after pending microtasks have run.
+    Future<bool> hasCompleted(Future<void> future) async {
+      bool completed = false;
+      future.then<void>(
+        (void _) => completed = true,
+        onError: (Object _) => completed = true,
+      );
+      await pumpEventQueue();
+      return completed;
+    }
+
+    setUp(() => calls = <String>[]);
+
+    for (final _Method method in _Method.values) {
+      group(method.name, () {
+        test('starts every operation together, in order', () {
+          final _ControlledOperations a = operations('a');
+          final _ControlledOperations b = operations('b');
+          final AsyncOperations combined = AsyncOperations.combine(
+            <AsyncOperations>[a, b],
+          );
+
+          method.call(combined).ignore();
+
+          expect(calls, <String>['a.${method.name}', 'b.${method.name}']);
+        });
+
+        test('completes only after every operation completes', () async {
+          final _ControlledOperations a = operations('a');
+          final _ControlledOperations b = operations('b');
+          final Future<void> result = method.call(
+            AsyncOperations.combine(<AsyncOperations>[a, b]),
+          );
+
+          a.complete();
+          expect(await hasCompleted(result), isFalse);
+
+          b.complete();
+          expect(await hasCompleted(result), isTrue);
+        });
+
+        test('fails with the first failure in list order', () async {
+          final _ControlledOperations a = operations('a');
+          final _ControlledOperations b = operations('b');
+          final Future<void> result = method.call(
+            AsyncOperations.combine(<AsyncOperations>[a, b]),
+          );
+
+          // The later operation fails first, but the earlier one still wins.
+          b.fail(const TestError('b'));
+          a.fail(const TestError('a'));
+
+          await expectLater(result, throwsA(const TestError('a')));
+        });
+
+        test('keeps the original stack trace of the failure', () async {
+          final _ControlledOperations a = operations('a');
+          final StackTrace stackTrace = StackTrace.current;
+          final Future<void> result = method.call(
+            AsyncOperations.combine(<AsyncOperations>[a]),
+          );
+
+          a.fail(const TestError('a'), stackTrace);
+
+          StackTrace? thrownStackTrace;
+          try {
+            await result;
+          } on TestError catch (_, stackTrace) {
+            thrownStackTrace = stackTrace;
+          }
+          expect(thrownStackTrace, same(stackTrace));
+        });
+
+        test('waits for every operation before failing', () async {
+          final _ControlledOperations a = operations('a');
+          final _ControlledOperations b = operations('b');
+          final Future<void> result = method.call(
+            AsyncOperations.combine(<AsyncOperations>[a, b]),
+          );
+
+          a.fail(const TestError('a'));
+          expect(await hasCompleted(result), isFalse);
+
+          b.complete();
+          await expectLater(result, throwsA(const TestError('a')));
+        });
+
+        test('still starts later operations when one throws at once', () async {
+          final _ControlledOperations a = operations('a')
+            ..throwsAtOnce = const TestError('a');
+          final _ControlledOperations b = operations('b');
+          final Future<void> result = method.call(
+            AsyncOperations.combine(<AsyncOperations>[a, b]),
+          );
+
+          expect(calls, <String>['a.${method.name}', 'b.${method.name}']);
+
+          b.complete();
+          await expectLater(result, throwsA(const TestError('a')));
+        });
+
+        test('completes when the list is empty', () async {
+          await method.call(AsyncOperations.combine(const <AsyncOperations>[]));
+        });
+      });
+    }
+
+    group('invalidate', () {
+      test('invalidates every operation, in order', () {
+        AsyncOperations.combine(<AsyncOperations>[
+          operations('a'),
+          operations('b'),
+        ]).invalidate();
+
+        expect(calls, <String>['a.invalidate', 'b.invalidate']);
+      });
+
+      test('does nothing when the list is empty', () {
+        AsyncOperations.combine(const <AsyncOperations>[]).invalidate();
+
+        expect(calls, isEmpty);
+      });
+    });
+
+    test('copies the operations it combines', () {
+      final List<AsyncOperations> source = <AsyncOperations>[operations('a')];
+      final AsyncOperations combined = AsyncOperations.combine(source);
+
+      source.add(operations('b'));
+      combined.invalidate();
+
+      expect(calls, <String>['a.invalidate']);
+    });
+
+    test('can be combined again', () {
+      final AsyncOperations inner = AsyncOperations.combine(<AsyncOperations>[
+        operations('a'),
+        operations('b'),
+      ]);
+
+      AsyncOperations.combine(<AsyncOperations>[inner, operations('c')])
+          .invalidate();
+
+      expect(calls, <String>['a.invalidate', 'b.invalidate', 'c.invalidate']);
+    });
+
+    group('with tasks', () {
+      late TestOwner<int> firstOwner;
+      late TestOwner<String> secondOwner;
+      late ControlledBuilds<int> firstBuilds;
+      late ControlledBuilds<String> secondBuilds;
+      late FutureTask<int> firstTask;
+      late FutureTask<String> secondTask;
+      late AsyncOperations combined;
+
+      setUp(() async {
+        firstOwner = TestOwner<int>(const AsyncLoading<int>());
+        secondOwner = TestOwner<String>(const AsyncLoading<String>());
+        firstBuilds = ControlledBuilds<int>();
+        secondBuilds = ControlledBuilds<String>();
+
+        firstTask = FutureTask<int>(
+          build: firstBuilds.call,
+          getState: firstOwner.getState,
+          setState: firstOwner.setState,
+        );
+        secondTask = FutureTask<String>(
+          build: secondBuilds.call,
+          getState: secondOwner.getState,
+          setState: secondOwner.setState,
+        );
+        combined = AsyncOperations.combine(<AsyncOperations>[
+          firstTask,
+          secondTask,
+        ]);
+
+        await pumpEventQueue();
+        firstBuilds.last.complete(1);
+        secondBuilds.last.complete('a');
+        await pumpEventQueue();
+      });
+
+      tearDown(() {
+        firstTask.dispose();
+        secondTask.dispose();
+      });
+
+      test('refresh reloads every task', () async {
+        final Future<void> refresh = combined.refresh();
+        await pumpEventQueue();
+
+        firstBuilds.last.complete(2);
+        secondBuilds.last.complete('b');
+        await refresh;
+
+        expect(firstOwner.state, const AsyncData<int>(2));
+        expect(secondOwner.state, const AsyncData<String>('b'));
+      });
+
+      test('rebuild reloads every task from a loading state', () async {
+        final Future<void> rebuild = combined.rebuild();
+        await pumpEventQueue();
+
+        expect(firstOwner.state, const AsyncLoading<int>());
+        expect(secondOwner.state, const AsyncLoading<String>());
+
+        firstBuilds.last.complete(2);
+        secondBuilds.last.complete('b');
+        await rebuild;
+
+        expect(firstOwner.state, const AsyncData<int>(2));
+        expect(secondOwner.state, const AsyncData<String>('b'));
+      });
+
+      test('invalidate ignores every running build', () async {
+        final Future<void> refresh = combined.refresh();
+        await pumpEventQueue();
+
+        combined.invalidate();
+        firstBuilds.last.complete(2);
+        secondBuilds.last.complete('b');
+        await refresh;
+
+        expect(firstOwner.state, const AsyncData<int>(1));
+        expect(secondOwner.state, const AsyncData<String>('a'));
+      });
+
+      test('a failed refresh keeps the data of every task', () async {
+        final Future<void> refresh = combined.refresh();
+        await pumpEventQueue();
+
+        firstBuilds.last.completeError(const TestError('first'));
+        secondBuilds.last.complete('b');
+
+        await expectLater(refresh, throwsA(const TestError('first')));
+        expect(firstOwner.state, const AsyncData<int>(1));
+        expect(secondOwner.state, const AsyncData<String>('b'));
+      });
+    });
+  });
+}
+
+/// The combined methods that return a future.
+enum _Method {
+  refresh,
+  rebuild;
+
+  Future<void> call(AsyncOperations operations) {
+    return switch (this) {
+      _Method.refresh => operations.refresh(),
+      _Method.rebuild => operations.rebuild(),
+    };
+  }
+}
+
+/// Operations whose futures the test completes manually.
+final class _ControlledOperations implements AsyncOperations {
+  _ControlledOperations(this._name, this._calls);
+
+  final String _name;
+  final List<String> _calls;
+  final Completer<void> _completer = Completer<void>();
+
+  /// When set, the next call throws this error before returning a future.
+  Object? throwsAtOnce;
+
+  void complete() => _completer.complete();
+
+  void fail(Object error, [StackTrace? stackTrace]) {
+    _completer.completeError(error, stackTrace);
+  }
+
+  @override
+  Future<void> refresh() => _start('refresh');
+
+  @override
+  Future<void> rebuild() => _start('rebuild');
+
+  @override
+  void invalidate() => _calls.add('$_name.invalidate');
+
+  Future<void> _start(String method) {
+    _calls.add('$_name.$method');
+
+    final Object? error = throwsAtOnce;
+    if (error != null) throw error;
+
+    return _completer.future;
+  }
+}

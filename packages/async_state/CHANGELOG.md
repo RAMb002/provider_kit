@@ -3,4 +3,15 @@
 - Add `AsyncState` with `AsyncInitial`, `AsyncLoading`, `AsyncData` and
   `AsyncError`.
 - Add `configureAsyncState` for global error mapping.
+- Add `RetryCallback`, the type of `AsyncError.onRetry`.
+- Add `AsyncState.mapData` to derive a state by transforming its data.
 - Add `FutureTask` and `StreamTask`, and their common `AsyncTask` interface.
+- Add `AsyncTask.whenOutdated` to cancel work in `build`, such as a network
+  request, once the build becomes outdated.
+- Add `AsyncTask.token` and `AsyncTaskToken` to detect and cancel outdated
+  work outside `build`.
+- Add `combine` and `combineInto` to combine a record of two to ten
+  `AsyncState`s, or a list of them, into one.
+- Add `AsyncOperations`, the `refresh`, `rebuild`, and `invalidate`
+  interface implemented by every `AsyncTask`, and `AsyncOperations.combine`
+  to reload several of them together.

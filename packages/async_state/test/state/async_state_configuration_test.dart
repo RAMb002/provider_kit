@@ -6,8 +6,8 @@ import 'package:async_state/src/state/async_state_configuration.dart'
 import 'package:test/test.dart';
 
 void main() {
-  final error = StateError('Request failed.');
-  final stackTrace = StackTrace.current;
+  final StateError error = StateError('Request failed.');
+  final StackTrace stackTrace = StackTrace.current;
 
   tearDown(resetAsyncStateForTesting);
 
@@ -45,7 +45,7 @@ void main() {
       StackTrace? receivedStackTrace;
 
       configureAsyncState(
-        errorInfoMapper: (error, stackTrace) {
+        errorInfoMapper: (Object error, StackTrace stackTrace) {
           receivedError = error;
           receivedStackTrace = stackTrace;
           return const ErrorInfo(message: 'Mapped.');
@@ -70,8 +70,8 @@ void main() {
     });
 
     test('does not call the mapper for explicit error information', () {
-      var calls = 0;
-      const info = ErrorInfo(message: 'Explicit.');
+      int calls = 0;
+      const ErrorInfo info = ErrorInfo(message: 'Explicit.');
 
       configureAsyncState(
         errorInfoMapper: (_, _) {
@@ -80,14 +80,18 @@ void main() {
         },
       );
 
-      final state = AsyncError<int>(error, stackTrace, errorInfo: info);
+      final AsyncError<int> state = AsyncError<int>(
+        error,
+        stackTrace,
+        errorInfo: info,
+      );
 
       expect(state.errorInfo, same(info));
       expect(calls, 0);
     });
 
     test('does not change existing error states', () {
-      final before = AsyncError<int>(error, stackTrace);
+      final AsyncError<int> before = AsyncError<int>(error, stackTrace);
 
       configureAsyncState(
         errorInfoMapper: (_, _) => const ErrorInfo(message: 'Mapped.'),
@@ -103,7 +107,7 @@ void main() {
         configureAsyncState,
         throwsA(
           isA<StateError>().having(
-            (error) => error.message,
+            (StateError error) => error.message,
             'message',
             'Async state has already been configured.',
           ),
@@ -159,14 +163,14 @@ void main() {
     });
 
     test('falls back to the error string and reports a failing mapper', () {
-      final reported = <Object>[];
-      final mapperError = Exception('Mapper failed.');
+      final List<Object> reported = <Object>[];
+      final Exception mapperError = Exception('Mapper failed.');
 
       configureAsyncState(errorInfoMapper: (_, _) => throw mapperError);
 
-      final info = runZonedGuarded(
+      final ErrorInfo? info = runZonedGuarded(
         () => resolveAsyncErrorInfo(error, stackTrace),
-        (error, _) => reported.add(error),
+        (Object error, _) => reported.add(error),
       );
 
       expect(info, ErrorInfo(message: error.toString()));
@@ -174,15 +178,15 @@ void main() {
     });
 
     test('a failing mapper still produces an error state', () {
-      final reported = <Object>[];
+      final List<Object> reported = <Object>[];
 
       configureAsyncState(
         errorInfoMapper: (_, _) => throw Exception('Mapper failed.'),
       );
 
-      final state = runZonedGuarded(
+      final AsyncError<int>? state = runZonedGuarded(
         () => AsyncError<int>(error, stackTrace),
-        (error, _) => reported.add(error),
+        (Object error, _) => reported.add(error),
       );
 
       expect(state?.errorInfo, ErrorInfo(message: error.toString()));

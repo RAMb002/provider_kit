@@ -29,12 +29,20 @@ void main() {
       build: build ?? builds.call,
       getState: owner.getState,
       setState: owner.setState,
-      onError: onError ?? (error, _) => reportedErrors.add(error),
+      onError: onError ?? (Object error, _) => reportedErrors.add(error),
       loadingMessage: loadingMessage,
       startInitialBuild: startInitialBuild,
     );
     createdTasks.add(task);
     return task;
+  }
+
+  /// Whether [signal] has completed, after pending microtasks have run.
+  Future<bool> hasCompleted(Future<void> signal) async {
+    bool completed = false;
+    signal.then((void _) => completed = true);
+    await pumpEventQueue();
+    return completed;
   }
 
   /// Creates a task whose initial build has completed with [value].
@@ -49,13 +57,13 @@ void main() {
   setUp(() {
     owner = TestOwner<int>();
     builds = ControlledBuilds<int>();
-    reportedErrors = [];
-    createdTasks = [];
+    reportedErrors = <Object>[];
+    createdTasks = <AsyncTask<Object?>>[];
   });
 
   tearDown(() {
     resetAsyncStateForTesting();
-    for (final created in createdTasks) {
+    for (final AsyncTask<Object?> created in createdTasks) {
       created.dispose();
     }
   });
@@ -63,8 +71,8 @@ void main() {
   group('AsyncTask', () {
     group('interface', () {
       test('FutureTask and StreamTask are AsyncTasks', () {
-        final future = createTask(startInitialBuild: false);
-        final stream = StreamTask<int>(
+        final FutureTask<int> future = createTask(startInitialBuild: false);
+        final StreamTask<int> stream = StreamTask<int>(
           build: Stream<int>.empty,
           getState: owner.getState,
           setState: owner.setState,
@@ -76,22 +84,65 @@ void main() {
       });
 
       test('can be implemented and used wherever a task is accepted', () async {
-        final fake = _FakeTask<int>();
-        final tasks = <AsyncTask<int>>[
+        final _FakeTask<int> fake = _FakeTask<int>();
+        final List<AsyncTask<int>> tasks = <AsyncTask<int>>[
           fake,
           createTask(startInitialBuild: false),
         ];
 
-        final refreshes = [for (final task in tasks) task.refresh()];
+        final List<Future<void>> refreshes = <Future<void>>[
+          for (final AsyncTask<int> task in tasks) task.refresh(),
+        ];
         builds.last.complete(1);
         await Future.wait(refreshes);
 
-        for (final task in tasks) {
+        for (final AsyncTask<int> task in tasks) {
           task.dispose();
         }
 
         expect(fake.refreshCount, 1);
         expect(fake.isDisposed, isTrue);
+      });
+
+      group('as AsyncOperations', () {
+        late AsyncOperations operations;
+
+        setUp(() async {
+          await createLoadedTask(1);
+          operations = task;
+        });
+
+        test('refresh reloads the data', () async {
+          final Future<void> refresh = operations.refresh();
+          await pumpEventQueue();
+          builds.last.complete(2);
+          await refresh;
+
+          expect(owner.published, <AsyncData<int>>[const AsyncData<int>(2)]);
+        });
+
+        test('rebuild reloads from a loading state', () async {
+          final Future<void> rebuild = operations.rebuild();
+          await pumpEventQueue();
+          builds.last.complete(2);
+          await rebuild;
+
+          expect(owner.published, <AsyncState<int>>[
+            const AsyncLoading<int>(),
+            const AsyncData<int>(2),
+          ]);
+        });
+
+        test('invalidate ignores the running build', () async {
+          final Future<void> refresh = operations.refresh();
+          await pumpEventQueue();
+          operations.invalidate();
+          await refresh;
+          builds.last.complete(2);
+          await pumpEventQueue();
+
+          expect(owner.published, isEmpty);
+        });
       });
     });
 
@@ -107,7 +158,9 @@ void main() {
           await Future<void>.microtask(() {});
 
           expect(builds.count, 1);
-          expect(owner.published, [const AsyncLoading<int>()]);
+          expect(owner.published, <AsyncLoading<int>>[
+            const AsyncLoading<int>(),
+          ]);
         },
       );
 
@@ -118,7 +171,7 @@ void main() {
         expect(builds.count, 0);
         expect(owner.published, isEmpty);
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         builds.last.complete(1);
         await refresh;
 
@@ -136,7 +189,7 @@ void main() {
 
       test('a rebuild requested before activation runs one build', () async {
         createTask();
-        final rebuild = task.rebuild();
+        final Future<void> rebuild = task.rebuild();
         await pumpEventQueue();
 
         expect(builds.count, 1);
@@ -161,15 +214,15 @@ void main() {
         builds.last.complete(1);
         await pumpEventQueue();
 
-        expect(owner.published, [
+        expect(owner.published, <AsyncState<int>>[
           const AsyncLoading<int>('Loading movies'),
           const AsyncData<int>(1),
         ]);
       });
 
       test('Initial -> Loading -> Error', () async {
-        final error = const TestError('initial');
-        final stackTrace = StackTrace.current;
+        final TestError error = const TestError('initial');
+        final StackTrace stackTrace = StackTrace.current;
 
         createTask();
         await pumpEventQueue();
@@ -179,19 +232,21 @@ void main() {
         expect(owner.published, hasLength(2));
         expect(owner.published.first, const AsyncLoading<int>());
 
-        final state = owner.state as AsyncError<int>;
+        final AsyncError<int> state = owner.state as AsyncError<int>;
         expect(state.error, error);
         expect(state.stackTrace, stackTrace);
         expect(state.errorInfo, ErrorInfo(message: error.toString()));
         expect(state.onRetry, isNotNull);
-        expect(reportedErrors, [error]);
+        expect(reportedErrors, <TestError>[error]);
       });
 
       test('publishes AsyncLoading with the loading message', () async {
         createTask(loadingMessage: 'Loading products.');
         await pumpEventQueue();
 
-        expect(owner.published, [const AsyncLoading<int>('Loading products.')]);
+        expect(owner.published, <AsyncLoading<int>>[
+          const AsyncLoading<int>('Loading products.'),
+        ]);
       });
     });
 
@@ -204,7 +259,7 @@ void main() {
         builds.last.complete(1);
         await pumpEventQueue();
 
-        expect(owner.published, [const AsyncData<int>(1)]);
+        expect(owner.published, <AsyncData<int>>[const AsyncData<int>(1)]);
       });
 
       test('keeps existing data during the initial build', () async {
@@ -218,7 +273,7 @@ void main() {
         builds.last.complete(1);
         await pumpEventQueue();
 
-        expect(owner.published, [const AsyncData<int>(1)]);
+        expect(owner.published, <AsyncData<int>>[const AsyncData<int>(1)]);
       });
 
       test('replaces an AsyncError the owner set with AsyncLoading', () async {
@@ -227,20 +282,22 @@ void main() {
         createTask();
         await pumpEventQueue();
 
-        expect(owner.published, [const AsyncLoading<int>()]);
+        expect(owner.published, <AsyncLoading<int>>[const AsyncLoading<int>()]);
       });
 
       test(
         'skips the build when the owner disposes the task on AsyncLoading',
         () async {
-          owner.onPublish = (next) {
+          owner.onPublish = (AsyncState<int> next) {
             if (next is AsyncLoading<int>) task.dispose();
           };
 
           createTask();
           await pumpEventQueue();
 
-          expect(owner.published, [const AsyncLoading<int>()]);
+          expect(owner.published, <AsyncLoading<int>>[
+            const AsyncLoading<int>(),
+          ]);
           expect(builds.count, 0);
         },
       );
@@ -248,8 +305,8 @@ void main() {
       test(
         'a rebuild requested by the owner on AsyncLoading replaces the build',
         () async {
-          var rebuilt = false;
-          owner.onPublish = (next) {
+          bool rebuilt = false;
+          owner.onPublish = (AsyncState<int> next) {
             if (next is AsyncLoading<int> && !rebuilt) {
               rebuilt = true;
               task.rebuild().ignore();
@@ -284,7 +341,7 @@ void main() {
       test('keeps existing data and publishes only the new data', () async {
         await createLoadedTask(1);
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         await pumpEventQueue();
 
         expect(builds.count, 2);
@@ -293,7 +350,7 @@ void main() {
         builds.last.complete(2);
         await refresh;
 
-        expect(owner.published, [const AsyncData<int>(2)]);
+        expect(owner.published, <AsyncData<int>>[const AsyncData<int>(2)]);
       });
 
       test('publishes AsyncLoading when there is no data', () async {
@@ -302,7 +359,7 @@ void main() {
         task.refresh().ignore();
         await pumpEventQueue();
 
-        expect(owner.published, [const AsyncLoading<int>()]);
+        expect(owner.published, <AsyncLoading<int>>[const AsyncLoading<int>()]);
       });
 
       test('replaces an owner AsyncLoading with the default one', () async {
@@ -312,32 +369,36 @@ void main() {
         task.refresh().ignore();
         await pumpEventQueue();
 
-        expect(owner.published, [const AsyncLoading<int>('Default.')]);
+        expect(owner.published, <AsyncLoading<int>>[
+          const AsyncLoading<int>('Default.'),
+        ]);
       });
 
       test('a failure keeps existing data and propagates the error', () async {
         await createLoadedTask(1);
-        final error = const TestError('refresh');
-        final stackTrace = StackTrace.current;
+        final TestError error = const TestError('refresh');
+        final StackTrace stackTrace = StackTrace.current;
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         await pumpEventQueue();
         builds.last.completeError(error, stackTrace);
 
         await expectLater(
           refresh,
-          throwsA(isA<TestError>().having((e) => e.name, 'name', 'refresh')),
+          throwsA(
+            isA<TestError>().having((TestError e) => e.name, 'name', 'refresh'),
+          ),
         );
         expect(owner.state, const AsyncData<int>(1));
         expect(owner.published, isEmpty);
-        expect(reportedErrors, [error]);
+        expect(reportedErrors, <TestError>[error]);
       });
 
       test('propagates the original stack trace', () async {
         await createLoadedTask(1);
-        final stackTrace = StackTrace.current;
+        final StackTrace stackTrace = StackTrace.current;
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         await pumpEventQueue();
         builds.last.completeError(const TestError('x'), stackTrace);
 
@@ -360,10 +421,12 @@ void main() {
           await pumpEventQueue();
           owner.published.clear();
 
-          final refresh = task.refresh();
+          final Future<void> refresh = task.refresh();
           await pumpEventQueue();
 
-          expect(owner.published, [const AsyncLoading<int>()]);
+          expect(owner.published, <AsyncLoading<int>>[
+            const AsyncLoading<int>(),
+          ]);
 
           builds.last.completeError(const TestError('second'));
           await expectLater(refresh, throwsA(isA<TestError>()));
@@ -380,30 +443,14 @@ void main() {
         createTask();
         await pumpEventQueue();
 
-        final first = task.refresh();
-        final second = task.refresh();
+        final Future<void> first = task.refresh();
+        final Future<void> second = task.refresh();
         await pumpEventQueue();
 
         expect(builds.count, 1);
 
         builds.last.complete(1);
-        await Future.wait([first, second]);
-
-        expect(owner.state, const AsyncData<int>(1));
-      });
-
-      test('joins a running build instead of starting another', () async {
-        createTask();
-        await pumpEventQueue();
-
-        final first = task.refresh();
-        final second = task.refresh();
-        await pumpEventQueue();
-
-        expect(builds.count, 1);
-
-        builds.last.complete(1);
-        await Future.wait([first, second]);
+        await Future.wait(<Future<void>>[first, second]);
 
         expect(owner.state, const AsyncData<int>(1));
       });
@@ -418,7 +465,7 @@ void main() {
         owner.state = const AsyncData<int>(5);
         owner.published.clear();
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         await pumpEventQueue();
 
         expect(owner.published, isEmpty);
@@ -426,7 +473,7 @@ void main() {
         builds.last.complete(6);
         await refresh;
 
-        expect(owner.published, [const AsyncData<int>(6)]);
+        expect(owner.published, <AsyncData<int>>[const AsyncData<int>(6)]);
       });
 
       test('an override can show loading before refreshing', () async {
@@ -441,15 +488,15 @@ void main() {
         await pumpEventQueue();
         owner.published.clear();
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         await pumpEventQueue();
 
-        expect(owner.published, [const AsyncLoading<int>()]);
+        expect(owner.published, <AsyncLoading<int>>[const AsyncLoading<int>()]);
 
         builds.last.complete(2);
         await refresh;
 
-        expect(owner.published, [
+        expect(owner.published, <AsyncState<int>>[
           const AsyncLoading<int>(),
           const AsyncData<int>(2),
         ]);
@@ -506,7 +553,7 @@ void main() {
         await pumpEventQueue();
         builds.last.completeError(const TestError('initial'));
         await pumpEventQueue();
-        final first = owner.state as AsyncError<int>;
+        final AsyncError<int> first = owner.state as AsyncError<int>;
 
         task.refresh().ignore();
         await pumpEventQueue();
@@ -517,7 +564,7 @@ void main() {
       });
 
       test('onRetry goes through an overridden refresh', () async {
-        final forced = _ForcedLoadingTask(
+        final _ForcedLoadingTask forced = _ForcedLoadingTask(
           build: builds.call,
           getState: owner.getState,
           setState: owner.setState,
@@ -551,8 +598,8 @@ void main() {
 
     group('rebuild', () {
       test('clears data and builds with the latest inputs', () async {
-        var query = 'a';
-        final queries = <String>[];
+        String query = 'a';
+        final List<String> queries = <String>[];
 
         createTask(
           build: () {
@@ -566,16 +613,16 @@ void main() {
         owner.published.clear();
 
         query = 'b';
-        final rebuild = task.rebuild();
+        final Future<void> rebuild = task.rebuild();
         await pumpEventQueue();
 
-        expect(owner.published, [const AsyncLoading<int>()]);
+        expect(owner.published, <AsyncLoading<int>>[const AsyncLoading<int>()]);
 
         builds.last.complete(2);
         await rebuild;
 
-        expect(queries, ['a', 'b']);
-        expect(owner.published, [
+        expect(queries, <String>['a', 'b']);
+        expect(owner.published, <AsyncState<int>>[
           const AsyncLoading<int>(),
           const AsyncData<int>(2),
         ]);
@@ -588,30 +635,30 @@ void main() {
         task.rebuild().ignore();
         await pumpEventQueue();
 
-        expect(owner.published, [const AsyncLoading<int>()]);
+        expect(owner.published, <AsyncLoading<int>>[const AsyncLoading<int>()]);
       });
 
       test('coalesces requests made before the rebuild starts', () async {
         await createLoadedTask(1);
 
-        final first = task.rebuild();
-        final second = task.rebuild();
-        final third = task.rebuild();
+        final Future<void> first = task.rebuild();
+        final Future<void> second = task.rebuild();
+        final Future<void> third = task.rebuild();
         await pumpEventQueue();
 
         expect(builds.count, 2);
 
         builds.last.complete(2);
-        await Future.wait([first, second, third]);
+        await Future.wait(<Future<void>>[first, second, third]);
 
         expect(owner.state, const AsyncData<int>(2));
       });
 
       test('a failure propagates with its original stack trace', () async {
         await createLoadedTask(1);
-        final stackTrace = StackTrace.current;
+        final StackTrace stackTrace = StackTrace.current;
 
-        final rebuild = task.rebuild();
+        final Future<void> rebuild = task.rebuild();
         await pumpEventQueue();
         builds.last.completeError(const TestError('rebuild'), stackTrace);
 
@@ -638,11 +685,11 @@ void main() {
       test('ignores the result of a replaced build', () async {
         createTask();
         await pumpEventQueue();
-        final initial = builds.last;
+        final Completer<int> initial = builds.last;
 
         task.rebuild().ignore();
         await pumpEventQueue();
-        final replacement = builds.last;
+        final Completer<int> replacement = builds.last;
 
         replacement.complete(2);
         await pumpEventQueue();
@@ -650,7 +697,7 @@ void main() {
         await pumpEventQueue();
 
         expect(owner.state, const AsyncData<int>(2));
-        expect(owner.published.whereType<AsyncData<int>>(), [
+        expect(owner.published.whereType<AsyncData<int>>(), <AsyncData<int>>[
           const AsyncData<int>(2),
         ]);
       });
@@ -658,7 +705,7 @@ void main() {
       test('ignores the error of a replaced build', () async {
         createTask();
         await pumpEventQueue();
-        final initial = builds.last;
+        final Completer<int> initial = builds.last;
 
         task.rebuild().ignore();
         await pumpEventQueue();
@@ -673,11 +720,11 @@ void main() {
       test('a waiter follows the replacement build', () async {
         await createLoadedTask(1);
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         await pumpEventQueue();
-        final replaced = builds.last;
+        final Completer<int> replaced = builds.last;
 
-        var completed = false;
+        bool completed = false;
         refresh.then((_) => completed = true).ignore();
 
         task.rebuild().ignore();
@@ -696,7 +743,7 @@ void main() {
       test('a waiter receives the failure of the replacement', () async {
         await createLoadedTask(1);
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         await pumpEventQueue();
 
         task.rebuild().ignore();
@@ -707,7 +754,7 @@ void main() {
       });
 
       test('a rebuild requested by onError supersedes the failure', () async {
-        var rebuilt = false;
+        bool rebuilt = false;
         createTask(
           onError: (_, _) {
             if (!rebuilt) {
@@ -720,7 +767,7 @@ void main() {
         builds.last.complete(1);
         await pumpEventQueue();
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         await pumpEventQueue();
         builds.last.completeError(const TestError('refresh'));
         await pumpEventQueue();
@@ -736,7 +783,7 @@ void main() {
       test('ignores the running build and keeps the state', () async {
         await createLoadedTask(1);
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         await pumpEventQueue();
 
         task.invalidate();
@@ -764,7 +811,7 @@ void main() {
       test('prevents a pending rebuild from starting', () async {
         await createLoadedTask(1);
 
-        final rebuild = task.rebuild();
+        final Future<void> rebuild = task.rebuild();
         task.invalidate();
         await rebuild;
         await pumpEventQueue();
@@ -777,7 +824,7 @@ void main() {
         await createLoadedTask(1);
         task.invalidate();
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         builds.last.complete(2);
         await refresh;
 
@@ -798,19 +845,24 @@ void main() {
       test(
         'publishes AsyncError before calling onError for the same failure',
         () async {
-          final events = <String>[];
-          const error = TestError('build');
+          final List<String> events = <String>[];
+          const TestError error = TestError('build');
 
-          owner.onPublish = (next) =>
+          owner.onPublish = (AsyncState<int> next) =>
               events.add('published ${next.runtimeType}');
-          createTask(onError: (error, _) => events.add('onError $error'));
+          createTask(
+            onError: (Object error, _) => events.add('onError $error'),
+          );
           await pumpEventQueue();
           events.clear();
 
           builds.last.completeError(error);
           await pumpEventQueue();
 
-          expect(events, ['published AsyncError<int>', 'onError $error']);
+          expect(events, <String>[
+            'published AsyncError<int>',
+            'onError $error',
+          ]);
           expect((owner.state as AsyncError<int>).error, same(error));
         },
       );
@@ -823,23 +875,24 @@ void main() {
         builds.last.completeError(const TestError('refresh'));
         await pumpEventQueue();
 
-        expect(reportedErrors, [const TestError('refresh')]);
+        expect(reportedErrors, <TestError>[const TestError('refresh')]);
         expect(owner.published, isEmpty);
       });
 
       test('passes the original error and stack trace to onError', () async {
-        const error = TestError('build');
-        final stackTrace = StackTrace.current;
-        final received = <Object>[];
+        const TestError error = TestError('build');
+        final StackTrace stackTrace = StackTrace.current;
+        final List<Object> received = <Object>[];
 
         createTask(
-          onError: (error, stackTrace) => received.addAll([error, stackTrace]),
+          onError: (Object error, StackTrace stackTrace) =>
+              received.addAll(<Object>[error, stackTrace]),
         );
         await pumpEventQueue();
         builds.last.completeError(error, stackTrace);
         await pumpEventQueue();
 
-        expect(received, [same(error), same(stackTrace)]);
+        expect(received, <Matcher>[same(error), same(stackTrace)]);
       });
 
       test('onError is called after the error policy is applied', () async {
@@ -865,8 +918,8 @@ void main() {
       test(
         'publish in onError is ignored once the build is outdated',
         () async {
-          var rebuilt = false;
-          owner.onPublish = (next) {
+          bool rebuilt = false;
+          owner.onPublish = (AsyncState<int> next) {
             if (next is AsyncError<int> && !rebuilt) {
               rebuilt = true;
               task.rebuild().ignore();
@@ -874,7 +927,7 @@ void main() {
           };
 
           createTask(
-            onError: (error, _) {
+            onError: (Object error, _) {
               reportedErrors.add(error);
               task.publish(const AsyncData<int>(99));
             },
@@ -883,25 +936,25 @@ void main() {
           builds.last.completeError(const TestError('x'));
           await pumpEventQueue();
 
-          expect(reportedErrors, [const TestError('x')]);
+          expect(reportedErrors, <TestError>[const TestError('x')]);
           expect(owner.published, isNot(contains(const AsyncData<int>(99))));
           expect(owner.state, const AsyncLoading<int>());
         },
       );
 
       test('reports a throwing onError without changing the state', () async {
-        final zoneErrors = <Object>[];
-        final callbackError = const TestError('callback');
+        final List<Object> zoneErrors = <Object>[];
+        final TestError callbackError = const TestError('callback');
 
         await runZonedGuarded(() async {
           createTask(onError: (_, _) => throw callbackError);
           await pumpEventQueue();
           builds.last.completeError(const TestError('build'));
           await pumpEventQueue();
-        }, (e, _) => zoneErrors.add(e));
+        }, (Object e, _) => zoneErrors.add(e));
 
         expect(owner.state, isA<AsyncError<int>>());
-        expect(zoneErrors, [callbackError]);
+        expect(zoneErrors, <TestError>[callbackError]);
       });
 
       test('works without onError', () async {
@@ -921,13 +974,13 @@ void main() {
       test(
         'skips onError when the owner disposes the task on AsyncError',
         () async {
-          owner.onPublish = (next) {
+          owner.onPublish = (AsyncState<int> next) {
             if (next is AsyncError<int>) task.dispose();
           };
           createTask();
           await pumpEventQueue();
 
-          final refresh = task.refresh();
+          final Future<void> refresh = task.refresh();
           builds.last.completeError(const TestError('build'));
 
           await expectLater(refresh, completes);
@@ -939,8 +992,8 @@ void main() {
       test(
         'a rebuild started by the owner on AsyncError absorbs the failure',
         () async {
-          var rebuilt = false;
-          owner.onPublish = (next) {
+          bool rebuilt = false;
+          owner.onPublish = (AsyncState<int> next) {
             if (next is AsyncError<int> && !rebuilt) {
               rebuilt = true;
               task.rebuild().ignore();
@@ -949,11 +1002,11 @@ void main() {
           createTask();
           await pumpEventQueue();
 
-          final refresh = task.refresh();
+          final Future<void> refresh = task.refresh();
           builds.last.completeError(const TestError('build'));
           await pumpEventQueue();
 
-          expect(reportedErrors, [const TestError('build')]);
+          expect(reportedErrors, <TestError>[const TestError('build')]);
 
           builds.last.complete(1);
           await refresh;
@@ -965,7 +1018,7 @@ void main() {
 
     group('error information', () {
       test('uses the configured ErrorInfoMapper', () async {
-        const info = ErrorInfo(message: 'mapped', code: 'code');
+        const ErrorInfo info = ErrorInfo(message: 'mapped', code: 'code');
 
         configureAsyncState(errorInfoMapper: (_, _) => info);
         createTask();
@@ -977,9 +1030,9 @@ void main() {
       });
 
       test('falls back and reports when the mapper throws', () async {
-        final zoneErrors = <Object>[];
-        final mapperError = const TestError('mapper');
-        final error = const TestError('build');
+        final List<Object> zoneErrors = <Object>[];
+        final TestError mapperError = const TestError('mapper');
+        final TestError error = const TestError('build');
 
         await runZonedGuarded(() async {
           configureAsyncState(errorInfoMapper: (_, _) => throw mapperError);
@@ -987,23 +1040,23 @@ void main() {
           await pumpEventQueue();
           builds.last.completeError(error);
           await pumpEventQueue();
-        }, (e, _) => zoneErrors.add(e));
+        }, (Object e, _) => zoneErrors.add(e));
 
         expect(
           (owner.state as AsyncError<int>).errorInfo,
           ErrorInfo(message: error.toString()),
         );
-        expect(zoneErrors, [mapperError]);
+        expect(zoneErrors, <TestError>[mapperError]);
       });
     });
 
     group('publish', () {
       test('cached data is published, then replaced by the result', () async {
-        final cache = Completer<int>();
+        final Completer<int> cache = Completer<int>();
 
         createTask(
           build: () async {
-            final cached = await cache.future;
+            final int cached = await cache.future;
             task.publish(AsyncData<int>(cached));
             return builds();
           },
@@ -1017,7 +1070,7 @@ void main() {
         builds.last.complete(1);
         await pumpEventQueue();
 
-        expect(owner.published, [
+        expect(owner.published, <AsyncState<int>>[
           const AsyncLoading<int>(),
           const AsyncData<int>(0),
           const AsyncData<int>(1),
@@ -1036,11 +1089,11 @@ void main() {
         await pumpEventQueue();
 
         expect(owner.state, const AsyncData<int>(0));
-        expect(reportedErrors, [const TestError('remote')]);
+        expect(reportedErrors, <TestError>[const TestError('remote')]);
       });
 
       test('an explicit AsyncError overrides data preservation', () async {
-        final stackTrace = StackTrace.current;
+        final StackTrace stackTrace = StackTrace.current;
 
         createTask(
           build: () async {
@@ -1064,8 +1117,8 @@ void main() {
       });
 
       test('ignores states published by a replaced build', () async {
-        final cache = Completer<int>();
-        var call = 0;
+        final Completer<int> cache = Completer<int>();
+        int call = 0;
 
         createTask(
           build: () async {
@@ -1085,7 +1138,7 @@ void main() {
       });
 
       test('ignores states published by an invalidated build', () async {
-        final cache = Completer<int>();
+        final Completer<int> cache = Completer<int>();
 
         createTask(
           build: () async {
@@ -1105,7 +1158,7 @@ void main() {
       test(
         'ignores states published by work the outdated build scheduled',
         () async {
-          final timerFired = Completer<void>();
+          final Completer<void> timerFired = Completer<void>();
 
           createTask(
             build: () {
@@ -1126,7 +1179,7 @@ void main() {
       );
 
       test('a refresh that joins the build keeps its publications', () async {
-        final cache = Completer<int>();
+        final Completer<int> cache = Completer<int>();
 
         createTask(
           build: () async {
@@ -1148,13 +1201,13 @@ void main() {
 
         task.publish(const AsyncData<int>(2));
 
-        expect(owner.published, [const AsyncData<int>(2)]);
+        expect(owner.published, <AsyncData<int>>[const AsyncData<int>(2)]);
       });
 
       test('publishes directly from the build of another task', () async {
         createTask(startInitialBuild: false);
-        final otherOwner = TestOwner<int>();
-        final other = FutureTask<int>(
+        final TestOwner<int> otherOwner = TestOwner<int>();
+        final FutureTask<int> other = FutureTask<int>(
           build: () async {
             task.publish(const AsyncData<int>(7));
             return 0;
@@ -1166,7 +1219,7 @@ void main() {
 
         await pumpEventQueue();
 
-        expect(owner.published, [const AsyncData<int>(7)]);
+        expect(owner.published, <AsyncData<int>>[const AsyncData<int>(7)]);
       });
 
       test('owner callbacks do not inherit the build', () async {
@@ -1174,7 +1227,7 @@ void main() {
         await pumpEventQueue();
 
         // Publishing from an owner listener of a build that is later replaced.
-        owner.onPublish = (next) {
+        owner.onPublish = (AsyncState<int> next) {
           if (next is AsyncData<int> && next.data == 1) {
             task.rebuild().ignore();
             task.publish(const AsyncData<int>(2));
@@ -1189,14 +1242,14 @@ void main() {
       test('does not affect the running build', () async {
         createTask();
         await pumpEventQueue();
-        final isStale = task.checkStaleness();
+        final AsyncTaskToken token = task.token();
 
         task.publish(const AsyncData<int>(0));
         builds.last.complete(1);
         await pumpEventQueue();
 
-        expect(isStale(), isFalse);
-        expect(owner.published, [
+        expect(token.isOutdated, isFalse);
+        expect(owner.published, <AsyncState<int>>[
           const AsyncLoading<int>(),
           const AsyncData<int>(0),
           const AsyncData<int>(1),
@@ -1213,86 +1266,89 @@ void main() {
       });
     });
 
-    group('checkStaleness', () {
-      test('stays current until the generation changes', () async {
+    group('token', () {
+      test('stays current until the task moves on', () async {
         await createLoadedTask(1);
 
-        final isStale = task.checkStaleness();
+        final AsyncTaskToken token = task.token();
 
-        expect(isStale(), isFalse);
+        expect(token.isOutdated, isFalse);
+        expect(await hasCompleted(token.whenOutdated), isFalse);
       });
 
       test('stays current when a build completes', () async {
         createTask();
         await pumpEventQueue();
-        final isStale = task.checkStaleness();
+        final AsyncTaskToken token = task.token();
 
         builds.last.complete(1);
         await pumpEventQueue();
 
-        expect(isStale(), isFalse);
+        expect(token.isOutdated, isFalse);
       });
 
       test(
-        'becomes stale after refresh, rebuild, invalidate and dispose',
+        'becomes outdated after refresh, rebuild, invalidate and dispose',
         () async {
           await createLoadedTask(1);
 
-          final beforeRefresh = task.checkStaleness();
+          final AsyncTaskToken beforeRefresh = task.token();
           task.refresh().ignore();
-          expect(beforeRefresh(), isTrue);
+          expect(beforeRefresh.isOutdated, isTrue);
 
-          final beforeRebuild = task.checkStaleness();
+          final AsyncTaskToken beforeRebuild = task.token();
           task.rebuild().ignore();
-          expect(beforeRebuild(), isTrue);
+          expect(beforeRebuild.isOutdated, isTrue);
 
-          final beforeInvalidate = task.checkStaleness();
+          final AsyncTaskToken beforeInvalidate = task.token();
           task.invalidate();
-          expect(beforeInvalidate(), isTrue);
+          expect(beforeInvalidate.isOutdated, isTrue);
 
-          final beforeDispose = task.checkStaleness();
+          final AsyncTaskToken beforeDispose = task.token();
           task.dispose();
-          expect(beforeDispose(), isTrue);
+          expect(beforeDispose.isOutdated, isTrue);
         },
       );
-    });
 
-    group('publish', () {
-      test('cached data is published, then replaced by the result', () async {
-        final cache = Completer<int>();
+      test('whenOutdated completes when the task moves on', () async {
+        await createLoadedTask(1);
+        final AsyncTaskToken token = task.token();
+        final Future<void> signal = token.whenOutdated;
 
-        createTask(
-          build: () async {
-            final cached = await cache.future;
-            task.publish(AsyncData<int>(cached));
-            return builds();
-          },
-        );
-        await pumpEventQueue();
-        cache.complete(0);
-        await pumpEventQueue();
+        task.refresh().ignore();
 
-        expect(owner.state, const AsyncData<int>(0));
+        expect(await hasCompleted(signal), isTrue);
+      });
 
-        builds.last.complete(1);
-        await pumpEventQueue();
+      test('whenOutdated completes when the task is disposed', () async {
+        await createLoadedTask(1);
+        final AsyncTaskToken token = task.token();
+        final Future<void> signal = token.whenOutdated;
 
-        expect(owner.published, [
-          const AsyncLoading<int>(),
-          const AsyncData<int>(0),
-          const AsyncData<int>(1),
-        ]);
+        task.dispose();
+
+        expect(await hasCompleted(signal), isTrue);
+      });
+
+      test('a token captured after disposal is outdated', () async {
+        createTask();
+        task.dispose();
+
+        final AsyncTaskToken token = task.token();
+
+        expect(token.isOutdated, isTrue);
+        expect(await hasCompleted(token.whenOutdated), isTrue);
       });
 
       test(
-        'a check captured in build is stale after a joining refresh',
+        'a token captured in build is outdated after a joining refresh',
         () async {
-          final cache = Completer<int>();
-          late bool Function() isStale;
+          final Completer<int> cache = Completer<int>();
+          late AsyncTaskToken token;
 
           createTask(
             build: () async {
-              isStale = task.checkStaleness();
+              token = task.token();
               await cache.future;
               return builds();
             },
@@ -1301,31 +1357,145 @@ void main() {
 
           task.refresh().ignore();
 
-          expect(isStale(), isTrue);
+          expect(token.isOutdated, isTrue);
         },
       );
     });
 
-    group('disposal', () {
-      test('ignores the result of a running build', () async {
+    group('whenOutdated', () {
+      /// Creates a task whose build captures [whenOutdated] before waiting
+      /// for its controlled result.
+      List<Future<void>> createSignallingTask() {
+        final List<Future<void>> signals = <Future<void>>[];
+
+        createTask(
+          build: () {
+            signals.add(task.whenOutdated);
+            return builds();
+          },
+        );
+
+        return signals;
+      }
+
+      test('throws a StateError outside build', () {
+        createTask(startInitialBuild: false);
+
+        expect(
+          () => task.whenOutdated,
+          throwsA(
+            isA<StateError>().having(
+              (StateError error) => error.message,
+              'message',
+              contains('Use token()'),
+            ),
+          ),
+        );
+      });
+
+      test('throws a StateError in owner callbacks', () async {
+        Object? thrown;
+        owner.onPublish = (AsyncState<int> next) {
+          try {
+            task.whenOutdated.ignore();
+          } on StateError catch (error) {
+            thrown = error;
+          }
+        };
+
         createTask();
         await pumpEventQueue();
-        owner.published.clear();
 
-        task.dispose();
+        expect(thrown, isA<StateError>());
+      });
+
+      test('stays pending while the build is current', () async {
+        final List<Future<void>> signals = createSignallingTask();
+        await pumpEventQueue();
+
+        expect(await hasCompleted(signals.single), isFalse);
+      });
+
+      test('stays pending after the build completes', () async {
+        final List<Future<void>> signals = createSignallingTask();
+        await pumpEventQueue();
+
         builds.last.complete(1);
         await pumpEventQueue();
 
-        expect(owner.published, isEmpty);
-        expect(task.isDisposed, isTrue);
+        expect(await hasCompleted(signals.single), isFalse);
       });
 
-      test('a check captured after disposal is stale', () {
-        createTask();
+      test('completes when a rebuild replaces the build', () async {
+        final List<Future<void>> signals = createSignallingTask();
+        await pumpEventQueue();
+
+        task.rebuild().ignore();
+
+        expect(await hasCompleted(signals.first), isTrue);
+      });
+
+      test('completes when the build is invalidated', () async {
+        final List<Future<void>> signals = createSignallingTask();
+        await pumpEventQueue();
+
+        task.invalidate();
+
+        expect(await hasCompleted(signals.single), isTrue);
+      });
+
+      test('completes when the task is disposed', () async {
+        final List<Future<void>> signals = createSignallingTask();
+        await pumpEventQueue();
+
         task.dispose();
 
-        expect(task.checkStaleness()(), isTrue);
+        expect(await hasCompleted(signals.single), isTrue);
       });
+
+      test('does not complete when a refresh joins the build', () async {
+        final List<Future<void>> signals = createSignallingTask();
+        await pumpEventQueue();
+
+        task.refresh().ignore();
+
+        expect(await hasCompleted(signals.single), isFalse);
+      });
+
+      test('gives each build its own signal', () async {
+        final List<Future<void>> signals = createSignallingTask();
+        await pumpEventQueue();
+
+        task.rebuild().ignore();
+        await pumpEventQueue();
+
+        expect(signals, hasLength(2));
+        expect(await hasCompleted(signals.first), isTrue);
+        expect(await hasCompleted(signals.last), isFalse);
+      });
+
+      test(
+        'read after an await in an outdated build completes right away',
+        () async {
+          final Completer<void> delay = Completer<void>();
+          late Future<void> signal;
+
+          createTask(
+            build: () async {
+              await delay.future;
+              signal = task.whenOutdated;
+              return builds();
+            },
+          );
+          await pumpEventQueue();
+
+          task.invalidate();
+          delay.complete();
+          await pumpEventQueue();
+
+          expect(await hasCompleted(signal), isTrue);
+        },
+      );
     });
 
     group('dispose', () {
@@ -1353,7 +1523,7 @@ void main() {
       test('releases callers waiting for a running build', () async {
         await createLoadedTask(1);
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         await pumpEventQueue();
 
         task.dispose();
@@ -1363,7 +1533,7 @@ void main() {
 
       test('releases a rebuild requested before activation', () async {
         createTask();
-        final rebuild = task.rebuild();
+        final Future<void> rebuild = task.rebuild();
 
         task.dispose();
 
@@ -1433,8 +1603,10 @@ final class _FakeTask<T> implements AsyncTask<T> {
   void publish(AsyncState<T> next) {}
 
   @override
-  bool Function() checkStaleness() =>
-      () => isDisposed;
+  Future<void> get whenOutdated => throw UnimplementedError();
+
+  @override
+  AsyncTaskToken token() => throw UnimplementedError();
 
   @override
   void dispose() => isDisposed = true;

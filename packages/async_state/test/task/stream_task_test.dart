@@ -18,7 +18,9 @@ final class ControlledStreams<T> {
   StreamController<T> get last => controllers.last;
 
   Stream<T> call() {
-    final controller = StreamController<T>(onCancel: onCancel);
+    final StreamController<T> controller = StreamController<T>(
+      onCancel: onCancel,
+    );
     controllers.add(controller);
     return controller.stream;
   }
@@ -59,7 +61,7 @@ void main() {
       build: build ?? streams.call,
       getState: owner.getState,
       setState: owner.setState,
-      onError: (error, _) => reportedErrors.add(error),
+      onError: (Object error, _) => reportedErrors.add(error),
       startInitialBuild: startInitialBuild,
     );
     createdTasks.add(task);
@@ -84,7 +86,7 @@ void main() {
 
   tearDown(() {
     resetAsyncStateForTesting();
-    for (final created in createdTasks) {
+    for (final AsyncTask<Object?> created in createdTasks) {
       created.dispose();
     }
   });
@@ -131,9 +133,10 @@ void main() {
       });
 
       test('publishes an empty collection event as AsyncData', () async {
-        final listOwner = TestOwner<List<int>>();
-        final controller = StreamController<List<int>>();
-        final listTask = StreamTask<List<int>>(
+        final TestOwner<List<int>> listOwner = TestOwner<List<int>>();
+        final StreamController<List<int>> controller =
+            StreamController<List<int>>();
+        final StreamTask<List<int>> listTask = StreamTask<List<int>>(
           build: () => controller.stream,
           getState: listOwner.getState,
           setState: listOwner.setState,
@@ -158,9 +161,9 @@ void main() {
 
     group('overridden build', () {
       test('is used instead of a callback', () async {
-        final controller = StreamController<int>();
+        final StreamController<int> controller = StreamController<int>();
         addTearDown(controller.close);
-        final subclass = _MessagesTask(
+        final _MessagesTask subclass = _MessagesTask(
           source: controller.stream,
           getState: owner.getState,
           setState: owner.setState,
@@ -175,19 +178,19 @@ void main() {
       });
 
       test('publishes AsyncError when no build is available', () async {
-        final missing = StreamTask<int>(
+        final StreamTask<int> missing = StreamTask<int>(
           getState: owner.getState,
           setState: owner.setState,
-          onError: (error, _) => reportedErrors.add(error),
+          onError: (Object error, _) => reportedErrors.add(error),
         );
         createdTasks.add(missing);
         await pumpEventQueue();
 
-        final state = owner.state as AsyncError<int>;
+        final AsyncError<int> state = owner.state as AsyncError<int>;
         expect(
           state.error,
           isA<UnimplementedError>().having(
-            (error) => error.message,
+            (UnimplementedError error) => error.message,
             'message',
             'StreamTask<int> has no build: pass `build` to the constructor '
                 'or override the build method.',
@@ -234,7 +237,7 @@ void main() {
       });
 
       test('a stream completed during listen is not retained', () async {
-        final stream = _EagerStream([1], close: true);
+        final _EagerStream stream = _EagerStream([1], close: true);
 
         createTask(build: () => stream);
         await pumpEventQueue();
@@ -250,8 +253,8 @@ void main() {
       test(
         'cancels a stream that made its build outdated during listen',
         () async {
-          final stream = _EagerStream([1]);
-          owner.onPublish = (next) {
+          final _EagerStream stream = _EagerStream([1]);
+          owner.onPublish = (AsyncState<int> next) {
             if (next == const AsyncData<int>(1)) task.invalidate();
           };
 
@@ -278,8 +281,8 @@ void main() {
 
     group('stream errors', () {
       test('an error before data becomes a mapped AsyncError', () async {
-        const info = ErrorInfo(message: 'mapped');
-        const error = TestError('stream');
+        const ErrorInfo info = ErrorInfo(message: 'mapped');
+        const TestError error = TestError('stream');
 
         configureAsyncState(errorInfoMapper: (_, _) => info);
         createTask();
@@ -287,7 +290,7 @@ void main() {
         streams.last.addError(error);
         await pumpEventQueue();
 
-        final state = owner.state as AsyncError<int>;
+        final AsyncError<int> state = owner.state as AsyncError<int>;
         expect(state.error, error);
         expect(state.errorInfo, info);
         expect(state.onRetry, isNotNull);
@@ -339,7 +342,7 @@ void main() {
       });
 
       test('a refresh setup failure propagates and keeps data', () async {
-        var fail = false;
+        bool fail = false;
         createTask(
           build: () => fail ? throw const TestError('setup') : streams(),
         );
@@ -386,7 +389,7 @@ void main() {
     group('refresh', () {
       test('resubscribes, keeps data and ignores the old stream', () async {
         await createLoadedTask(1);
-        final previous = streams.last;
+        final StreamController<int> previous = streams.last;
 
         await task.refresh();
 
@@ -403,11 +406,11 @@ void main() {
       test(
         'waits for the previous cancellation before resubscribing',
         () async {
-          final cancellation = Completer<void>();
+          final Completer<void> cancellation = Completer<void>();
           streams = ControlledStreams<int>(onCancel: () => cancellation.future);
           await createLoadedTask(1);
 
-          final refresh = task.refresh();
+          final Future<void> refresh = task.refresh();
           await pumpEventQueue();
 
           expect(streams.count, 1);
@@ -420,7 +423,7 @@ void main() {
       );
 
       test('reports a failing cancellation and still resubscribes', () async {
-        final zoneErrors = <Object>[];
+        final List<Object> zoneErrors = <Object>[];
 
         await runZonedGuarded(() async {
           streams = ControlledStreams<int>(
@@ -434,7 +437,7 @@ void main() {
           // Cancels the replacement too, which also fails.
           task.dispose();
           await pumpEventQueue();
-        }, (e, _) => zoneErrors.add(e));
+        }, (Object e, _) => zoneErrors.add(e));
 
         expect(zoneErrors, [
           const TestError('cancel'),
@@ -445,8 +448,8 @@ void main() {
 
     group('rebuild', () {
       test('clears data and subscribes with the latest inputs', () async {
-        var roomId = 'a';
-        final rooms = <String>[];
+        String roomId = 'a';
+        final List<String> rooms = <String>[];
 
         createTask(
           build: () {
@@ -473,9 +476,9 @@ void main() {
 
       test('events from a replaced subscription are ignored', () async {
         await createLoadedTask(1);
-        final previous = streams.last;
+        final StreamController<int> previous = streams.last;
 
-        final rebuild = task.rebuild();
+        final Future<void> rebuild = task.rebuild();
         // The old subscription is still attached until the rebuild starts.
         previous.add(99);
         await rebuild;
@@ -499,11 +502,11 @@ void main() {
       });
 
       test('ignores events of a subscription still being set up', () async {
-        final cancellation = Completer<void>();
+        final Completer<void> cancellation = Completer<void>();
         streams = ControlledStreams<int>(onCancel: () => cancellation.future);
         await createLoadedTask(1);
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         await pumpEventQueue();
         task.invalidate();
         cancellation.complete();
@@ -529,7 +532,7 @@ void main() {
 
     group('publish', () {
       test('an async* build publishing after an await is protected', () async {
-        final gate = Completer<void>();
+        final Completer<void> gate = Completer<void>();
 
         Stream<int> watch() async* {
           await gate.future;
@@ -537,13 +540,13 @@ void main() {
           yield 1;
         }
 
-        var call = 0;
+        int call = 0;
         createTask(build: () => ++call == 1 ? watch() : streams());
         await pumpEventQueue();
 
         // Cancelling a suspended async* stream completes once it resumes, so
         // the rebuild waits for the gate.
-        final rebuild = task.rebuild();
+        final Future<void> rebuild = task.rebuild();
         await pumpEventQueue();
         gate.complete();
         await rebuild;
@@ -570,6 +573,48 @@ void main() {
       });
     });
 
+    group('whenOutdated', () {
+      test('is available in build and completes on rebuild', () async {
+        final List<Future<void>> signals = <Future<void>>[];
+        createTask(
+          build: () {
+            signals.add(task.whenOutdated);
+            return streams();
+          },
+        );
+        await pumpEventQueue();
+
+        bool completed = false;
+        signals.first.then((void _) => completed = true);
+        await pumpEventQueue();
+        expect(completed, isFalse);
+
+        await task.rebuild();
+        await pumpEventQueue();
+
+        expect(completed, isTrue);
+      });
+
+      test('is available in an async* build after an await', () async {
+        final Completer<void> gate = Completer<void>();
+        final List<Future<void>> signals = <Future<void>>[];
+
+        Stream<int> watch() async* {
+          await gate.future;
+          signals.add(task.whenOutdated);
+          yield 1;
+        }
+
+        createTask(build: watch);
+        await pumpEventQueue();
+        gate.complete();
+        await pumpEventQueue();
+
+        expect(signals, hasLength(1));
+        expect(owner.state, const AsyncData<int>(1));
+      });
+    });
+
     group('disposal', () {
       test('cancels the active subscription', () async {
         await createLoadedTask(1);
@@ -585,7 +630,7 @@ void main() {
         createTask();
         await pumpEventQueue();
         owner.published.clear();
-        final controller = streams.last;
+        final StreamController<int> controller = streams.last;
 
         task.dispose();
         controller
@@ -598,11 +643,11 @@ void main() {
       });
 
       test('a stream created during disposal is never subscribed', () async {
-        final cancellation = Completer<void>();
+        final Completer<void> cancellation = Completer<void>();
         streams = ControlledStreams<int>(onCancel: () => cancellation.future);
         await createLoadedTask(1);
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         await pumpEventQueue();
         task.dispose();
         cancellation.complete();

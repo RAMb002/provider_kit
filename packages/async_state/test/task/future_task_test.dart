@@ -27,7 +27,7 @@ void main() {
   });
 
   tearDown(() {
-    for (final task in createdTasks) {
+    for (final AsyncTask<Object?> task in createdTasks) {
       task.dispose();
     }
   });
@@ -35,8 +35,8 @@ void main() {
   group('FutureTask', () {
     group('build callback', () {
       test('is called for every build', () async {
-        final builds = ControlledBuilds<int>();
-        final task = track(
+        final ControlledBuilds<int> builds = ControlledBuilds<int>();
+        final FutureTask<int> task = track(
           FutureTask<int>(
             build: builds.call,
             getState: owner.getState,
@@ -47,7 +47,7 @@ void main() {
         builds.last.complete(1);
         await pumpEventQueue();
 
-        final refresh = task.refresh();
+        final Future<void> refresh = task.refresh();
         builds.last.complete(2);
         await refresh;
 
@@ -56,8 +56,8 @@ void main() {
       });
 
       test('reads the latest inputs on each build', () async {
-        var page = 1;
-        final task = track(
+        int page = 1;
+        final FutureTask<int> task = track(
           FutureTask<int>(
             build: () async => page * 10,
             getState: owner.getState,
@@ -93,7 +93,7 @@ void main() {
       });
 
       test('can use subclass fields in the initial build', () async {
-        final events = <String>[];
+        final List<String> events = <String>[];
 
         track(
           _RecordingTask(
@@ -109,7 +109,7 @@ void main() {
       });
 
       test('can publish cached data before returning the result', () async {
-        final remote = Completer<int>();
+        final Completer<int> remote = Completer<int>();
 
         track(
           _CachedTask(
@@ -134,8 +134,8 @@ void main() {
       });
 
       test('ignores cached data published by a replaced build', () async {
-        final remote = Completer<int>();
-        final task = track(
+        final Completer<int> remote = Completer<int>();
+        final _CachedTask task = track(
           _CachedTask(
             cached: 1,
             remote: () => remote.future,
@@ -172,16 +172,16 @@ void main() {
           FutureTask<int>(
             getState: owner.getState,
             setState: owner.setState,
-            onError: (error, _) => reportedErrors.add(error),
+            onError: (Object error, _) => reportedErrors.add(error),
           ),
         );
         await pumpEventQueue();
 
-        final state = owner.state as AsyncError<int>;
+        final AsyncError<int> state = owner.state as AsyncError<int>;
         expect(
           state.error,
           isA<UnimplementedError>().having(
-            (error) => error.message,
+            (UnimplementedError error) => error.message,
             'message',
             'FutureTask<int> has no build: pass `build` to the constructor '
                 'or override the build method.',
@@ -191,7 +191,7 @@ void main() {
       });
 
       test('fails a requested refresh', () async {
-        final task = track(
+        final FutureTask<int> task = track(
           FutureTask<int>(
             getState: owner.getState,
             setState: owner.setState,
@@ -234,7 +234,7 @@ void main() {
       });
 
       test('publishes an empty collection as AsyncData', () async {
-        final listOwner = TestOwner<List<int>>();
+        final TestOwner<List<int>> listOwner = TestOwner<List<int>>();
         track(
           FutureTask<List<int>>(
             build: () async => [],
@@ -249,7 +249,7 @@ void main() {
       });
 
       test('publishes a null result as AsyncData for nullable types', () async {
-        final nullableOwner = TestOwner<int?>();
+        final TestOwner<int?> nullableOwner = TestOwner<int?>();
         track(
           FutureTask<int?>(
             build: () async => null,
@@ -267,8 +267,8 @@ void main() {
       test(
         'a future that completes with an error becomes AsyncError',
         () async {
-          const error = TestError('async');
-          final stackTrace = StackTrace.current;
+          const TestError error = TestError('async');
+          final StackTrace stackTrace = StackTrace.current;
 
           track(
             FutureTask<int>(
@@ -279,21 +279,21 @@ void main() {
           );
           await pumpEventQueue();
 
-          final state = owner.state as AsyncError<int>;
+          final AsyncError<int> state = owner.state as AsyncError<int>;
           expect(state.error, same(error));
           expect(state.stackTrace, same(stackTrace));
         },
       );
 
       test('a synchronous throw from build becomes AsyncError', () async {
-        const error = TestError('sync');
+        const TestError error = TestError('sync');
 
         track(
           FutureTask<int>(
             build: () => throw error,
             getState: owner.getState,
             setState: owner.setState,
-            onError: (error, _) => reportedErrors.add(error),
+            onError: (Object error, _) => reportedErrors.add(error),
           ),
         );
         await pumpEventQueue();
@@ -303,7 +303,7 @@ void main() {
       });
 
       test('a synchronous throw fails a requested refresh', () async {
-        final task = track(
+        final FutureTask<int> task = track(
           FutureTask<int>(
             build: () => throw const TestError('sync'),
             getState: owner.getState,
