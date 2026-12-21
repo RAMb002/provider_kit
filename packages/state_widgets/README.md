@@ -127,6 +127,15 @@ The widget follows every notifier the callback reads, and runs the callback agai
 > [!NOTE]
 > Without `buildWhen` or `listenWhen`, a `.multi` widget reacts only when the returned value changes. Return a record or a class with value equality: a new list never equals the previous one, so the widget would react to every change.
 
+Because of that, a `.multi` widget can also select part of one notifier's state. It rebuilds only when that part changes:
+
+```dart
+StateBuilder.multi(
+  source: () => postNotifier.watch.likes,
+  builder: (context, likes, child) => LikeCount(likes),
+);
+```
+
 ### WatchBuilder
 
 `WatchBuilder` rebuilds whenever any notifier read through `.watch` in its builder changes:
@@ -308,32 +317,37 @@ The notifiers are taken in the order they're read, and combined with the priorit
 
 The widget reacts only when what it shows changes. For example, while two notifiers are loading, a new message from the second one changes nothing.
 
-#### Plain sources
+#### Selecting and combining
 
-The `source` callback can also watch plain sources, whose state isn't an `AsyncState`, such as a search query or a selected filter:
+Every notifier read through `.watch` must hold an `AsyncState`, so its loading and errors are never missed. Otherwise, the widget throws on its first build.
+
+To select part of the data, map it with `mapData`. The widget rebuilds only when that part changes:
 
 ```dart
 AsyncStateBuilder.multi(
+  source: () => postNotifier.watch.mapData((post) => post.likes),
+  dataBuilder: (context, likes, child) => LikeCount(likes.data),
+);
+```
+
+To combine an async notifier with other notifiers, such as a filter, read them all with `StateBuilder.multi`, and show the `AsyncState` with `AsyncStateView`:
+
+```dart
+StateBuilder.multi(
   source: () => (
     products: productsNotifier.watch,
-    filters: filtersField.watch,
+    filters: filtersNotifier.watch,
   ),
-  dataBuilder: (context, state, child) => ProductList(
-    filterProducts(state.products.data, state.filters),
+  builder: (context, value, child) => AsyncStateView(
+    state: value.products,
+    onRefresh: productsNotifier.refresh,
+    dataBuilder: (context, products, child) =>
+        ProductList(filterProducts(products, value.filters)),
   ),
 );
 ```
 
-Only the sources of `AsyncState` decide what the widget shows. A plain source:
-
-- Never shows the initial, loading, error, or empty widget, and isn't reloaded by retry or refresh. A plain source holding an empty list doesn't count as empty data.
-- Rebuilds the widget when it changes while every async source has data, and passes its value to `dataBuilder` and `onData`. During loading or an error, its changes show nothing new, and the latest value is used once the data arrives.
-
-`onData` also runs when a plain source changes. Use `listenWhen` to react only to some changes.
-
-The callback must watch at least one source of `AsyncState`. To combine plain sources only, use `StateBuilder.multi`.
-
-A source counts as a source of `AsyncState` by its type. A source typed as `StateSource<Object?>` is a plain source, even when it holds an `AsyncState`.
+`AsyncStateView` checks the state it's given, so `dataBuilder` runs only once the products have data. To wait for several `AsyncState` values, such as one inside a larger state, combine them with async_state's `combine` first: `AsyncStateView(state: (userState, productsState).combine(), ...)`.
 
 ### Empty data
 

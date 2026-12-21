@@ -115,32 +115,12 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
   /// It reads one or more sources through `.watch`, and returns them
   /// together. Every source it reads is tracked, and it runs again whenever
   /// one of them changes, so the sources it reads can change from one run to
-  /// the next.
+  /// the next. Each one must be a [StateSource] of [AsyncState].
   ///
-  /// At least one of them must be a [StateSource] of [AsyncState]. Only
-  /// those decide what the widget shows: initial, loading, error, empty, or
-  /// data. Retry and refresh reload only them.
-  ///
-  /// The others are plain sources, such as a search query or a selected
-  /// filter. They never show loading, an error, or the empty widget. When
-  /// one changes while the widget shows data, the callback runs again and
-  /// the data callbacks receive its new value:
-  ///
-  /// ```dart
-  /// AsyncStateBuilder.multi(
-  ///   source: () => (
-  ///     products: productsNotifier.watch,
-  ///     query: queryField.watch,
-  ///   ),
-  ///   dataBuilder: (context, state, child) => ProductList(
-  ///     filterProducts(state.products.data, state.query),
-  ///   ),
-  /// );
-  /// ```
-  ///
-  /// A source is a source of [AsyncState] by its type: a source typed as
-  /// `StateSource<Object?>` counts as plain even when its value is an
-  /// [AsyncState].
+  /// To select part of the data, map it with `mapData`:
+  /// `source: () => postNotifier.watch.mapData((post) => post.likes)`. To
+  /// combine it with other sources, read them all with `StateBuilder.multi`,
+  /// and show the [AsyncState] with `AsyncStateView`.
   /// {@endtemplate}
   ///
   /// {@template state_widgets.async_state.multi_aggregation}
@@ -168,9 +148,8 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
   /// unchanged. Each of its states is [AsyncData] then, so `.data` is safe
   /// to read.
   ///
-  /// When any source of [AsyncState] holds empty data, an empty [Iterable]
-  /// or [Map], the empty widget and `onEmpty` take it, as for a single
-  /// source. A plain source holding an empty list doesn't count. Their
+  /// When any source holds empty data, an empty [Iterable] or [Map], the
+  /// empty widget and `onEmpty` take it, as for a single source. Their
   /// refresh callback refreshes each empty source that implements
   /// [AsyncOperations].
   ///
@@ -182,8 +161,8 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
   ///   retried.
   /// - **Initial**: entering it. Staying initial changes nothing.
   /// - **Loading**: the first message, or the average progress.
-  /// - **Data**: the value the `source` callback returned, including the
-  ///   values of plain sources, or whether any source has empty data.
+  /// - **Data**: the value the `source` callback returned, or whether any
+  ///   source has empty data.
   ///
   /// For example, while two sources are loading, a new message from the
   /// second one changes nothing. `buildWhen` and `listenWhen` then filter

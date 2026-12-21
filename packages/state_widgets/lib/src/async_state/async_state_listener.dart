@@ -51,10 +51,6 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///   child: const CheckoutPage(),
 /// );
 /// ```
-///
-/// [onData] runs whenever the value changes while every source has data,
-/// including when a plain source changes. Use `listenWhen` to react only to
-/// some of those changes.
 /// {@endtemplate}
 abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
   const AsyncStateListener._({

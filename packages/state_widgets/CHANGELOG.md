@@ -11,9 +11,6 @@
 - Add `AsyncStateBuilder`, `AsyncStateListener`, and `AsyncStateConsumer`,
   with a builder or a listener for each case of `AsyncState`, and their
   `.multi` versions, which combine several sources of `AsyncState` into one.
-  Their `source` callback can also watch plain sources, such as a filter,
-  which rebuild the data but never decide the initial, loading, error, or
-  empty state.
 - Add `AsyncStateView`, which builds an `AsyncState` value.
 - Show empty data, an empty `Iterable` or `Map`, with `emptyBuilder` and
   `onEmpty`, unless `handleEmpty` is `false`. Their refresh callback
