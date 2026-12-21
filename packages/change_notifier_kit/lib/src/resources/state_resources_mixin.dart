@@ -1,7 +1,7 @@
-import 'package:change_notifier_kit/src/mutation/mutation.dart';
 import 'package:change_notifier_kit/src/resources/resource_owner.dart';
 import 'package:change_notifier_kit/src/state/state_field.dart';
 import 'package:flutter/widgets.dart';
+import 'package:mutations/mutations.dart';
 import 'package:rate_kit/rate_kit.dart';
 
 /// Provides automatic lifecycle management for ChangeNotifierKit resources
@@ -15,13 +15,13 @@ import 'package:rate_kit/rate_kit.dart';
 /// ```dart
 /// class _SearchPageState extends State<SearchPage>
 ///     with StateResourcesMixin<SearchPage> {
-///   late final searchQuery = field('');
-///   late final searchMutation = mutation<bool>();
-///   late final searchGroup = mutationGroup<bool>();
-///   late final searchDebounce = debounce(
+///   late final StateField<String> searchQuery = field('');
+///   late final Mutation<bool> searchMutation = mutation();
+///   late final MutationGroup<bool> searchGroup = mutationGroup();
+///   late final Debounce searchDebounce = debounce(
 ///     duration: const Duration(milliseconds: 300),
 ///   );
-///   late final searchThrottle = throttle();
+///   late final Throttle searchThrottle = throttle();
 /// }
 /// ```
 ///

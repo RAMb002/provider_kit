@@ -10,29 +10,31 @@ void main() {
       testWidgets('disposes all owned resources when state is disposed', (
         tester,
       ) async {
-        final key = GlobalKey<_TestState>();
+        final GlobalKey<_TestState> key = GlobalKey<_TestState>();
 
         await tester.pumpWidget(_TestWidget(key: key));
 
-        final state = key.currentState!;
+        final _TestState state = key.currentState!;
 
-        final stateField = state.field("initialState");
+        final StateField<String> stateField = state.field('initialState');
 
-        final mutation = state.mutation<void>();
+        final Mutation<void> mutation = state.mutation();
 
-        final group = state.mutationGroup<void>();
-        final groupedMutation = group('item');
+        final MutationGroup<void> group = state.mutationGroup();
+        final Mutation<void> groupedMutation = group('item');
 
-        final debounce = state.debounce(duration: const Duration(seconds: 1));
+        final Debounce debounce = state.debounce(
+          duration: const Duration(seconds: 1),
+        );
 
-        final throttle = state.throttle(
+        final Throttle throttle = state.throttle(
           duration: const Duration(seconds: 1),
           leading: false,
           trailing: true,
         );
 
-        var debounceCalls = 0;
-        var throttleCalls = 0;
+        int debounceCalls = 0;
+        int throttleCalls = 0;
 
         debounce.run(() => debounceCalls++);
         throttle.run(() => throttleCalls++);
@@ -60,31 +62,31 @@ void main() {
         expect(throttle.isThrottled(), isFalse);
         expect(throttle.isTrailingPending(), isFalse);
 
-        expect(mutation.mounted, isFalse);
-        expect(groupedMutation.mounted, isFalse);
+        expect(mutation.isDisposed, isTrue);
+        expect(groupedMutation.isDisposed, isTrue);
 
         await expectLater(
           mutation.run(() async {}),
-          throwsA(isA<FlutterError>()),
+          throwsA(isA<AssertionError>()),
         );
 
         await expectLater(
           groupedMutation.run(() async {}),
-          throwsA(isA<FlutterError>()),
+          throwsA(isA<AssertionError>()),
         );
       });
 
       testWidgets(
         'disposes initialized shared debounce and throttle with state',
         (tester) async {
-          final key = GlobalKey<_TestState>();
+          final GlobalKey<_TestState> key = GlobalKey<_TestState>();
 
           await tester.pumpWidget(_TestWidget(key: key));
 
-          final state = key.currentState!;
+          final _TestState state = key.currentState!;
 
-          var debounceCalls = 0;
-          var throttleCalls = 0;
+          int debounceCalls = 0;
+          int throttleCalls = 0;
 
           state.debounceRun(
             () => debounceCalls++,
@@ -112,14 +114,14 @@ void main() {
       testWidgets('disposes all created state fields with the notifier', (
         tester,
       ) async {
-        final key = GlobalKey<_TestState>();
+        final GlobalKey<_TestState> key = GlobalKey<_TestState>();
 
         await tester.pumpWidget(_TestWidget(key: key));
 
-        final state = key.currentState!;
-        final firstField = state.field('first');
-        final secondField = state.field(0);
-        final thirdField = state.field(false);
+        final _TestState state = key.currentState!;
+        final StateField<String> firstField = state.field('first');
+        final StateField<int> secondField = state.field(0);
+        final StateField<bool> thirdField = state.field(false);
 
         expect(firstField.mounted, isTrue);
         expect(secondField.mounted, isTrue);
@@ -137,11 +139,11 @@ void main() {
       testWidgets('reject resource creation after state disposal', (
         tester,
       ) async {
-        final key = GlobalKey<_TestState>();
+        final GlobalKey<_TestState> key = GlobalKey<_TestState>();
 
         await tester.pumpWidget(_TestWidget(key: key));
 
-        final state = key.currentState!;
+        final _TestState state = key.currentState!;
 
         await tester.pumpWidget(const SizedBox());
 
@@ -159,11 +161,11 @@ void main() {
       testWidgets(
         'reject shared rate resource initialization after state disposal',
         (tester) async {
-          final key = GlobalKey<_TestState>();
+          final GlobalKey<_TestState> key = GlobalKey<_TestState>();
 
           await tester.pumpWidget(_TestWidget(key: key));
 
-          final state = key.currentState!;
+          final _TestState state = key.currentState!;
 
           await tester.pumpWidget(const SizedBox());
 
@@ -176,14 +178,14 @@ void main() {
 
     group('shared rate resource forwarding', () {
       testWidgets('forwards debounce key and duration', (tester) async {
-        final key = GlobalKey<_TestState>();
+        final GlobalKey<_TestState> key = GlobalKey<_TestState>();
 
         await tester.pumpWidget(_TestWidget(key: key));
 
-        final state = key.currentState!;
+        final _TestState state = key.currentState!;
 
-        var firstCalls = 0;
-        var secondCalls = 0;
+        int firstCalls = 0;
+        int secondCalls = 0;
 
         state.debounceRun(
           () => firstCalls++,
@@ -210,14 +212,14 @@ void main() {
       });
 
       testWidgets('forwards throttle keys', (tester) async {
-        final key = GlobalKey<_TestState>();
+        final GlobalKey<_TestState> key = GlobalKey<_TestState>();
 
         await tester.pumpWidget(_TestWidget(key: key));
 
-        final state = key.currentState!;
+        final _TestState state = key.currentState!;
 
-        var firstCalls = 0;
-        var secondCalls = 0;
+        int firstCalls = 0;
+        int secondCalls = 0;
 
         state.throttleRun(() => firstCalls++, key: 'first');
 

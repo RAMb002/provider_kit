@@ -4,10 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('ResourceOwner', () {
     test('returns the exact owned resource and disposes it', () {
-      final owner = ResourceOwner();
-      final resource = _Resource();
+      final ResourceOwner owner = ResourceOwner();
+      final _Resource resource = _Resource();
 
-      final returned = owner.own(
+      final _Resource returned = owner.own(
         resource,
         onDispose: (resource) => resource.disposed = true,
       );
@@ -21,8 +21,8 @@ void main() {
     });
 
     test('disposes resources in reverse registration order', () {
-      final owner = ResourceOwner();
-      final disposalOrder = <String>[];
+      final ResourceOwner owner = ResourceOwner();
+      final List<String> disposalOrder = <String>[];
 
       owner.own(Object(), onDispose: (_) => disposalOrder.add('first'));
 
@@ -36,14 +36,14 @@ void main() {
     });
 
     test('dispose is safe when no resources are owned', () {
-      final owner = ResourceOwner();
+      final ResourceOwner owner = ResourceOwner();
 
       expect(owner.dispose, returnsNormally);
     });
 
     test('dispose is idempotent', () {
-      final owner = ResourceOwner();
-      var disposeCount = 0;
+      final ResourceOwner owner = ResourceOwner();
+      int disposeCount = 0;
 
       owner.own(Object(), onDispose: (_) => disposeCount++);
 
@@ -56,11 +56,15 @@ void main() {
     test(
       'continues disposing resources and rethrows the first encountered error',
       () {
-        final owner = ResourceOwner();
-        final disposalOrder = <String>[];
+        final ResourceOwner owner = ResourceOwner();
+        final List<String> disposalOrder = <String>[];
 
-        final firstEncounteredError = StateError('first encountered error');
-        final laterEncounteredError = StateError('later encountered error');
+        final StateError firstEncounteredError = StateError(
+          'first encountered error',
+        );
+        final StateError laterEncounteredError = StateError(
+          'later encountered error',
+        );
 
         owner.own(
           Object(),
@@ -96,8 +100,8 @@ void main() {
     );
 
     test('rethrows a disposal error with its original stack trace', () {
-      final owner = ResourceOwner();
-      final error = StateError('boom');
+      final ResourceOwner owner = ResourceOwner();
+      final StateError error = StateError('boom');
       late StackTrace originalStackTrace;
 
       owner.own(
@@ -124,8 +128,8 @@ void main() {
     test(
       'disposes a resource immediately and throws when owned after disposal',
       () {
-        final owner = ResourceOwner();
-        var resourceDisposed = false;
+        final ResourceOwner owner = ResourceOwner();
+        bool resourceDisposed = false;
 
         owner.dispose();
 
@@ -145,8 +149,8 @@ void main() {
     );
 
     test('propagates the disposal error when immediate disposal fails', () {
-      final owner = ResourceOwner();
-      final error = StateError('immediate disposal failed');
+      final ResourceOwner owner = ResourceOwner();
+      final StateError error = StateError('immediate disposal failed');
 
       owner.dispose();
 
@@ -158,10 +162,10 @@ void main() {
     test(
       're-entrant ownership during disposal disposes immediately and throws',
       () {
-        final owner = ResourceOwner();
+        final ResourceOwner owner = ResourceOwner();
 
-        var reentrantResourceDisposed = false;
-        var remainingResourceDisposed = false;
+        bool reentrantResourceDisposed = false;
+        bool remainingResourceDisposed = false;
 
         owner.own(
           Object(),
@@ -192,8 +196,8 @@ void main() {
     );
 
     test('re-entrant dispose does not run callbacks again', () {
-      final owner = ResourceOwner();
-      final order = <String>[];
+      final ResourceOwner owner = ResourceOwner();
+      final List<String> order = <String>[];
 
       owner.own(
         Object(),
@@ -212,10 +216,10 @@ void main() {
     });
 
     test('supports disposing a nested owner from a disposal callback', () {
-      final outer = ResourceOwner();
-      final inner = ResourceOwner();
+      final ResourceOwner outer = ResourceOwner();
+      final ResourceOwner inner = ResourceOwner();
 
-      var innerDisposed = false;
+      bool innerDisposed = false;
 
       inner.own(Object(), onDispose: (_) => innerDisposed = true);
 

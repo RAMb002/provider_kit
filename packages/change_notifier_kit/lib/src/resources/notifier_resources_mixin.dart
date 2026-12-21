@@ -1,7 +1,7 @@
-import 'package:change_notifier_kit/src/mutation/mutation.dart';
 import 'package:change_notifier_kit/src/resources/resource_owner.dart';
 import 'package:change_notifier_kit/src/state/state_field.dart';
 import 'package:flutter/foundation.dart';
+import 'package:mutations/mutations.dart';
 import 'package:rate_kit/rate_kit.dart';
 
 /// Provides automatic lifecycle management for ChangeNotifierKit resources
@@ -30,13 +30,13 @@ import 'package:rate_kit/rate_kit.dart';
 /// ```dart
 /// class SearchProvider extends ChangeNotifier
 ///     with NotifierResourcesMixin {
-///   late final searchQuery = field('');
-///   late final searchMutation = mutation<bool>();
-///   late final searchGroup = mutationGroup<bool>();
-///   late final searchDebounce = debounce(
+///   late final StateField<String> searchQuery = field('');
+///   late final Mutation<bool> searchMutation = mutation();
+///   late final MutationGroup<bool> searchGroup = mutationGroup();
+///   late final Debounce searchDebounce = debounce(
 ///     duration: const Duration(milliseconds: 300),
 ///   );
-///   late final searchThrottle = throttle();
+///   late final Throttle searchThrottle = throttle();
 /// }
 /// ```
 ///
@@ -123,7 +123,7 @@ mixin NotifierResourcesMixin on ChangeNotifier {
   /// to its API.
   ///
   /// ```dart
-  /// late final searchDebounce = debounce();
+  /// late final Debounce searchDebounce = debounce();
   ///
   /// searchDebounce.run(() => search());
   /// ```
@@ -183,7 +183,7 @@ mixin NotifierResourcesMixin on ChangeNotifier {
   /// to its API.
   ///
   /// ```dart
-  /// late final submitThrottle = throttle();
+  /// late final Throttle submitThrottle = throttle();
   ///
   /// submitThrottle.run(() => submit());
   /// ```

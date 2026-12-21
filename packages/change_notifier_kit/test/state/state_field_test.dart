@@ -1,101 +1,55 @@
-import 'package:change_notifier_kit/src/state/state_field.dart';
+import 'package:change_notifier_kit/change_notifier_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('StateField', () {
-    test('stores the initial state', () {
-      final field = StateField<String>('John');
+  test('starts with the given state', () {
+    final StateField<String> field = StateField<String>('a');
+    addTearDown(field.dispose);
 
-      expect(field.state, 'John');
-      expect(field.mounted, isTrue);
+    expect(field.state, 'a');
+  });
 
-      field.dispose();
-    });
+  test('notifies its listeners of each new state', () {
+    final StateField<int> field = StateField<int>(0);
+    addTearDown(field.dispose);
+    int notifications = 0;
+    field.addListener(() => notifications++);
 
-    test('updates state', () {
-      final field = StateField<String>('John');
+    field.state = 1;
+    field.state = 1;
+    field.state = 2;
 
-      field.state = 'Ram';
+    expect(field.state, 2);
+    expect(notifications, 2);
+  });
 
-      expect(field.state, 'Ram');
+  test('subscribe calls the listener with each new state until cancelled', () {
+    final StateField<int> field = StateField<int>(0);
+    addTearDown(field.dispose);
+    final List<int> states = <int>[];
 
-      field.dispose();
-    });
+    final StateSubscription subscription = field.subscribe(states.add);
+    field.state = 1;
+    subscription.cancel();
+    field.state = 2;
 
-    test('notifies listeners when state changes', () {
-      final field = StateField<String>('John');
-      var notificationCount = 0;
+    expect(states, <int>[1]);
+  });
 
-      field.addListener(() {
-        notificationCount++;
-      });
+  test('is mounted until disposed, and dispose is idempotent', () {
+    final StateField<int> field = StateField<int>(0);
+    expect(field.mounted, isTrue);
 
-      field.state = 'Ram';
+    field.dispose();
+    field.dispose();
 
-      expect(notificationCount, 1);
-      expect(field.state, 'Ram');
+    expect(field.mounted, isFalse);
+  });
 
-      field.dispose();
-    });
+  test('throws when the state is set after disposal', () {
+    final StateField<int> field = StateField<int>(0)..dispose();
 
-    test('does not notify listeners when state is unchanged', () {
-      final field = StateField<String>('John');
-      var notificationCount = 0;
-
-      field.addListener(() {
-        notificationCount++;
-      });
-
-      field.state = 'John';
-
-      expect(notificationCount, 0);
-
-      field.dispose();
-    });
-
-    test('notifies listeners for each distinct state change', () {
-      final field = StateField<int>(0);
-      var notificationCount = 0;
-
-      field.addListener(() {
-        notificationCount++;
-      });
-
-      field.state = 1;
-      field.state = 2;
-      field.state = 3;
-
-      expect(notificationCount, 3);
-      expect(field.state, 3);
-
-      field.dispose();
-    });
-
-    test('mounted becomes false after dispose', () {
-      final field = StateField<String>('John');
-
-      expect(field.mounted, isTrue);
-
-      field.dispose();
-
-      expect(field.mounted, isFalse);
-    });
-
-    test('dispose is idempotent', () {
-      final field = StateField<String>('John');
-
-      field.dispose();
-      field.dispose();
-
-      expect(field.mounted, isFalse);
-    });
-
-    test('throws when state is changed after disposal', () {
-      final field = StateField<String>('initial');
-
-      field.dispose();
-
-      expect(() => field.state = 'updated', throwsA(isA<AssertionError>()));
-    });
+    expect(() => field.state = 1, throwsA(isA<AssertionError>()));
+    expect(field.state, 0);
   });
 }

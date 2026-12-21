@@ -6,7 +6,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group('ResourceNotifier', () {
     test('extends ChangeNotifier', () {
-      final notifier = _TestResourceNotifier();
+      final _TestResourceNotifier notifier = _TestResourceNotifier();
 
       expect(notifier, isA<ChangeNotifier>());
 
@@ -14,13 +14,13 @@ void main() {
     });
 
     test('provides ChangeNotifierKit resource APIs', () {
-      final notifier = _TestResourceNotifier();
+      final _TestResourceNotifier notifier = _TestResourceNotifier();
 
-      final field = notifier.testField;
-      final mutation = notifier.testMutation;
-      final mutationGroup = notifier.testMutationGroup;
-      final debounce = notifier.testDebounce;
-      final throttle = notifier.testThrottle;
+      final StateField<int> field = notifier.testField;
+      final Mutation<bool> mutation = notifier.testMutation;
+      final MutationGroup<bool> mutationGroup = notifier.testMutationGroup;
+      final Debounce debounce = notifier.testDebounce;
+      final Throttle throttle = notifier.testThrottle;
 
       expect(field, isA<StateField<int>>());
       expect(mutation, isA<Mutation<bool>>());
@@ -32,9 +32,9 @@ void main() {
     });
 
     test('disposes owned resources when notifier is disposed', () {
-      final notifier = _TestResourceNotifier();
+      final _TestResourceNotifier notifier = _TestResourceNotifier();
 
-      final field = notifier.testField;
+      final StateField<int> field = notifier.testField;
 
       notifier.dispose();
 
@@ -44,9 +44,9 @@ void main() {
 }
 
 class _TestResourceNotifier extends ResourceNotifier {
-  late final testField = field(0);
-  late final testMutation = mutation<bool>();
-  late final testMutationGroup = mutationGroup<bool>();
-  late final testDebounce = debounce();
-  late final testThrottle = throttle();
+  late final StateField<int> testField = field(0);
+  late final Mutation<bool> testMutation = mutation();
+  late final MutationGroup<bool> testMutationGroup = mutationGroup();
+  late final Debounce testDebounce = debounce();
+  late final Throttle testThrottle = throttle();
 }

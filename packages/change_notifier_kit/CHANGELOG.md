@@ -1,3 +1,28 @@
-## 0.0.1
+## 0.1.0
 
-* TODO: Describe initial release.
+- Add `StateNotifier`, which holds a value and notifies its listeners when it
+  changes, and `StateField`, a lightweight value that can be set from
+  outside.
+- Add `AsyncStateNotifier`, which holds an `AsyncState` set by the notifier
+  itself, with `data` and `dataOrNull`.
+- Add `FutureNotifier` and `StreamNotifier`, which load their `AsyncState`
+  from `build`, and their shared base `AsyncNotifier` for mixins. They
+  support `initialState`, `startInitialBuild`, `loadingMessage`,
+  `onInitialize`, `refresh`, `rebuild`, `invalidate`, `token`,
+  `whenOutdated`, and the `setInitial`, `setLoading`, `setData`, and
+  `setError` helpers. States set by outdated builds are ignored.
+- Run the `onError` hook only for failures that became the error state, and
+  report every failure to the observer.
+- Add `ExAsyncStateCacheMixin`, which remembers the last state of each kind,
+  such as the previous data while a rebuild loads.
+- Add `NotifierResourcesMixin`, `StateResourcesMixin`, and
+  `ResourceNotifier`, which own fields, mutations, mutation groups,
+  debouncers, and throttlers and dispose them with their owner.
+- Add `ChangeNotifierKit.configure`, which sets the `StateObserver`, the
+  error mapping, and the default mutation concurrency for every notifier,
+  async state, and mutation, and `DebugNotifierObserver`.
+- Every notifier is a `ChangeNotifier` and a `StateSource`, so it works with
+  `provider`, `ListenableBuilder`, and every widget of state_widgets.
+- Add `NotifierBase` in `change_notifier_kit_base.dart`, for custom
+  notifiers.
+- Re-export async_state, mutations, rate_kit, and state_widgets.

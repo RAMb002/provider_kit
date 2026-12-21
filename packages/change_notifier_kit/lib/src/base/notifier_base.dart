@@ -1,101 +1,56 @@
-part of '../core/change_notifier_kit_core.dart';
+import 'package:change_notifier_kit/src/core/internal/kit_settings.dart';
+import 'package:change_notifier_kit/src/utils/flutter_error_reporting.dart';
+import 'package:flutter/foundation.dart';
+import 'package:state_core/state_core.dart';
 
-/// The foundation for all notifiers in this package.
+/// The foundation of every ChangeNotifierKit notifier.
 ///
-/// [NotifierBase] centralises lifecycle and observer behaviour shared by every
-/// notifier implementation – including state change notification, error
-/// reporting, disposal, and Flutter memory allocation tracking.
+/// A [NotifierBase] is a [ChangeNotifier] and a [StateSource], so it works
+/// with `Listenable` APIs and with the state widgets. It reports its creation,
+/// changes, errors, and disposal to the [StateObserver] configured through
+/// `ChangeNotifierKit.configure`.
 ///
-/// This class is an internal foundation for ChangeNotifierKit notifiers and is not
-/// intended to be used directly by application code.
+/// Apps extend `StateNotifier`, `AsyncStateNotifier`, `FutureNotifier`, or
+/// `StreamNotifier` instead of this class.
 ///
-/// Instead of extending [NotifierBase], you should extend one of the concrete
-/// notifier implementations provided by this package, such as:
+/// ### Hooks
 ///
-/// - [StateNotifier] – for simple value state management.
-/// - [FutureNotifier] – for asynchronous view‑state fetching.
-///
-/// ### Observing notifier lifecycle events
-///
-/// To observe notifier lifecycle events globally, configure a
-/// [NotifierObserver] through [ChangeNotifierKit.configure]:
-///
-/// ```dart
-/// ChangeNotifierKit.configure(
-///   observer: MyNotifierObserver(),
-/// );
-/// ```
-///
-/// The observer receives `onChange`, `onError`, and `onDispose` events for
-/// every live notifier. `onCreate` is delivered only for notifiers created
-/// after the observer is configured.
-///
-/// ### Overriding hooks
-///
-/// [onChange] and [onError] are optional hooks for subclasses:
-///
-/// - [onChange] runs before the state is updated.
+/// - [onChange] runs before the state is replaced.
 /// - [onError] runs when the notifier reports an error.
 ///
-/// Exceptions thrown from a hook are reported to Flutter through
-/// [FlutterError.reportError]. They never prevent the state update, and they
-/// never prevent the observer from being notified.
-///
-/// ### Subclassing guidelines
-///
-/// When creating a custom notifier:
-///
-/// - Override [onChange] or [onError] to add custom behavior.
-/// - Call `super` in an override when needed to preserve behavior from
-///   an intermediate superclass.
-/// - Call `super.dispose()` in an override of [dispose].
-///
-/// See also:
-/// - [NotifierObserver] – the interface for global observers.
-/// - [Change] – the data object passed on state transitions.
-abstract class NotifierBase<State> extends ChangeNotifier {
-  /// Creates a [NotifierBase].
-  ///
-  /// Registers the notifier with the global [NotifierObserver] and dispatches
-  /// Flutter memory allocation events when enabled.
+/// Exceptions thrown by a hook or the observer are reported to
+/// [FlutterError.reportError]. They never stop the state update or the
+/// observer notification.
+abstract class NotifierBase<State> extends ChangeNotifier
+    implements StateSource<State> {
+  /// Creates a notifier and reports it to the observer.
   NotifierBase() {
-    // ignore: invalid_use_of_protected_member
-    _notifyObserver('onCreate', () => _observer.onCreate(this));
+    _notifyObserver('onCreate', (observer) => observer.onCreate(this));
 
     if (kFlutterMemoryAllocationsEnabled) {
       ChangeNotifier.maybeDispatchObjectCreation(this);
     }
   }
 
-  /// The global observer used to monitor notifier lifecycle events.
-  static NotifierObserver _observer = const _DefaultNotifierObserver();
-
   bool _disposed = false;
 
-  /// Whether this notifier is still active.
-  ///
-  /// This is useful for asynchronous notifiers to avoid updating state after
-  /// they have been disposed.
+  /// Whether this notifier is not yet disposed.
   @protected
   bool get mounted => !_disposed;
 
-  /// Throws a descriptive assertion if this notifier has already been disposed.
+  /// Throws in debug mode when [notifier] is already disposed.
   ///
-  /// Mirrors Flutter's `ChangeNotifier.debugAssertNotDisposed`.
+  /// [operation] describes what was attempted.
   @protected
   static bool debugAssertNotDisposed(
-    NotifierBase<dynamic> notifier, [
+    NotifierBase<Object?> notifier, [
     String? operation,
   ]) {
     assert(() {
       if (notifier._disposed) {
         throw FlutterError(
-          '\n'
           'A ${notifier.runtimeType} was used after being disposed.\n'
-          '${operation != null ? ''
-                    'Attempted operation:\n'
-                    '  - $operation'
-                    '\n\n' : ''}'
+          '${operation == null ? '' : 'Attempted operation: $operation\n'}'
           'Once dispose() has been called on a ${notifier.runtimeType}, '
           'it can no longer be used.',
         );
@@ -106,181 +61,115 @@ abstract class NotifierBase<State> extends ChangeNotifier {
     return true;
   }
 
-  /// A hook called before the notifier's state is updated.
-  ///
-  /// Override this to run logic when a [Change] is about to occur, such as
-  /// logging or analytics. [Change.currentState] is the state before the
-  /// update and [Change.nextState] is the state about to be applied.
-  ///
-  /// The default implementation does nothing.
-  ///
-  /// Exceptions thrown here are reported to Flutter. They do not prevent the
-  /// state update or the observer notification, so this hook can observe a
-  /// change but cannot cancel it.
-  ///
-  /// Avoid assigning state from inside this hook. It re-enters the state
-  /// setter while a change is already in progress.
-  ///
-  /// Framework code should call [dispatchChange] instead of calling this
-  /// method directly.
-  ///
-  /// ```dart
-  /// @override
-  /// void onChange(Change<int> change) {
-  ///   debugPrint('${change.currentState} -> ${change.nextState}');
-  /// }
-  /// ```
-  @protected
-  void onChange(Change<State> change) {}
+  /// Calls [listener] with the new state after every change.
+  @override
+  StateSubscription subscribe(StateSourceListener<State> listener) {
+    void notify() => listener(state);
 
-  /// Runs the [onChange] hook, then notifies the global [NotifierObserver].
+    addListener(notify);
+    return StateSubscription(() => removeListener(notify));
+  }
+
+  /// Called before the state changes from [StateChange.previous] to
+  /// [StateChange.next].
   ///
-  /// Exceptions thrown by the hook are reported to Flutter. If the hook
-  /// disposes the notifier, observer notification is skipped.
+  /// Use it for logging or analytics. It can't cancel the change. Don't set
+  /// the state from here.
+  @protected
+  void onChange(StateChange<State> change) {}
+
+  /// Runs [onChange], then reports [change] to the observer.
   @protected
   @nonVirtual
-  void dispatchChange(Change<State> change) {
+  void dispatchChange(StateChange<State> change) {
     assert(debugAssertNotDisposed(this, 'dispatchChange'));
 
     try {
       onChange(change);
     } catch (error, stackTrace) {
-      _reportToFlutter(
+      reportErrorToFlutter(
         error,
         stackTrace,
-        'While running onChange of $runtimeType',
+        message: 'While running onChange of $runtimeType',
       );
     }
 
-    if (!mounted) return;
+    if (_disposed) return;
 
-    _notifyObserver(
-      'onChange',
-      // ignore: invalid_use_of_protected_member
-      () => _observer.onChange(this, change),
-    );
+    _notifyObserver('onChange', (observer) => observer.onChange(this, change));
   }
 
-  /// A hook called when this notifier reports an error.
-  ///
-  /// Override this to react to errors, such as logging them. The default
-  /// implementation does nothing.
-  ///
-  /// Exceptions thrown here are reported to Flutter. They do not replace the
-  /// original [error] and do not prevent the observer notification.
-  ///
-  /// Framework code should call [dispatchError] instead of calling this
-  /// method directly.
-  ///
-  /// ```dart
-  /// @override
-  /// void onError(Object error, StackTrace stackTrace) {
-  ///   debugPrint('Notifier failed: $error');
-  /// }
-  /// ```
+  /// Called when this notifier reports an error, such as a failed build that
+  /// became an error state.
   @protected
   void onError(Object error, StackTrace stackTrace) {}
 
-  /// Runs the [onError] hook, then notifies the global [NotifierObserver].
-  ///
-  /// Exceptions thrown by the hook are reported to Flutter without replacing
-  /// the original error. If the hook disposes the notifier, observer
-  /// notification is skipped.
+  /// Runs [onError], then reports the error to the observer.
   @protected
   @nonVirtual
   void dispatchError(Object error, StackTrace stackTrace) {
     assert(debugAssertNotDisposed(this, 'dispatchError'));
 
-    if (!mounted) return;
+    if (_disposed) return;
 
     try {
       onError(error, stackTrace);
     } catch (hookError, hookStackTrace) {
-      _reportToFlutter(
+      reportErrorToFlutter(
         hookError,
         hookStackTrace,
-        'While running onError of $runtimeType',
+        message: 'While running onError of $runtimeType',
       );
     }
 
-    if (!mounted) return;
+    // The hook may have disposed this notifier.
+    if (_disposed) return;
 
     _notifyObserver(
       'onError',
-      // ignore: invalid_use_of_protected_member
-      () => _observer.onError(this, error, stackTrace),
+      (observer) => observer.onError(this, error, stackTrace),
     );
   }
 
-  /// Notifies the global [NotifierObserver] of an error without invoking
-  /// the overridable [onError] hook.
-  ///
-  /// Does nothing if the notifier has been disposed.
+  /// Reports an error to the observer without running [onError].
   @protected
   @nonVirtual
   void dispatchErrorToObserver(Object error, StackTrace stackTrace) {
     assert(debugAssertNotDisposed(this, 'dispatchErrorToObserver'));
 
-    if (!mounted) return;
+    if (_disposed) return;
 
     _notifyObserver(
       'onError',
-      // ignore: invalid_use_of_protected_member
-      () => _observer.onError(this, error, stackTrace),
+      (observer) => observer.onError(this, error, stackTrace),
     );
   }
 
-  /// Calls the observer, reporting any exception it throws to Flutter instead
-  /// of letting it break notifier behavior.
-  void _notifyObserver(String event, void Function() call) {
-    try {
-      call();
-    } catch (error, stackTrace) {
-      _reportToFlutter(
-        error,
-        stackTrace,
-        'While notifying the observer of $event',
-      );
-    }
-  }
-
-  void _reportToFlutter(Object error, StackTrace stackTrace, String message) {
-    FlutterError.reportError(
-      FlutterErrorDetails(
-        exception: error,
-        stack: stackTrace,
-        library: 'change_notifier_kit',
-        context: ErrorDescription(message),
-      ),
-    );
-  }
-
-  /// Disposes this notifier.
+  /// Reports the disposal to the observer, then disposes the notifier.
   ///
-  /// Call this when the notifier is no longer needed. The global
-  /// [NotifierObserver] is notified before the underlying [ChangeNotifier] is
-  /// disposed. Calling it more than once has no effect.
-  ///
-  /// Subclasses overriding this method must call `super.dispose()`.
+  /// Calling it again has no effect.
   @override
   @mustCallSuper
   void dispose() {
-    if (_disposed) {
-      return;
-    }
+    if (_disposed) return;
 
     _disposed = true;
-
-    // ignore: invalid_use_of_protected_member
-    _notifyObserver('onDispose', () => _observer.onDispose(this));
+    _notifyObserver('onDispose', (observer) => observer.onDispose(this));
     super.dispose();
   }
-}
 
-/// A default implementation of [NotifierObserver] that does nothing.
-///
-/// The [_DefaultNotifierObserver] class is used as the default observer for every notifier.
-/// It provides a no-op implementation of [NotifierObserver] methods.
-class _DefaultNotifierObserver extends NotifierObserver {
-  const _DefaultNotifierObserver();
+  void _notifyObserver(String event, void Function(StateObserver) notify) {
+    final StateObserver? observer = KitSettings.observer;
+    if (observer == null) return;
+
+    try {
+      notify(observer);
+    } catch (error, stackTrace) {
+      reportErrorToFlutter(
+        error,
+        stackTrace,
+        message: 'While notifying the observer of $event',
+      );
+    }
+  }
 }

@@ -1,7 +1,6 @@
 import 'package:change_notifier_kit/src/resources/notifier_resources_mixin.dart';
 import 'package:flutter/foundation.dart';
 
-
 /// A [ChangeNotifier] with automatic lifecycle management for ChangeNotifierKit
 /// resources.
 ///
@@ -21,9 +20,9 @@ import 'package:flutter/foundation.dart';
 ///
 /// ```dart
 /// class SearchNotifier extends ResourceNotifier {
-///   late final searchQuery = field('');
-///   late final searchMutation = mutation<bool>();
-///   late final searchDebounce = debounce(
+///   late final StateField<String> searchQuery = field('');
+///   late final Mutation<bool> searchMutation = mutation();
+///   late final Debounce searchDebounce = debounce(
 ///     duration: const Duration(milliseconds: 300),
 ///   );
 /// }
@@ -43,4 +42,3 @@ import 'package:flutter/foundation.dart';
 /// [ChangeNotifier] is the base class.
 abstract class ResourceNotifier extends ChangeNotifier
     with NotifierResourcesMixin {}
-

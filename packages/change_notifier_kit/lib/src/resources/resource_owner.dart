@@ -42,7 +42,7 @@ final class ResourceOwner {
 
     _disposed = true;
 
-    final callbacks = _disposeCallbacks;
+    final List<void Function()>? callbacks = _disposeCallbacks;
     _disposeCallbacks = null;
 
     if (callbacks == null) {
@@ -52,7 +52,7 @@ final class ResourceOwner {
     Object? firstError;
     StackTrace? firstStackTrace;
 
-    for (final dispose in callbacks.reversed) {
+    for (final void Function() dispose in callbacks.reversed) {
       try {
         dispose();
       } catch (error, stackTrace) {

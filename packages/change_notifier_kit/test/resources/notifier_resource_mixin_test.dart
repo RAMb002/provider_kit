@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('NotifierResourcesMixin', () {
     late _TestNotifier notifier;
-    var notifierDisposed = false;
+    bool notifierDisposed = false;
 
     setUp(() {
       notifier = _TestNotifier();
@@ -33,25 +33,25 @@ void main() {
     group('resource ownership', () {
       test('disposes all owned resources when notifier is disposed', () {
         fakeAsync((async) {
-          final stateField = notifier.field("initialState");
+          final StateField<String> stateField = notifier.field('initialState');
 
-          final mutation = notifier.mutation<void>();
+          final Mutation<void> mutation = notifier.mutation();
 
-          final group = notifier.mutationGroup<void>();
-          final groupedMutation = group('item');
+          final MutationGroup<void> group = notifier.mutationGroup();
+          final Mutation<void> groupedMutation = group('item');
 
-          final debounce = notifier.debounce(
+          final Debounce debounce = notifier.debounce(
             duration: const Duration(seconds: 1),
           );
 
-          final throttle = notifier.throttle(
+          final Throttle throttle = notifier.throttle(
             duration: const Duration(seconds: 1),
             leading: false,
             trailing: true,
           );
 
-          var debounceCalls = 0;
-          var throttleCalls = 0;
+          int debounceCalls = 0;
+          int throttleCalls = 0;
 
           debounce.run(() => debounceCalls++);
           throttle.run(() => throttleCalls++);
@@ -79,14 +79,17 @@ void main() {
           expect(throttle.isThrottled(), isFalse);
           expect(throttle.isTrailingPending(), isFalse);
 
-          expect(mutation.mounted, isFalse);
-          expect(groupedMutation.mounted, isFalse);
+          expect(mutation.isDisposed, isTrue);
+          expect(groupedMutation.isDisposed, isTrue);
 
-          expectLater(mutation.run(() async {}), throwsA(isA<FlutterError>()));
+          expectLater(
+            mutation.run(() async {}),
+            throwsA(isA<AssertionError>()),
+          );
 
           expectLater(
             groupedMutation.run(() async {}),
-            throwsA(isA<FlutterError>()),
+            throwsA(isA<AssertionError>()),
           );
 
           async.flushMicrotasks();
@@ -97,8 +100,8 @@ void main() {
         'disposes initialized shared debounce and throttle with notifier',
         () {
           fakeAsync((async) {
-            var debounceCalls = 0;
-            var throttleCalls = 0;
+            int debounceCalls = 0;
+            int throttleCalls = 0;
 
             notifier.debounceRun(
               () => debounceCalls++,
@@ -132,9 +135,9 @@ void main() {
       );
 
       test('disposes all created state fields with the notifier', () {
-        final firstField = notifier.field('first');
-        final secondField = notifier.field(0);
-        final thirdField = notifier.field(false);
+        final StateField<String> firstField = notifier.field('first');
+        final StateField<int> secondField = notifier.field(0);
+        final StateField<bool> thirdField = notifier.field(false);
 
         expect(firstField.mounted, isTrue);
         expect(secondField.mounted, isTrue);
@@ -181,8 +184,8 @@ void main() {
     group('shared rate resource forwarding', () {
       test('forwards debounce key and duration', () {
         fakeAsync((async) {
-          var firstCalls = 0;
-          var secondCalls = 0;
+          int firstCalls = 0;
+          int secondCalls = 0;
 
           notifier.debounceRun(
             () => firstCalls++,
@@ -208,8 +211,8 @@ void main() {
       });
 
       test('forwards throttle keys', () {
-        var firstCalls = 0;
-        var secondCalls = 0;
+        int firstCalls = 0;
+        int secondCalls = 0;
 
         notifier.throttleRun(() => firstCalls++, key: 'first');
 

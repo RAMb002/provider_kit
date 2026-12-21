@@ -2,68 +2,60 @@ import 'package:change_notifier_kit/change_notifier_kit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../shared/mocks/notifiers.dart';
+import '../helpers/test_notifiers.dart';
 
 void main() {
-  group('DebugNotifierObserver', () {
-    late DebugNotifierObserver observer;
-    late StateNotifier<int> notifier;
-    late List<String> logs;
-    late DebugPrintCallback originalDebugPrint;
+  final DebugNotifierObserver observer = DebugNotifierObserver();
+  late TestStateNotifier<int> notifier;
+  late List<String> logs;
 
-    setUp(() {
-      observer = DebugNotifierObserver();
-      notifier = TestStateNotifier<int>(0);
-      logs = [];
+  setUp(() {
+    notifier = TestStateNotifier<int>(0);
+    logs = <String>[];
 
-      originalDebugPrint = debugPrint;
-
-      debugPrint = (message, {wrapWidth}) {
-        if (message != null) {
-          logs.add(message);
-        }
-      };
-    });
-
-    tearDown(() {
+    final DebugPrintCallback originalDebugPrint = debugPrint;
+    debugPrint = (message, {wrapWidth}) => logs.add(message!);
+    addTearDown(() {
       debugPrint = originalDebugPrint;
       notifier.dispose();
     });
+  });
 
-    test('logs notifier creation', () {
-      observer.onCreate(notifier);
+  test('prints a creation', () {
+    observer.onCreate(notifier);
 
-      expect(logs, ['[ChangeNotifierKit] Created: ${notifier.runtimeType}']);
-    });
+    expect(logs, <String>[
+      '[ChangeNotifierKit] Created: TestStateNotifier<int>',
+    ]);
+  });
 
-    test('logs state changes', () {
-      const change = Change<int>(currentState: 0, nextState: 1);
+  test('prints a change with both states', () {
+    observer.onChange(notifier, const StateChange<int>(previous: 0, next: 1));
 
-      observer.onChange(notifier, change);
+    expect(logs, <String>[
+      '[ChangeNotifierKit] TestStateNotifier<int>: int → int',
+      '  Previous: 0',
+      '  Current:  1',
+    ]);
+  });
 
-      expect(logs, [
-        '[ChangeNotifierKit] ${notifier.runtimeType}: int → int',
-        '  Previous: 0',
-        '  Current:  1',
-      ]);
-    });
+  test('prints an error and its stack trace', () {
+    final StateError error = StateError('failed');
+    final StackTrace stackTrace = StackTrace.current;
 
-    test('logs notifier errors and stack traces', () {
-      final error = StateError('Test error');
-      final stackTrace = StackTrace.current;
+    observer.onError(notifier, error, stackTrace);
 
-      observer.onError(notifier, error, stackTrace);
+    expect(logs, <String>[
+      '[ChangeNotifierKit] Error in TestStateNotifier<int>: $error',
+      stackTrace.toString(),
+    ]);
+  });
 
-      expect(logs, [
-        '[ChangeNotifierKit] Error in ${notifier.runtimeType}: $error',
-        stackTrace.toString(),
-      ]);
-    });
+  test('prints a disposal', () {
+    observer.onDispose(notifier);
 
-    test('logs notifier disposal', () {
-      observer.onDispose(notifier);
-
-      expect(logs, ['[ChangeNotifierKit] Disposed: ${notifier.runtimeType}']);
-    });
+    expect(logs, <String>[
+      '[ChangeNotifierKit] Disposed: TestStateNotifier<int>',
+    ]);
   });
 }

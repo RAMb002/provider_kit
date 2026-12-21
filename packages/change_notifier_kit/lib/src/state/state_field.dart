@@ -1,78 +1,32 @@
-import 'package:change_notifier_kit/src/base/state_listenable.dart';
 import 'package:flutter/foundation.dart';
+import 'package:state_core/state_core.dart';
 
 /// {@template change_notifier_kit.state_field}
-/// A lightweight observable state field.
+/// A lightweight observable value.
 ///
-/// [StateField] stores a single state value and notifies its listeners when
-/// the value changes.
-///
-/// It implements [StateListenable], so it can be used directly with
-/// ChangeNotifierKit state widgets such as `StateBuilder`, `StateListener`, and
-/// `StateConsumer`.
-///
-/// A [StateField] can be created independently:
+/// A [StateField] stores one value and notifies its listeners when it
+/// changes. It is a [StateSource], so it works with the state widgets:
 ///
 /// ```dart
-/// final name = StateField('John');
-/// ```
-///
-/// Listen to changes using `StateListener`:
-///
-/// ```dart
-/// StateListener(
-///   listenable: name,
-///   listener: (context, state) {
-///     debugPrint('Name: $state');
-///   },
-///   child: const SizedBox(),
-/// );
-/// ```
-///
-/// Other ChangeNotifierKit state widgets, such as `StateBuilder` and
-/// `StateConsumer`, can also be used with a [StateField].
-///
-/// When a [StateField] is created directly, you are responsible for disposing
-/// it when it is no longer needed:
-///
-/// ```dart
-/// final name = StateField('');
-///
-/// // Use the field...
-///
-/// name.dispose();
-/// ```
-///
-/// For fields owned by a [ChangeNotifier], it is highly recommended to use
-/// `NotifierResourcesMixin`. The mixin tracks fields created through
-/// `field` and disposes them when the notifier is disposed.
-///
-/// ```dart
-/// class LoginNotifier extends ChangeNotifier
-///     with NotifierResourcesMixin {
-///   late final name = field('');
-/// }
-/// ```
-///
-/// This avoids having to manually dispose each [StateField].
-///
-/// When a [StateField] is owned by a [ChangeNotifier], pass the field
-/// directly to a state widget:
-///
-/// ```dart
-/// final loginNotifier = LoginNotifier();
+/// final StateField<String> name = StateField<String>('');
 ///
 /// StateBuilder(
-///   listenable: loginNotifier.name,
-///   builder: (context, state, child) {
-///     return Text(state);
-///   },
+///   source: name,
+///   builder: (context, value, child) => Text(value),
 /// );
 /// ```
 ///
-/// The same approach works with `StateListener` and `StateConsumer`.
+/// Dispose a field you create yourself. Fields created through `field` of
+/// `NotifierResourcesMixin` or `StateResourcesMixin` are disposed with their
+/// owner:
+///
+/// ```dart
+/// class LoginNotifier extends ChangeNotifier with NotifierResourcesMixin {
+///   late final StateField<String> name = field('');
+/// }
+/// ```
 /// {@endtemplate}
-class StateField<T> extends ChangeNotifier implements StateListenable<T> {
+class StateField<T> extends ChangeNotifier implements StateSource<T> {
   /// {@macro change_notifier_kit.state_field}
   StateField(this._state);
 
@@ -87,6 +41,15 @@ class StateField<T> extends ChangeNotifier implements StateListenable<T> {
   /// The current state value.
   @override
   T get state => _state;
+
+  /// Calls [listener] with the new value after every change.
+  @override
+  StateSubscription subscribe(StateSourceListener<T> listener) {
+    void notify() => listener(_state);
+
+    addListener(notify);
+    return StateSubscription(() => removeListener(notify));
+  }
 
   /// Updates the state and notifies listeners when the value changes.
   ///

@@ -1,44 +1,50 @@
-import 'package:change_notifier_kit/src/core/change_notifier_kit_core.dart';
-import 'package:change_notifier_kit/src/observer/change.dart';
-import 'package:change_notifier_kit/src/observer/notifier_observer.dart';
 import 'package:flutter/foundation.dart';
+import 'package:state_core/state_core.dart';
 
-class DebugNotifierObserver extends NotifierObserver {
+/// A [StateObserver] that prints every event with [debugPrint].
+///
+/// ```dart
+/// ChangeNotifierKit.configure(observer: DebugNotifierObserver());
+/// ```
+class DebugNotifierObserver extends StateObserver {
+  /// Creates an observer that prints every event.
+  const DebugNotifierObserver();
+
   @override
-  void onCreate(NotifierBase notifier) {
-    super.onCreate(notifier);
+  void onCreate(StateSource<Object?> source) {
+    super.onCreate(source);
 
-    debugPrint('[ChangeNotifierKit] Created: ${notifier.runtimeType}');
+    debugPrint('[ChangeNotifierKit] Created: ${source.runtimeType}');
   }
 
   @override
-  void onChange(NotifierBase notifier, Change change) {
-    super.onChange(notifier, change);
+  void onChange(StateSource<Object?> source, StateChange<Object?> change) {
+    super.onChange(source, change);
 
     debugPrint(
-      '[ChangeNotifierKit] ${notifier.runtimeType}: '
-      '${change.currentState.runtimeType} '
-      '→ ${change.nextState.runtimeType}',
+      '[ChangeNotifierKit] ${source.runtimeType}: '
+      '${change.previous.runtimeType} → ${change.next.runtimeType}',
     );
-
-    debugPrint('  Previous: ${change.currentState}');
-
-    debugPrint('  Current:  ${change.nextState}');
+    debugPrint('  Previous: ${change.previous}');
+    debugPrint('  Current:  ${change.next}');
   }
 
   @override
-  void onError(NotifierBase notifier, Object error, StackTrace stackTrace) {
-    super.onError(notifier, error, stackTrace);
+  void onError(
+    StateSource<Object?> source,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    super.onError(source, error, stackTrace);
 
-    debugPrint('[ChangeNotifierKit] Error in ${notifier.runtimeType}: $error');
-
+    debugPrint('[ChangeNotifierKit] Error in ${source.runtimeType}: $error');
     debugPrint(stackTrace.toString());
   }
 
   @override
-  void onDispose(NotifierBase notifier) {
-    super.onDispose(notifier);
+  void onDispose(StateSource<Object?> source) {
+    super.onDispose(source);
 
-    debugPrint('[ChangeNotifierKit] Disposed: ${notifier.runtimeType}');
+    debugPrint('[ChangeNotifierKit] Disposed: ${source.runtimeType}');
   }
 }
