@@ -48,7 +48,7 @@ void main() {
             builtStates.add('loading:${details.message}:${details.progress}');
             return const SizedBox();
           },
-          onEmptyBuilder: (context) {
+          onEmptyBuilder: (context, onRefresh) {
             builtStates.add('empty');
             return const SizedBox();
           },
@@ -261,7 +261,7 @@ void main() {
           sources: () => (source1.watch, source2.watch, source3.watch),
           onBuild: () {},
           onListen: () {},
-          onEmptyBuilder: (_) {
+          onEmptyBuilder: (_, _) {
             builtStates.add('empty');
             return const SizedBox();
           },
@@ -964,9 +964,9 @@ Widget _buildConsumer<T>({
         onBuild();
         return onLoadingBuilder?.call(context, details) ?? const SizedBox();
       },
-      emptyBuilder: (context) {
+      emptyBuilder: (context, onRefresh) {
         onBuild();
-        return onEmptyBuilder?.call(context) ?? const SizedBox();
+        return onEmptyBuilder?.call(context, onRefresh) ?? const SizedBox();
       },
       errorBuilder: (context, details) {
         onBuild();

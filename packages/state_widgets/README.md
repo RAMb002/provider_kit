@@ -155,7 +155,7 @@ The async widgets take a notifier that holds an `AsyncState`, and show each of i
 | `AsyncLoading` | `loadingBuilder` | `onLoading` | ✅ |
 | `AsyncError` | `errorBuilder` | `onError` | ✅ |
 | `AsyncData` | `dataBuilder` | `onData` | — |
-| [Empty data](#empty-data) | `emptyBuilder` | `onData` | ✅ |
+| [Empty data](#empty-data) | `emptyBuilder` | `onEmpty` | ✅ |
 
 Only `dataBuilder` is required. A state without a builder of its own shows the app's default widget.
 
@@ -169,7 +169,8 @@ AsyncStateWidgetDefaults(
       AppLoader(message: details.message, progress: details.progress),
   errorBuilder: (context, details, isSliver) =>
       AppError(message: details.message, onRetry: details.onRetry),
-  emptyBuilder: (context, isSliver) => const AppEmpty(),
+  emptyBuilder: (context, onRefresh, isSliver) =>
+      AppEmpty(onRefresh: onRefresh),
   child: const MyApp(),
 );
 ```
@@ -178,9 +179,18 @@ Every builder is optional. `isSliver` is `true` when the async widget is a [sliv
 
 1. Its own builder, when it has one.
 2. Otherwise, the default builder of the nearest `AsyncStateWidgetDefaults`.
-3. Otherwise, an empty box or sliver.
+3. Otherwise, a built-in widget.
 
-Empty data is the exception: without any empty builder, it goes to `dataBuilder`.
+The built-in widgets are centered and use the app's theme:
+
+| State | Built-in widget |
+| --- | --- |
+| Initial | Nothing |
+| Loading | A `CircularProgressIndicator`, with the loading message below it when there is one |
+| Error | An error icon, the error's message ("Something went wrong" when it's blank), and a **Retry** button when the error can be retried |
+| Empty data | An empty icon, "No data found", and a **Refresh** button when the notifier can be refreshed |
+
+Their messages go through the `messageResolver`. Their own text, such as the button labels, is in English: to translate it, set your own builders.
 
 > [!TIP]
 > To change the defaults for one screen, translate their messages, or show them in a widget of your own, see [AsyncStateWidgetDefaults](#-asyncstatewidgetdefaults).
@@ -204,7 +214,7 @@ AsyncStateBuilder(
   loadingBuilder: (context, details) => const ProductsSkeleton(),
   errorBuilder: (context, details) =>
       ErrorMessage(details.message, onRetry: details.onRetry),
-  emptyBuilder: (context) => const NoProducts(),
+  emptyBuilder: (context, onRefresh) => NoProducts(onRefresh: onRefresh),
   dataBuilder: (context, products, child) => ProductList(products),
 );
 ```
@@ -226,14 +236,13 @@ Messages are resolved first. See [Localized messages](#localized-messages).
 AsyncStateListener(
   source: ordersNotifier,
   onError: (context, details) => showMessage(context, details.message),
-  onData: (context, orders) {
-    if (orders.isEmpty) showMessage(context, 'No orders yet');
-  },
+  onEmpty: (context, onRefresh) => showMessage(context, 'No orders yet'),
+  onData: (context, orders) => showMessage(context, 'Orders loaded'),
   child: const OrdersPage(),
 );
 ```
 
-Every listener is optional: `onInitial`, `onLoading`, `onData`, and `onError`. Empty data is data, so `onData` receives it.
+Every listener is optional: `onInitial`, `onLoading`, `onData`, `onError`, and `onEmpty`. Without `onEmpty`, `onData` receives empty data.
 
 ### AsyncStateConsumer
 
@@ -298,17 +307,19 @@ The widget reacts only when what it shows changes. For example, while two notifi
 
 ### Empty data
 
-An empty `Iterable` or `Map` is empty data. When there is an empty builder, the widget's or the default one, it shows instead of `dataBuilder`:
+An empty `Iterable` or `Map` is empty data. When there is an empty builder, the widget's or the default one, it shows instead of `dataBuilder`. Likewise, `onEmpty` is called instead of `onData`:
 
 ```dart
 AsyncStateBuilder(
   source: ordersNotifier,
-  emptyBuilder: (context) => const NoOrders(),
+  emptyBuilder: (context, onRefresh) => NoOrders(onRefresh: onRefresh),
   dataBuilder: (context, orders, child) => OrderList(orders),
 );
 ```
 
-Set `handleEmpty` to `false` to build empty data with `dataBuilder`, even when the app has a default empty builder. A `.multi` widget shows the empty builder when any of its notifiers has empty data.
+`onRefresh` refreshes the notifier when it implements `AsyncOperations`. Otherwise, it's `null`, so the UI can hide its refresh button.
+
+Set `handleEmpty` to `false` to send empty data to `dataBuilder` and `onData` instead of an empty widget. A `.multi` widget treats its data as empty when any of its notifiers has empty data, and refreshes each of those notifiers.
 
 ### Retry
 
@@ -322,7 +333,7 @@ A `.multi` widget retries every notifier in error. `AsyncStateView` has no notif
 
 ### Slivers
 
-Set `isSliver` when the widget sits in a `CustomScrollView`. The default builders receive it, and a state without any builder shows an empty sliver:
+Set `isSliver` when the widget sits in a `CustomScrollView`. The default builders receive it, and the built-in widgets fill the remaining space of the scroll view:
 
 ```dart
 CustomScrollView(
@@ -410,7 +421,7 @@ if (isSaving) {
 }
 ```
 
-`initialStateWidget`, `loadingStateWidget`, `errorStateWidget`, and `emptyStateWidget` return the builders of the nearest `AsyncStateWidgetDefaults`. Without one, they build an empty box, or an empty sliver when `isSliver` is `true`.
+`initialStateWidget`, `loadingStateWidget`, `errorStateWidget`, and `emptyStateWidget` return the builders of the nearest `AsyncStateWidgetDefaults`. Without one, they return the built-in widgets.
 
 ---
 

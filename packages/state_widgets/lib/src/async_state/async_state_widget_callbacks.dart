@@ -37,7 +37,13 @@ typedef ErrorStateBuilder = Widget Function(
 );
 
 /// Builds the widget for empty data: an empty [Iterable] or [Map].
-typedef EmptyStateBuilder = Widget Function(BuildContext context);
+///
+/// [onRefresh] refreshes the source when it implements [AsyncOperations], or
+/// is `null` otherwise.
+typedef EmptyStateBuilder = Widget Function(
+  BuildContext context,
+  VoidCallback? onRefresh,
+);
 
 // -----------------------------------------------------------------------------
 // Listeners
@@ -64,6 +70,15 @@ typedef DataStateListener<T> = void Function(BuildContext context, T data);
 typedef ErrorStateListener = void Function(
   BuildContext context,
   ErrorStateDetails details,
+);
+
+/// Called when the state becomes empty data: an empty [Iterable] or [Map].
+///
+/// [onRefresh] refreshes the source when it implements [AsyncOperations], or
+/// is `null` otherwise.
+typedef EmptyStateListener = void Function(
+  BuildContext context,
+  VoidCallback? onRefresh,
 );
 
 // -----------------------------------------------------------------------------
@@ -98,9 +113,12 @@ typedef DefaultErrorStateBuilder = Widget Function(
 
 /// Builds the app's default widget for empty data.
 ///
-/// [isSliver] is whether the widget is placed where a sliver is expected.
+/// [onRefresh] refreshes the source when it implements [AsyncOperations], or
+/// is `null` otherwise. [isSliver] is whether the widget is placed where a
+/// sliver is expected.
 typedef DefaultEmptyStateBuilder = Widget Function(
   BuildContext context,
+  VoidCallback? onRefresh,
   bool isSliver,
 );
 

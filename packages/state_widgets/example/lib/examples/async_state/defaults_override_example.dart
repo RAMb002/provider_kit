@@ -33,7 +33,7 @@ class _DefaultsOverrideExampleState extends State<DefaultsOverrideExample> {
             Expanded(child: CenteredText(details.message ?? '')),
           ],
         ),
-        emptyBuilder: (context, isSliver) =>
+        emptyBuilder: (context, onRefresh, isSliver) =>
             const CenteredText('No fruit today'),
         messageResolver: (context, message) =>
             message == 'Loading...' ? 'Picking fresh fruit...' : null,

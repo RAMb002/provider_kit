@@ -1,6 +1,7 @@
 import 'package:async_state/async_state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:state_widgets/src/async_state/internal/built_in_state_widgets.dart';
 import 'package:state_widgets/state_widgets.dart';
 
 import '../helpers/test_sources.dart';
@@ -19,8 +20,11 @@ Widget dummyLoadingBuilder(
   bool isSliver,
 ) => const SizedBox(key: Key('loading'));
 
-Widget dummyEmptyBuilder(BuildContext context, bool isSliver) =>
-    const SizedBox(key: Key('empty'));
+Widget dummyEmptyBuilder(
+  BuildContext context,
+  VoidCallback? onRefresh,
+  bool isSliver,
+) => const SizedBox(key: Key('empty'));
 
 Widget dummyErrorBuilder(
   BuildContext context,
@@ -41,8 +45,11 @@ Widget customLoadingBuilder(
   bool isSliver,
 ) => const SizedBox(key: Key('custom_loading'));
 
-Widget customEmptyBuilder(BuildContext context, bool isSliver) =>
-    const SizedBox(key: Key('custom_empty'));
+Widget customEmptyBuilder(
+  BuildContext context,
+  VoidCallback? onRefresh,
+  bool isSliver,
+) => const SizedBox(key: Key('custom_empty'));
 
 Widget customErrorBuilder(
   BuildContext context,
@@ -489,57 +496,20 @@ void main() {
       );
     });
 
-    for (final bool isSliver in [false, true]) {
-      testWidgets('context getters build an empty '
-          '${isSliver ? 'sliver' : 'box'} without a builder', (tester) async {
-        final List<Widget> built = [];
-
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Builder(
-              builder: (context) {
-                built.addAll([
-                  context.initialStateWidget(context, isSliver),
-                  context.loadingStateWidget(
-                    context,
-                    const LoadingStateDetails(),
-                    isSliver,
-                  ),
-                  context.errorStateWidget(
-                    context,
-                    ErrorStateDetails(
-                      errorInfo: const ErrorInfo(message: 'error'),
-                      error: StateError('error'),
-                      stackTrace: StackTrace.empty,
-                    ),
-                    isSliver,
-                  ),
-                  context.emptyStateWidget(context, isSliver),
-                ]);
-                return const SizedBox();
-              },
-            ),
-          ),
-        );
-
-        expect(built, hasLength(4));
-
-        for (final Widget widget in built) {
-          if (isSliver) {
-            expect(widget, isA<SliverToBoxAdapter>());
-            expect((widget as SliverToBoxAdapter).child, isNull);
-          } else {
-            expect(
-              widget,
-              isA<SizedBox>()
-                  .having((box) => box.width, 'width', 0)
-                  .having((box) => box.height, 'height', 0),
-            );
-          }
-        }
-      });
-    }
+    testWidgets('context getters return the built-in builders without '
+        'defaults', (tester) async {
+      await tester.pumpWidget(
+        Builder(
+          builder: (context) {
+            expect(context.initialStateWidget, equals(builtInInitialWidget));
+            expect(context.loadingStateWidget, equals(builtInLoadingWidget));
+            expect(context.errorStateWidget, equals(builtInErrorWidget));
+            expect(context.emptyStateWidget, equals(builtInEmptyWidget));
+            return const SizedBox();
+          },
+        ),
+      );
+    });
 
     testWidgets('a custom widget shows the default loading widget', (
       tester,

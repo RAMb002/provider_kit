@@ -60,7 +60,7 @@ class AsyncStateView<T> extends StatelessWidget {
   /// Builds the widget for [AsyncInitial].
   ///
   /// Without it, the widget uses [AsyncStateWidgetDefaults.initialBuilder],
-  /// or else shows an empty box.
+  /// or else shows nothing.
   /// {@endtemplate}
   final InitialStateBuilder? initialBuilder;
 
@@ -68,8 +68,8 @@ class AsyncStateView<T> extends StatelessWidget {
   /// Builds the widget for [AsyncLoading].
   ///
   /// Receives the resolved message and the progress. Without it, the widget
-  /// uses [AsyncStateWidgetDefaults.loadingBuilder], or else shows an empty
-  /// box.
+  /// uses [AsyncStateWidgetDefaults.loadingBuilder], or else a built-in
+  /// progress indicator.
   /// {@endtemplate}
   final LoadingStateBuilder? loadingBuilder;
 
@@ -78,24 +78,27 @@ class AsyncStateView<T> extends StatelessWidget {
   ///
   /// Receives the resolved error information, the original error and stack
   /// trace, and the retry callback. Without it, the widget uses
-  /// [AsyncStateWidgetDefaults.errorBuilder], or else shows an empty box.
+  /// [AsyncStateWidgetDefaults.errorBuilder], or else a built-in error
+  /// message.
   /// {@endtemplate}
   final ErrorStateBuilder? errorBuilder;
 
   /// {@template state_widgets.async_state.empty_builder}
   /// Builds the widget for empty data: an empty [Iterable] or [Map].
   ///
-  /// Without it, the widget uses [AsyncStateWidgetDefaults.emptyBuilder],
-  /// or else passes the empty data to `dataBuilder`.
+  /// Receives a callback that refreshes the source when it implements
+  /// [AsyncOperations], or `null` otherwise. Without it, the widget uses
+  /// [AsyncStateWidgetDefaults.emptyBuilder], or else a built-in "No data
+  /// found" message.
   /// {@endtemplate}
   final EmptyStateBuilder? emptyBuilder;
 
   /// {@template state_widgets.async_state.handle_empty}
   /// Whether empty data shows the empty widget.
   ///
-  /// When `false`, empty data goes to `dataBuilder`, even with an app-wide
-  /// [AsyncStateWidgetDefaults.emptyBuilder]. It can't be `false` with an
-  /// `emptyBuilder`. Defaults to `true`.
+  /// When `false`, empty data goes to `dataBuilder` instead of the app's or
+  /// the built-in empty widget. It can't be `false` with an `emptyBuilder`.
+  /// Defaults to `true`.
   /// {@endtemplate}
   final bool handleEmpty;
 
@@ -104,8 +107,7 @@ class AsyncStateView<T> extends StatelessWidget {
   /// [CustomScrollView].
   ///
   /// It's passed to the builders of [AsyncStateWidgetDefaults], and makes
-  /// the empty box of a state without any builder a sliver. Defaults to
-  /// `false`.
+  /// the built-in widgets slivers. Defaults to `false`.
   /// {@endtemplate}
   final bool isSliver;
 

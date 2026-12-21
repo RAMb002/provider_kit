@@ -8,7 +8,8 @@ import 'package:state_widgets/src/async_state/internal/async_state_presentation.
 /// Calls the listener of an async widget that matches an
 /// [AsyncStatePresentation].
 ///
-/// Empty data is data here: there's no empty listener.
+/// Empty data goes to [onEmpty] when it's given and [handleEmpty] is `true`,
+/// or else to [onData].
 @internal
 @immutable
 final class AsyncStateListeners<T> {
@@ -18,6 +19,8 @@ final class AsyncStateListeners<T> {
     required this.onLoading,
     required this.onData,
     required this.onError,
+    required this.onEmpty,
+    required this.handleEmpty,
   });
 
   /// Called for the initial state.
@@ -31,6 +34,12 @@ final class AsyncStateListeners<T> {
 
   /// Called for an error.
   final ErrorStateListener? onError;
+
+  /// Called for empty data.
+  final EmptyStateListener? onEmpty;
+
+  /// Whether empty data goes to [onEmpty].
+  final bool handleEmpty;
 
   /// Calls the listener for [presentation], if there's one.
   ///
@@ -50,7 +59,13 @@ final class AsyncStateListeners<T> {
         );
 
       case AsyncData<T>(:final T data):
-        onData?.call(context, data);
+        final EmptyStateListener? onEmpty = this.onEmpty;
+
+        if (handleEmpty && presentation.isEmpty && onEmpty != null) {
+          onEmpty(context, presentation.onRefresh);
+        } else {
+          onData?.call(context, data);
+        }
     }
   }
 }

@@ -2,7 +2,8 @@ import 'package:async_state/async_state.dart';
 import 'package:flutter/foundation.dart';
 
 /// An [AsyncState] the way an async widget presents it: with the retry
-/// callback its error details carry, and whether its data counts as empty.
+/// callback its error details carry, whether its data counts as empty, and
+/// the refresh callback of empty data.
 ///
 /// A single source and the sources of a `.multi` widget both turn into a
 /// presentation, so the two are built and listened to the same way.
@@ -14,23 +15,26 @@ final class AsyncStatePresentation<T> {
     this.state, {
     this.onRetry,
     this.isEmpty = false,
+    this.onRefresh,
   });
 
   /// Presents the [state] of [source], or of no source when it's `null`.
   ///
   /// An error retries through its own `onRetry`, or else by refreshing
   /// [source] when it implements [AsyncOperations]. Data is empty when it's
-  /// an empty [Iterable] or [Map].
+  /// an empty [Iterable] or [Map], and refreshes [source] the same way.
   factory AsyncStatePresentation.single(AsyncState<T> state, {Object? source}) {
     return switch (state) {
       AsyncError<T>(:final RetryCallback? onRetry) => AsyncStatePresentation(
         state,
         onRetry: onRetry ?? refreshCallback(source),
       ),
-      AsyncData<T>(:final T data) => AsyncStatePresentation(
-        state,
-        isEmpty: isEmptyData(data),
-      ),
+      AsyncData<T>(:final T data) when isEmptyData(data) =>
+        AsyncStatePresentation(
+          state,
+          isEmpty: true,
+          onRefresh: refreshCallback(source),
+        ),
       _ => AsyncStatePresentation(state),
     };
   }
@@ -43,6 +47,9 @@ final class AsyncStatePresentation<T> {
 
   /// Whether [state] is data that counts as empty.
   final bool isEmpty;
+
+  /// Refreshes when [state] is empty data, or `null` when nothing can.
+  final VoidCallback? onRefresh;
 }
 
 /// Whether [data] is an empty [Iterable] or [Map].

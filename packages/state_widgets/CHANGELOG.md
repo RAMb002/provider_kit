@@ -12,8 +12,9 @@
   with a builder or a listener for each case of `AsyncState`, and their
   `.multi` versions, which combine several sources of `AsyncState` into one.
 - Add `AsyncStateView`, which builds an `AsyncState` value.
-- Show empty data, an empty `Iterable` or `Map`, with `emptyBuilder`, unless
-  `handleEmpty` is `false`.
+- Show empty data, an empty `Iterable` or `Map`, with `emptyBuilder` and
+  `onEmpty`, unless `handleEmpty` is `false`. Their refresh callback
+  refreshes a source that implements `AsyncOperations`.
 - Add `LoadingStateDetails` and `ErrorStateDetails`. The retry callback uses
   the error's own `onRetry`, or refreshes a source that implements
   `AsyncOperations`.
@@ -21,4 +22,5 @@
   resolvers, `AsyncStateWidgetDefaults.override` to change them in a
   subtree, and the `BuildContext` getters `initialStateWidget`,
   `loadingStateWidget`, `errorStateWidget`, `emptyStateWidget`, and
-  `resolveMessage`.
+  `resolveMessage`. Without defaults, the widgets show built-in loading,
+  error, and empty widgets in the app's theme.

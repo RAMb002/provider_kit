@@ -53,6 +53,10 @@ Widget testDefaultErrorBuilder(
 }
 
 /// Default builders that show an empty box.
-Widget testDefaultEmptyBuilder(BuildContext context, bool isSliver) {
+Widget testDefaultEmptyBuilder(
+  BuildContext context,
+  VoidCallback? onRefresh,
+  bool isSliver,
+) {
   return const SizedBox();
 }

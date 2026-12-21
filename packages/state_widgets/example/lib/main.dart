@@ -9,34 +9,11 @@ class ExampleApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The widgets every async widget shows for the states it has no builder
-    // for.
+    // Without builders of their own, the async widgets show the built-in
+    // loading, error and empty widgets. Only the initial state is set here.
     return AsyncStateWidgetDefaults(
       initialBuilder: (context, isSliver) =>
-          const _StateMessage(Text('Tap Load')),
-      loadingBuilder: (context, details, isSliver) => _StateMessage(
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 16,
-          children: [
-            CircularProgressIndicator(value: details.progress),
-            Text(details.message ?? ''),
-          ],
-        ),
-      ),
-      errorBuilder: (context, details, isSliver) => _StateMessage(
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 16,
-          children: [
-            Text(details.message),
-            if (details.onRetry case final VoidCallback onRetry)
-              FilledButton(onPressed: onRetry, child: const Text('Retry')),
-          ],
-        ),
-      ),
-      emptyBuilder: (context, isSliver) =>
-          const _StateMessage(Text('Nothing here')),
+          const Center(child: Text('Tap Load')),
       child: MaterialApp(
         title: 'state_widgets examples',
         theme: ThemeData(
@@ -47,19 +24,6 @@ class ExampleApp extends StatelessWidget {
         ),
         home: const HomePage(),
       ),
-    );
-  }
-}
-
-class _StateMessage extends StatelessWidget {
-  const _StateMessage(this.child);
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(padding: const EdgeInsets.all(24), child: child),
     );
   }
 }

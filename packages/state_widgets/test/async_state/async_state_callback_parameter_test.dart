@@ -29,7 +29,7 @@ void main() {
         AsyncStateWidgetDefaults(
           initialBuilder: (_, _) => const SizedBox(),
           loadingBuilder: (_, _, _) => const SizedBox(),
-          emptyBuilder: (_, _) => const SizedBox(),
+          emptyBuilder: (_, _, _) => const SizedBox(),
           errorBuilder: (_, _, _) => const SizedBox(),
           child: AsyncStateConsumer<T>(
             source: source,
@@ -218,7 +218,7 @@ void main() {
       await tester.pumpWidget(
         buildConsumer(
           source: source,
-          emptyBuilder: (context) {
+          emptyBuilder: (context, onRefresh) {
             capturedContext = context;
             emptyBuilderCalls++;
             return const SizedBox();

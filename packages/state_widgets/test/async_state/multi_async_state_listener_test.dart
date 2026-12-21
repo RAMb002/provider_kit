@@ -543,6 +543,7 @@ void main() {
           source: singleSource(source),
           onInitial: (_) {},
           onLoading: (_, _) {},
+          onEmpty: (_, _) {},
           onError: (_, _) {},
           onData: (_, _) {},
           listenWhen: (_, _) => true,
@@ -575,6 +576,7 @@ void main() {
         expect(description.any((value) => value.contains('onLoading')), isTrue);
 
         expect(description.any((value) => value.contains('onError')), isTrue);
+        expect(description.any((value) => value.contains('onEmpty')), isTrue);
 
         expect(description.any((value) => value.contains('onData')), isTrue);
       },

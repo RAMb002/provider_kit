@@ -29,6 +29,7 @@ class _AsyncStateListenerExampleState extends State<AsyncStateListenerExample> {
         onData: (context, fruits) =>
             showMessage(context, 'Loaded ${fruits.length} fruits'),
         onError: (context, details) => showMessage(context, details.message),
+        onEmpty: (context, onRefresh) => showMessage(context, 'No fruit today'),
         child: const CenteredText('Load to see a message'),
       ),
       bottomNavigationBar: LoadControls(notifier: _fruits),

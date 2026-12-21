@@ -66,13 +66,14 @@ abstract class AsyncStateConsumer<T> extends StatelessWidget {
     this.onLoading,
     this.onData,
     this.onError,
+    this.onEmpty,
     this.handleEmpty = true,
     this.isSliver = false,
     this.callListenerOnInit = false,
     this.child,
   }) : assert(
-         handleEmpty || emptyBuilder == null,
-         'emptyBuilder is never used when handleEmpty is false.',
+         handleEmpty || (emptyBuilder == null && onEmpty == null),
+         'emptyBuilder and onEmpty are never used when handleEmpty is false.',
        );
 
   /// {@macro state_widgets.async_state_consumer}
@@ -92,6 +93,7 @@ abstract class AsyncStateConsumer<T> extends StatelessWidget {
     LoadingStateListener? onLoading,
     DataStateListener<T>? onData,
     ErrorStateListener? onError,
+    EmptyStateListener? onEmpty,
     BuildWhen<AsyncState<T>>? buildWhen,
     ListenWhen<AsyncState<T>>? listenWhen,
     bool handleEmpty,
@@ -117,6 +119,7 @@ abstract class AsyncStateConsumer<T> extends StatelessWidget {
     LoadingStateListener? onLoading,
     DataStateListener<T>? onData,
     ErrorStateListener? onError,
+    EmptyStateListener? onEmpty,
     BuildWhen<T>? buildWhen,
     ListenWhen<T>? listenWhen,
     bool handleEmpty,
@@ -152,7 +155,12 @@ abstract class AsyncStateConsumer<T> extends StatelessWidget {
   /// {@macro state_widgets.async_state.on_error}
   final ErrorStateListener? onError;
 
+  /// {@macro state_widgets.async_state.on_empty}
+  final EmptyStateListener? onEmpty;
+
   /// {@macro state_widgets.async_state.handle_empty}
+  ///
+  /// When `false`, empty data also goes to `onData`.
   final bool handleEmpty;
 
   /// {@macro state_widgets.async_state.is_sliver}
@@ -182,6 +190,8 @@ abstract class AsyncStateConsumer<T> extends StatelessWidget {
       onLoading: onLoading,
       onData: onData,
       onError: onError,
+      onEmpty: onEmpty,
+      handleEmpty: handleEmpty,
     );
   }
 
@@ -224,6 +234,7 @@ abstract class AsyncStateConsumer<T> extends StatelessWidget {
       )
       ..add(ObjectFlagProperty<DataStateListener<T>?>.has('onData', onData))
       ..add(ObjectFlagProperty<ErrorStateListener?>.has('onError', onError))
+      ..add(ObjectFlagProperty<EmptyStateListener?>.has('onEmpty', onEmpty))
       ..add(
         DiagnosticsProperty<bool>(
           'handleEmpty',
@@ -258,6 +269,7 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
     super.onLoading,
     super.onData,
     super.onError,
+    super.onEmpty,
     this.buildWhen,
     this.listenWhen,
     super.handleEmpty,
@@ -329,6 +341,7 @@ final class _MultiAsyncStateConsumer<T> extends AsyncStateConsumer<T> {
     super.onLoading,
     super.onData,
     super.onError,
+    super.onEmpty,
     this.buildWhen,
     this.listenWhen,
     super.handleEmpty,

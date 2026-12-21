@@ -28,6 +28,7 @@ sealed class MultiAsyncStateAggregate {
     bool isEmpty = false;
 
     final List<AsyncStateSource> retrySources = [];
+    final List<AsyncStateSource> refreshSources = [];
 
     double progressTotal = 0;
     int progressCount = 0;
@@ -53,7 +54,11 @@ sealed class MultiAsyncStateAggregate {
           }
 
         case AsyncData<Object?>(:final Object? data):
-          if (isEmptyData(data)) isEmpty = true;
+          if (!isEmptyData(data)) continue;
+
+          isEmpty = true;
+
+          if (source is AsyncOperations) refreshSources.add(source);
       }
     }
 
@@ -73,7 +78,10 @@ sealed class MultiAsyncStateAggregate {
       );
     }
 
-    return _DataAggregate(isEmpty: isEmpty);
+    return _DataAggregate(
+      isEmpty: isEmpty,
+      refreshSources: List.unmodifiable(refreshSources),
+    );
   }
 
   /// Whether every source has data.
@@ -82,8 +90,8 @@ sealed class MultiAsyncStateAggregate {
   /// Whether this aggregate presents the same as [other].
   ///
   /// Only what reaches the builders and listeners is compared: the details
-  /// of the first error or loading state, which sources the retry callback
-  /// reloads, and whether the data is empty.
+  /// of the first error or loading state, which sources the retry and
+  /// refresh callbacks reload, and whether the data is empty.
   bool isSameAs(MultiAsyncStateAggregate other);
 
   /// Presents [value], the value of the widget's `source` callback.
@@ -177,19 +185,42 @@ final class _LoadingAggregate extends MultiAsyncStateAggregate {
 }
 
 final class _DataAggregate extends MultiAsyncStateAggregate {
-  const _DataAggregate({required this.isEmpty});
+  const _DataAggregate({required this.isEmpty, required this.refreshSources});
 
   /// Whether any source has empty data.
   final bool isEmpty;
 
+  /// The sources with empty data that can be refreshed, in `.watch` order.
+  final List<AsyncStateSource> refreshSources;
+
   @override
   bool isSameAs(MultiAsyncStateAggregate other) {
-    return other is _DataAggregate && other.isEmpty == isEmpty;
+    return other is _DataAggregate &&
+        other.isEmpty == isEmpty &&
+        _isSameSources(other.refreshSources, refreshSources);
   }
 
   @override
   AsyncStatePresentation<T> present<T>(T value) {
-    return AsyncStatePresentation<T>(AsyncData<T>(value), isEmpty: isEmpty);
+    return AsyncStatePresentation<T>(
+      AsyncData<T>(value),
+      isEmpty: isEmpty,
+      onRefresh: refreshSources.isEmpty ? null : _refresh,
+    );
+  }
+
+  /// Refreshes every source in [refreshSources] that still has empty data.
+  void _refresh() {
+    for (final AsyncStateSource source in refreshSources) {
+      if (source.state case AsyncData<Object?>(:final Object? data)
+          when isEmptyData(data)) {
+        _guard(
+          () => (source as AsyncOperations).refresh().ignore(),
+          'while calling AsyncOperations.refresh for '
+          '${describeIdentity(source)}',
+        );
+      }
+    }
   }
 }
 

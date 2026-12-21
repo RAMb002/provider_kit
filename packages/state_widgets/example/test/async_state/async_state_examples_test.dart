@@ -12,7 +12,7 @@ void main() {
 
       await tester.tap(find.text('Load'));
       await tester.pump();
-      expect(find.text('Loading...'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
       await finishLoading(tester);
       expect(find.text('Apple'), findsOneWidget);
@@ -24,7 +24,7 @@ void main() {
       await tester.tap(find.text('Empty'));
       await finishLoading(tester);
 
-      expect(find.text('Nothing here'), findsOneWidget);
+      expect(find.text('No data found'), findsOneWidget);
     });
 
     testWidgets('shows the error, and retries', (tester) async {
@@ -36,7 +36,7 @@ void main() {
 
       await tester.tap(find.text('Retry'));
       await tester.pump();
-      expect(find.text('Loading...'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
       await finishLoading(tester);
       expect(find.text('Apple'), findsOneWidget);
@@ -54,6 +54,10 @@ void main() {
 
     await finishLoading(tester);
     expect(find.text('Loaded 4 fruits'), findsOneWidget);
+
+    await tester.tap(find.text('Empty'));
+    await finishLoading(tester);
+    expect(find.text('No fruit today'), findsOneWidget);
 
     await tester.tap(find.text('Fail'));
     await finishLoading(tester);
@@ -101,7 +105,7 @@ void main() {
 
       await tester.tap(find.text('Load').first);
       await tester.pump();
-      expect(find.text('Loading...'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
       await finishLoading(tester);
       expect(find.text('Apple'), findsOneWidget);
@@ -132,7 +136,7 @@ void main() {
       await tester.tap(find.text('Empty').first);
       await finishLoading(tester);
 
-      expect(find.text('Nothing here'), findsOneWidget);
+      expect(find.text('No data found'), findsOneWidget);
       expect(find.text('AsyncData, empty'), findsOneWidget);
     });
   });

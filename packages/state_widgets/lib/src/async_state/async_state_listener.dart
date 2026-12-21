@@ -27,7 +27,8 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 /// );
 /// ```
 ///
-/// Empty data is data here: [onData] receives it.
+/// Empty data, an empty [Iterable] or [Map], goes to [onEmpty] when it's
+/// given, or else to [onData].
 /// {@endtemplate}
 ///
 /// {@macro state_widgets.async_state.messages}
@@ -58,6 +59,7 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
     this.onLoading,
     this.onData,
     this.onError,
+    this.onEmpty,
     this.callListenerOnInit = false,
     super.child,
   });
@@ -74,6 +76,7 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
     LoadingStateListener? onLoading,
     DataStateListener<T>? onData,
     ErrorStateListener? onError,
+    EmptyStateListener? onEmpty,
     ListenWhen<AsyncState<T>>? listenWhen,
     bool callListenerOnInit,
     Widget? child,
@@ -91,6 +94,7 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
     LoadingStateListener? onLoading,
     DataStateListener<T>? onData,
     ErrorStateListener? onError,
+    EmptyStateListener? onEmpty,
     ListenWhen<T>? listenWhen,
     bool callListenerOnInit,
     Widget? child,
@@ -111,7 +115,7 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
   /// {@template state_widgets.async_state.on_data}
   /// Called when the state becomes [AsyncData], or its data changes.
   ///
-  /// Receives the data, which may be empty.
+  /// Receives the data, which is empty only without an `onEmpty`.
   /// {@endtemplate}
   final DataStateListener<T>? onData;
 
@@ -123,6 +127,14 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
   /// {@endtemplate}
   final ErrorStateListener? onError;
 
+  /// {@template state_widgets.async_state.on_empty}
+  /// Called when the state becomes empty data: an empty [Iterable] or [Map].
+  ///
+  /// Receives a callback that refreshes the source when it implements
+  /// [AsyncOperations]. Without it, `onData` receives empty data.
+  /// {@endtemplate}
+  final EmptyStateListener? onEmpty;
+
   /// {@macro state_widgets.state_listener.call_listener_on_init}
   final bool callListenerOnInit;
 
@@ -132,6 +144,8 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
       onLoading: onLoading,
       onData: onData,
       onError: onError,
+      onEmpty: onEmpty,
+      handleEmpty: true,
     );
   }
 
@@ -147,6 +161,7 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
       )
       ..add(ObjectFlagProperty<DataStateListener<T>?>.has('onData', onData))
       ..add(ObjectFlagProperty<ErrorStateListener?>.has('onError', onError))
+      ..add(ObjectFlagProperty<EmptyStateListener?>.has('onEmpty', onEmpty))
       ..add(
         DiagnosticsProperty<bool>(
           'callListenerOnInit',
@@ -165,6 +180,7 @@ final class _AsyncStateListener<T> extends AsyncStateListener<T> {
     super.onLoading,
     super.onData,
     super.onError,
+    super.onEmpty,
     this.listenWhen,
     super.callListenerOnInit,
     super.child,
@@ -213,6 +229,7 @@ final class _MultiAsyncStateListener<T> extends AsyncStateListener<T> {
     super.onLoading,
     super.onData,
     super.onError,
+    super.onEmpty,
     this.listenWhen,
     super.callListenerOnInit,
     super.child,

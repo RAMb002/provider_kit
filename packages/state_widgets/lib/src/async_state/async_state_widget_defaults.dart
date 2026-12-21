@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
-import 'package:state_widgets/src/async_state/async_state_details.dart';
 import 'package:state_widgets/src/async_state/async_state_widget_callbacks.dart';
+import 'package:state_widgets/src/async_state/internal/built_in_state_widgets.dart';
 
 /// {@template state_widgets.async_state_widget_defaults}
 /// The app's default widgets for async states, and how their messages are
@@ -15,14 +15,22 @@ import 'package:state_widgets/src/async_state/async_state_widget_callbacks.dart'
 ///       AppLoader(message: details.message, progress: details.progress),
 ///   errorBuilder: (context, details, isSliver) =>
 ///       AppError(message: details.message, onRetry: details.onRetry),
-///   emptyBuilder: (context, isSliver) => const AppEmpty(),
+///   emptyBuilder: (context, onRefresh, isSliver) =>
+///       AppEmpty(onRefresh: onRefresh),
 ///   messageResolver: (context, message) => message.tr(),
 ///   child: const MyApp(),
 /// );
 /// ```
 ///
-/// Every builder is optional. Without one, initial, loading and error show an
-/// empty box, and empty data goes to `dataBuilder`.
+/// Every builder is optional. Without one, the widgets show a built-in
+/// widget, centered and in the app's theme:
+///
+/// - **Initial**: nothing.
+/// - **Loading**: a `CircularProgressIndicator`, with the message below it.
+/// - **Error**: an icon, the error's message, and a retry button when the
+///   error can be retried.
+/// - **Empty data**: an icon, "No data found", and a refresh button when the
+///   source can be refreshed.
 ///
 /// Builders receive `isSliver`, which is `true` when the widget sits where a
 /// sliver is expected, such as in a [CustomScrollView].
@@ -109,23 +117,25 @@ class AsyncStateWidgetDefaults extends InheritedWidget {
 
   /// Builds the default widget for `AsyncInitial`.
   ///
-  /// Without it, the widgets show an empty box.
+  /// Without it, the widgets show nothing.
   final DefaultInitialStateBuilder? initialBuilder;
 
   /// Builds the default widget for `AsyncLoading`.
   ///
-  /// Without it, the widgets show an empty box.
+  /// Without it, the widgets show a centered `CircularProgressIndicator`,
+  /// with the message below it.
   final DefaultLoadingStateBuilder? loadingBuilder;
 
   /// Builds the default widget for `AsyncError`.
   ///
-  /// Without it, the widgets show an empty box.
+  /// Without it, the widgets show the error's message, centered, with a retry
+  /// button when the error can be retried.
   final DefaultErrorStateBuilder? errorBuilder;
 
   /// Builds the default widget for empty data: an empty `Iterable` or `Map`.
   ///
-  /// Without it, empty data goes to `dataBuilder`, unless the widget has an
-  /// `emptyBuilder` of its own.
+  /// Without it, the widgets show a centered "No data found" message, with a
+  /// refresh button when the source can be refreshed.
   final DefaultEmptyStateBuilder? emptyBuilder;
 
   /// Turns loading and error messages into display text.
@@ -199,31 +209,31 @@ class AsyncStateWidgetDefaults extends InheritedWidget {
 /// ```
 ///
 /// Each getter returns the builder of the nearest [AsyncStateWidgetDefaults].
-/// Without one, it returns a builder of an empty box, or of an empty sliver
-/// when `isSliver` is `true`: the same widget the async widgets show.
+/// Without one, it returns the builder of the built-in widget: the same
+/// widget the async widgets show.
 extension AsyncStateWidgetDefaultsContext on BuildContext {
   /// The app's default builder for `AsyncInitial`.
   DefaultInitialStateBuilder get initialStateWidget {
     return AsyncStateWidgetDefaults.maybeOf(this)?.initialBuilder ??
-        _emptyInitialBuilder;
+        builtInInitialWidget;
   }
 
   /// The app's default builder for `AsyncLoading`.
   DefaultLoadingStateBuilder get loadingStateWidget {
     return AsyncStateWidgetDefaults.maybeOf(this)?.loadingBuilder ??
-        _emptyLoadingBuilder;
+        builtInLoadingWidget;
   }
 
   /// The app's default builder for `AsyncError`.
   DefaultErrorStateBuilder get errorStateWidget {
     return AsyncStateWidgetDefaults.maybeOf(this)?.errorBuilder ??
-        _emptyErrorBuilder;
+        builtInErrorWidget;
   }
 
   /// The app's default builder for empty data.
   DefaultEmptyStateBuilder get emptyStateWidget {
     return AsyncStateWidgetDefaults.maybeOf(this)?.emptyBuilder ??
-        _emptyEmptyBuilder;
+        builtInEmptyWidget;
   }
 
   /// Resolves [message] through the resolvers of the nearest
@@ -237,34 +247,4 @@ extension AsyncStateWidgetDefaultsContext on BuildContext {
     return AsyncStateWidgetDefaults.maybeOf(this)?._resolve(this, message) ??
         message;
   }
-}
-
-Widget _emptyInitialBuilder(BuildContext context, bool isSliver) {
-  return _emptyStateBox(isSliver: isSliver);
-}
-
-Widget _emptyLoadingBuilder(
-  BuildContext context,
-  LoadingStateDetails details,
-  bool isSliver,
-) {
-  return _emptyStateBox(isSliver: isSliver);
-}
-
-Widget _emptyErrorBuilder(
-  BuildContext context,
-  ErrorStateDetails details,
-  bool isSliver,
-) {
-  return _emptyStateBox(isSliver: isSliver);
-}
-
-Widget _emptyEmptyBuilder(BuildContext context, bool isSliver) {
-  return _emptyStateBox(isSliver: isSliver);
-}
-
-/// What a state shows without any builder: an empty box, or an empty sliver
-/// when [isSliver] is `true`.
-Widget _emptyStateBox({required bool isSliver}) {
-  return isSliver ? const SliverToBoxAdapter() : const SizedBox.shrink();
 }

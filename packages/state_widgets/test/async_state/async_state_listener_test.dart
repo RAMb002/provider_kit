@@ -204,7 +204,7 @@ void main() {
           AsyncStateWidgetDefaults(
             initialBuilder: (_, _) => const SizedBox(),
             loadingBuilder: (_, _, _) => const SizedBox(),
-            emptyBuilder: (_, _) => const SizedBox(),
+            emptyBuilder: (_, _, _) => const SizedBox(),
             errorBuilder: (_, _, _) => const SizedBox(),
             messageResolver: (context, message) => 'localized:$message',
             child: Directionality(
@@ -860,6 +860,7 @@ void main() {
         source: TestAsyncSource<String>(),
         onData: (_, _) {},
         onLoading: (_, _) {},
+        onEmpty: (_, _) {},
         onError: (_, _) {},
         onInitial: (_) {},
         listenWhen: (_, _) => true,
@@ -884,6 +885,7 @@ void main() {
       expect(description.any((e) => e.contains('onInitial')), isTrue);
       expect(description.any((e) => e.contains('onLoading')), isTrue);
       expect(description.any((e) => e.contains('onError')), isTrue);
+      expect(description.any((e) => e.contains('onEmpty')), isTrue);
       expect(description.any((e) => e.contains('onData')), isTrue);
     });
   });

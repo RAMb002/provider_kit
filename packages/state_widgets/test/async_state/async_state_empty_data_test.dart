@@ -15,7 +15,7 @@ Widget _builder<T>(T data, {bool handleEmpty = true}) {
     AsyncStateView<T>(
       state: AsyncData(data),
       handleEmpty: handleEmpty,
-      emptyBuilder: handleEmpty ? (_) => const Text('empty') : null,
+      emptyBuilder: handleEmpty ? (_, _) => const Text('empty') : null,
       dataBuilder: (_, _, _) => const Text('data'),
     ),
   );
@@ -26,7 +26,7 @@ Matcher _throwsHandleEmptyAssertion() {
     isA<AssertionError>().having(
       (error) => error.message,
       'message',
-      'emptyBuilder is never used when handleEmpty is false.',
+      endsWith('never used when handleEmpty is false.'),
     ),
   );
 }
@@ -69,22 +69,25 @@ void main() {
       expect(find.text('data'), findsOneWidget);
     });
 
-    testWidgets('builds the data when no emptyBuilder exists', (tester) async {
-      List<int>? builtData;
+    testWidgets('shows the built-in empty widget when no emptyBuilder exists', (
+      tester,
+    ) async {
+      bool isDataBuilt = false;
 
       await tester.pumpWidget(
         _host(
           AsyncStateView<List<int>>(
             state: const AsyncData([]),
-            dataBuilder: (_, data, _) {
-              builtData = data;
+            dataBuilder: (_, _, _) {
+              isDataBuilt = true;
               return const SizedBox();
             },
           ),
         ),
       );
 
-      expect(builtData, isEmpty);
+      expect(find.text('No data found'), findsOneWidget);
+      expect(isDataBuilt, isFalse);
     });
 
     testWidgets('prefers the widget emptyBuilder over the default', (
@@ -93,10 +96,10 @@ void main() {
       await tester.pumpWidget(
         _host(
           AsyncStateWidgetDefaults(
-            emptyBuilder: (_, _) => const Text('default empty'),
+            emptyBuilder: (_, _, _) => const Text('default empty'),
             child: AsyncStateView<List<int>>(
               state: const AsyncData([]),
-              emptyBuilder: (_) => const Text('widget empty'),
+              emptyBuilder: (_, _) => const Text('widget empty'),
               dataBuilder: (_, _, _) => const Text('data'),
             ),
           ),
@@ -116,7 +119,7 @@ void main() {
       await tester.pumpWidget(
         _host(
           AsyncStateWidgetDefaults(
-            emptyBuilder: (_, _) => const Text('default empty'),
+            emptyBuilder: (_, _, _) => const Text('default empty'),
             child: Column(
               children: [
                 AsyncStateBuilder<List<int>>(
@@ -158,7 +161,7 @@ void main() {
         const AsyncData([]),
       );
 
-      Widget emptyBuilder(BuildContext context) {
+      Widget emptyBuilder(BuildContext context, VoidCallback? onRefresh) {
         return const SizedBox();
       }
 

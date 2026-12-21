@@ -13,6 +13,7 @@ dependencies:
   async_state: ^0.1.0
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   nested: ^1.0.0
   state_core: ^0.1.0
 

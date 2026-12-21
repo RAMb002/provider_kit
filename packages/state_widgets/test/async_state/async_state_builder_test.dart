@@ -1,6 +1,6 @@
 import 'package:async_state/async_state.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:state_widgets/state_widgets.dart';
 
@@ -19,7 +19,7 @@ Widget _withDefaults(Widget child) {
   return AsyncStateWidgetDefaults(
     initialBuilder: (_, _) => const SizedBox(key: _defaultInitialKey),
     loadingBuilder: (_, _, _) => const SizedBox(key: _defaultLoadingKey),
-    emptyBuilder: (_, _) => const SizedBox(key: _defaultEmptyKey),
+    emptyBuilder: (_, _, _) => const SizedBox(key: _defaultEmptyKey),
     errorBuilder: (_, _, _) => const SizedBox(key: _defaultErrorKey),
     child: child,
   );
@@ -212,7 +212,7 @@ void main() {
           textDirection: TextDirection.ltr,
           child: AsyncStateBuilder<List<String>>(
             source: source,
-            emptyBuilder: (_) {
+            emptyBuilder: (_, _) {
               emptyBuilderCalls++;
               return const SizedBox();
             },
@@ -351,78 +351,84 @@ void main() {
       expect(find.byKey(_defaultErrorKey), findsOneWidget);
     });
 
-    testWidgets(
-      'shows an empty box for a state without a builder or a default',
-      (tester) async {
-        final TestAsyncSource<String> source = TestAsyncSource();
+    testWidgets('shows the built-in widgets for a state without a builder or a '
+        'default', (tester) async {
+      final TestAsyncSource<String> source = TestAsyncSource();
 
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: AsyncStateBuilder<String>(
-              source: source,
-              dataBuilder: (_, _, _) => const Text('data'),
-            ),
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: AsyncStateBuilder<String>(
+            source: source,
+            dataBuilder: (_, _, _) => const Text('data'),
           ),
-        );
+        ),
+      );
 
-        expect(tester.takeException(), isNull);
+      expect(tester.takeException(), isNull);
 
-        final SizedBox box = tester.widget(find.byType(SizedBox));
-        expect(box.width, 0);
-        expect(box.height, 0);
+      final SizedBox box = tester.widget(find.byType(SizedBox));
+      expect(box.width, 0);
+      expect(box.height, 0);
 
-        source.emit(const AsyncLoading());
-        await tester.pump();
-        expect(find.byType(SizedBox), findsOneWidget);
+      source.emit(const AsyncLoading());
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-        source.emit(AsyncError(StateError('error'), StackTrace.empty));
-        await tester.pump();
-        expect(find.byType(SizedBox), findsOneWidget);
+      source.emit(AsyncError(StateError('error'), StackTrace.empty));
+      await tester.pump();
+      expect(find.text('Bad state: error'), findsOneWidget);
 
-        source.emit(const AsyncData('done'));
-        await tester.pump();
-        expect(find.text('done'), findsNothing);
-        expect(find.text('data'), findsOneWidget);
-      },
-    );
+      source.emit(const AsyncData('done'));
+      await tester.pump();
+      expect(find.text('done'), findsNothing);
+      expect(find.text('data'), findsOneWidget);
+    });
 
-    testWidgets(
-      'shows an empty sliver for a state without a builder or a default',
-      (tester) async {
-        final TestAsyncSource<String> source = TestAsyncSource();
+    testWidgets('shows the built-in slivers for a state without a builder or a '
+        'default', (tester) async {
+      final TestAsyncSource<String> source = TestAsyncSource();
 
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: CustomScrollView(
-              slivers: [
-                AsyncStateBuilder<String>(
-                  source: source,
-                  isSliver: true,
-                  dataBuilder: (_, data, _) =>
-                      SliverToBoxAdapter(child: Text(data)),
-                ),
-              ],
-            ),
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: CustomScrollView(
+            slivers: [
+              AsyncStateBuilder<String>(
+                source: source,
+                isSliver: true,
+                dataBuilder: (_, data, _) =>
+                    SliverToBoxAdapter(child: Text(data)),
+              ),
+            ],
           ),
-        );
+        ),
+      );
 
-        expect(tester.takeException(), isNull);
+      expect(tester.takeException(), isNull);
 
-        // A sliver without extent counts as offstage.
-        final Finder emptySliver = find.byType(
-          SliverToBoxAdapter,
-          skipOffstage: false,
-        );
-        expect(emptySliver, findsOneWidget);
-        expect(tester.widget<SliverToBoxAdapter>(emptySliver).child, isNull);
+      // A sliver without extent counts as offstage.
+      final Finder emptySliver = find.byType(
+        SliverToBoxAdapter,
+        skipOffstage: false,
+      );
+      expect(emptySliver, findsOneWidget);
+      expect(tester.widget<SliverToBoxAdapter>(emptySliver).child, isNull);
 
-        source.emit(const AsyncData('done'));
-        await tester.pump();
-        expect(find.text('done'), findsOneWidget);
-      },
-    );
+      source.emit(const AsyncLoading());
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(SliverFillRemaining),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+
+      source.emit(const AsyncData('done'));
+      await tester.pump();
+      expect(find.text('done'), findsOneWidget);
+    });
 
     testWidgets(
       'updates the localized message when locale changes without a state change',
@@ -519,7 +525,7 @@ void main() {
                   calledBuilders.add('loading');
                   return const SizedBox();
                 },
-                emptyBuilder: (context) {
+                emptyBuilder: (context, onRefresh) {
                   expectContext(context);
                   calledBuilders.add('empty');
                   return const SizedBox();
@@ -811,7 +817,7 @@ void main() {
               isSliverPassed = isSliver;
               return const SizedBox();
             },
-            emptyBuilder: (_, _) => const SizedBox(),
+            emptyBuilder: (_, _, _) => const SizedBox(),
             errorBuilder: (_, _, _) => const SizedBox(),
             child: Directionality(
               textDirection: TextDirection.ltr,
@@ -929,7 +935,7 @@ void main() {
         dataBuilder: (_, _, _) => const SizedBox(),
         initialBuilder: (_) => const SizedBox(),
         loadingBuilder: (_, _) => const SizedBox(),
-        emptyBuilder: (_) => const SizedBox(),
+        emptyBuilder: (_, _) => const SizedBox(),
         errorBuilder: (_, _) => const SizedBox(),
         buildWhen: (_, _) => true,
         isSliver: true,

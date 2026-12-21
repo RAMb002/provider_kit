@@ -11,8 +11,8 @@ import 'package:state_widgets/src/async_state/internal/async_state_presentation.
 /// async widget.
 ///
 /// A state without a builder uses the app's [AsyncStateWidgetDefaults], and
-/// then an empty box. Empty data without an empty builder goes to
-/// [dataBuilder].
+/// then the built-in widget. Empty data goes to [dataBuilder] only when
+/// [handleEmpty] is `false`.
 @internal
 @immutable
 final class AsyncStatePresenter<T> {
@@ -45,7 +45,7 @@ final class AsyncStatePresenter<T> {
   /// Whether empty data shows the empty widget.
   final bool handleEmpty;
 
-  /// Whether the app's defaults and the empty box are built as slivers.
+  /// Whether the app's defaults and the built-in widgets are slivers.
   final bool isSliver;
 
   /// Builds the widget for [presentation], passing [child] to [dataBuilder].
@@ -102,10 +102,8 @@ final class AsyncStatePresenter<T> {
 
     final EmptyStateBuilder? builder = emptyBuilder;
 
-    if (builder != null) return builder(context);
+    if (builder != null) return builder(context, presentation.onRefresh);
 
-    // Without an empty builder, the data goes to dataBuilder instead.
-    return AsyncStateWidgetDefaults.maybeOf(context)?.emptyBuilder
-        ?.call(context, isSliver);
+    return context.emptyStateWidget(context, presentation.onRefresh, isSliver);
   }
 }

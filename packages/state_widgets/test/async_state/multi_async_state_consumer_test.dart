@@ -33,7 +33,7 @@ void main() {
       return AsyncStateWidgetDefaults(
         initialBuilder: (_, _) => const SizedBox(key: _defaultInitialKey),
         loadingBuilder: (_, _, _) => const SizedBox(key: _defaultLoadingKey),
-        emptyBuilder: (_, _) => const SizedBox(key: _defaultEmptyKey),
+        emptyBuilder: (_, _, _) => const SizedBox(key: _defaultEmptyKey),
         errorBuilder: (_, _, _) => const SizedBox(key: _defaultErrorKey),
         child: child,
       );
@@ -242,7 +242,7 @@ void main() {
                 calledBuilders.add('loading');
                 return const SizedBox();
               },
-              emptyBuilder: (context) {
+              emptyBuilder: (context, onRefresh) {
                 expectContext(context);
                 calledBuilders.add('empty');
                 return const SizedBox();
@@ -628,7 +628,7 @@ void main() {
       await tester.pumpWidget(
         buildConsumer(
           source: () => source.watch,
-          emptyBuilder: (_) {
+          emptyBuilder: (_, _) {
             emptyBuilderCalls++;
             return const SizedBox();
           },
@@ -736,7 +736,7 @@ void main() {
               capturedIsSliver = isSliver;
               return const SizedBox();
             },
-            emptyBuilder: (_, _) => const SizedBox(),
+            emptyBuilder: (_, _, _) => const SizedBox(),
             errorBuilder: (_, _, _) => const SizedBox(),
             child: wrap(
               AsyncStateConsumer.multi(
@@ -852,11 +852,12 @@ void main() {
           source: () => (value: source.watch),
           initialBuilder: (_) => const SizedBox(),
           loadingBuilder: (_, _) => const SizedBox(),
-          emptyBuilder: (_) => const SizedBox(),
+          emptyBuilder: (_, _) => const SizedBox(),
           errorBuilder: (_, _) => const SizedBox(),
           dataBuilder: (_, _, _) => const SizedBox(),
           onInitial: (_) {},
           onLoading: (_, _) {},
+          onEmpty: (_, _) {},
           onError: (_, _) {},
           onData: (_, _) {},
           buildWhen: (_, _) => true,
@@ -927,6 +928,7 @@ void main() {
         expect(description.any((value) => value.contains('onLoading')), isTrue);
 
         expect(description.any((value) => value.contains('onError')), isTrue);
+        expect(description.any((value) => value.contains('onEmpty')), isTrue);
 
         expect(description.any((value) => value.contains('onData')), isTrue);
       },

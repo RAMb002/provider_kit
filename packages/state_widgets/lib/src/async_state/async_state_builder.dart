@@ -32,7 +32,7 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///   loadingBuilder: (context, details) => const ProductsSkeleton(),
 ///   errorBuilder: (context, details) =>
 ///       ErrorMessage(details.message, onRetry: details.onRetry),
-///   emptyBuilder: (context) => const NoProducts(),
+///   emptyBuilder: (context, onRefresh) => NoProducts(onRefresh: onRefresh),
 ///   dataBuilder: (context, products, child) => ProductList(products),
 /// );
 /// ```
@@ -139,8 +139,9 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
   /// to read.
   ///
   /// When any source holds empty data, an empty [Iterable] or [Map], the
-  /// builders show the empty widget, as for a single source. The listeners
-  /// have no empty case, so `onData` receives the value.
+  /// empty widget and `onEmpty` take it, as for a single source. Their
+  /// refresh callback refreshes each empty source that implements
+  /// [AsyncOperations].
   ///
   /// ### Change detection
   ///

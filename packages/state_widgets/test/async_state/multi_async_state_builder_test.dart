@@ -26,7 +26,7 @@ void main() {
       return AsyncStateWidgetDefaults(
         initialBuilder: (_, _) => const SizedBox(key: _defaultInitialKey),
         loadingBuilder: (_, _, _) => const SizedBox(key: _defaultLoadingKey),
-        emptyBuilder: (_, _) => const SizedBox(key: _defaultEmptyKey),
+        emptyBuilder: (_, _, _) => const SizedBox(key: _defaultEmptyKey),
         errorBuilder: (_, _, _) => const SizedBox(key: _defaultErrorKey),
         child: child,
       );
@@ -229,7 +229,7 @@ void main() {
                 );
                 return const SizedBox();
               },
-              emptyBuilder: (context) {
+              emptyBuilder: (context, onRefresh) {
                 expectContext(context);
                 renderedStates.add('empty');
                 return const SizedBox();
@@ -416,7 +416,7 @@ void main() {
       await tester.pumpWidget(
         buildBuilder(
           source: () => source.watch,
-          emptyBuilder: (_) {
+          emptyBuilder: (_, _) {
             emptyBuilderCalls++;
 
             return const SizedBox();
@@ -528,7 +528,7 @@ void main() {
               renderedStates.add('loading');
               return const SizedBox(key: Key('custom_loading'));
             },
-            emptyBuilder: (_) {
+            emptyBuilder: (_, _) {
               renderedStates.add('empty');
               return const SizedBox(key: Key('custom_empty'));
             },
@@ -756,7 +756,7 @@ void main() {
           source: () => (value: source.watch),
           initialBuilder: (_) => const SizedBox(),
           loadingBuilder: (_, _) => const SizedBox(),
-          emptyBuilder: (_) => const SizedBox(),
+          emptyBuilder: (_, _) => const SizedBox(),
           errorBuilder: (_, _) => const SizedBox(),
           dataBuilder: (_, _, _) => const SizedBox(),
           isSliver: true,

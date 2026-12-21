@@ -20,7 +20,7 @@ Widget _withWidgetDefaults(Widget child) {
   return AsyncStateWidgetDefaults(
     initialBuilder: (_, _) => const SizedBox(key: _defaultInitialKey),
     loadingBuilder: (_, _, _) => const SizedBox(key: _defaultLoadingKey),
-    emptyBuilder: (_, _) => const SizedBox(key: _defaultEmptyKey),
+    emptyBuilder: (_, _, _) => const SizedBox(key: _defaultEmptyKey),
     errorBuilder: (_, _, _) => const SizedBox(key: _defaultErrorKey),
     child: child,
   );
@@ -213,7 +213,7 @@ void main() {
       await tester.pumpWidget(
         buildConsumer(
           source: source,
-          emptyBuilder: (_) {
+          emptyBuilder: (_, _) {
             emptyBuilderCalls++;
             return const SizedBox();
           },
@@ -559,7 +559,7 @@ void main() {
               isSliverPassed = isSliver;
               return const SizedBox();
             },
-            emptyBuilder: (_, _) => const SizedBox(),
+            emptyBuilder: (_, _, _) => const SizedBox(),
             errorBuilder: (_, _, _) => const SizedBox(),
             child: Directionality(
               textDirection: TextDirection.ltr,
@@ -690,7 +690,7 @@ void main() {
       await tester.pumpWidget(
         buildConsumer(
           source: source,
-          emptyBuilder: (_) => const Text('empty'),
+          emptyBuilder: (_, _) => const Text('empty'),
           dataBuilder: (_, _, _) => const Text('data'),
           onData: (_, data) => capturedData = data,
         ),
@@ -908,7 +908,7 @@ void main() {
                 calledBuilders.add('data');
                 return const SizedBox();
               },
-              emptyBuilder: (context) {
+              emptyBuilder: (context, onRefresh) {
                 expectContext(context);
                 calledBuilders.add('empty');
                 return const SizedBox();
@@ -1402,10 +1402,11 @@ void main() {
         dataBuilder: (_, _, _) => const SizedBox(),
         initialBuilder: (_) => const SizedBox(),
         loadingBuilder: (_, _) => const SizedBox(),
-        emptyBuilder: (_) => const SizedBox(),
+        emptyBuilder: (_, _) => const SizedBox(),
         errorBuilder: (_, _) => const SizedBox(),
         onInitial: (_) {},
         onLoading: (_, _) {},
+        onEmpty: (_, _) {},
         onError: (_, _) {},
         onData: (_, _) {},
         buildWhen: (_, _) => true,
@@ -1446,6 +1447,7 @@ void main() {
       expect(description.any((e) => e.contains('onInitial')), isTrue);
       expect(description.any((e) => e.contains('onLoading')), isTrue);
       expect(description.any((e) => e.contains('onError')), isTrue);
+      expect(description.any((e) => e.contains('onEmpty')), isTrue);
       expect(description.any((e) => e.contains('onData')), isTrue);
     });
   });

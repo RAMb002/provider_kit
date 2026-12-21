@@ -1002,9 +1002,9 @@ Widget _buildConsumer<T>({
         onBuild();
         return const SizedBox();
       },
-      emptyBuilder: (context) {
+      emptyBuilder: (context, onRefresh) {
         onBuild();
-        return onEmptyBuilder?.call(context) ?? const SizedBox();
+        return onEmptyBuilder?.call(context, onRefresh) ?? const SizedBox();
       },
       errorBuilder: (context, details) {
         onBuild();

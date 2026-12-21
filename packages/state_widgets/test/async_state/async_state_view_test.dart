@@ -15,7 +15,7 @@ Widget _view(AsyncState<List<String>> state, {Widget? child}) {
       initialBuilder: (_) => const Text('initial'),
       loadingBuilder: (_, details) => Text('loading:${details.message}'),
       errorBuilder: (_, details) => Text('error:${details.message}'),
-      emptyBuilder: (_) => const Text('empty'),
+      emptyBuilder: (_, _) => const Text('empty'),
       dataBuilder: (_, data, child) =>
           Column(children: [Text('data:${data.join()}'), ?child]),
       child: child,
@@ -66,7 +66,7 @@ void main() {
             initialBuilder: (_, _) => const Text('default initial'),
             loadingBuilder: (_, _, _) => const Text('default loading'),
             errorBuilder: (_, _, _) => const Text('default error'),
-            emptyBuilder: (_, _) => const Text('default empty'),
+            emptyBuilder: (_, _, _) => const Text('default empty'),
             child: AsyncStateView<List<String>>(
               state: state,
               dataBuilder: (_, _, _) => const Text('data'),
@@ -124,7 +124,7 @@ void main() {
         () => AsyncStateView<List<String>>(
           state: const AsyncData([]),
           handleEmpty: false,
-          emptyBuilder: (_) => const SizedBox(),
+          emptyBuilder: (_, _) => const SizedBox(),
           dataBuilder: (_, _, _) => const SizedBox(),
         ),
         throwsA(
@@ -145,7 +145,7 @@ void main() {
         initialBuilder: (_) => const SizedBox(),
         loadingBuilder: (_, _) => const SizedBox(),
         errorBuilder: (_, _) => const SizedBox(),
-        emptyBuilder: (_) => const SizedBox(),
+        emptyBuilder: (_, _) => const SizedBox(),
         dataBuilder: (_, _, _) => const SizedBox(),
         isSliver: true,
         child: const SizedBox(),
