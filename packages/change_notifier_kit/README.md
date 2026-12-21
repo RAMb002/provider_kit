@@ -28,6 +28,7 @@
   - [Mixins on AsyncNotifier](#mixins-on-asyncnotifier)
   - [Showing the previous data](#showing-the-previous-data)
 - [Resources](#resources)
+  - [One state with an async part](#one-state-with-an-async-part)
 - [Configuration](#configuration)
 - [Observing notifiers](#observing-notifiers)
 - [Custom notifiers](#custom-notifiers)
@@ -288,7 +289,7 @@ AsyncStateBuilder(
 
 ## Resources
 
-`NotifierResourcesMixin` creates resources that are disposed with their `ChangeNotifier`. Declare them with `late final`:
+`NotifierResourcesMixin` creates resources that are disposed with their `ChangeNotifier`. Declare them with `late final`, except tasks: see [One state with an async part](#one-state-with-an-async-part):
 
 ```dart
 class SearchNotifier extends ChangeNotifier with NotifierResourcesMixin {
@@ -310,6 +311,65 @@ class SearchNotifier extends ChangeNotifier with NotifierResourcesMixin {
 - `StateResourcesMixin` does the same for a `State` of a `StatefulWidget`, and disposes the resources with it.
 
 See [mutations](https://pub.dev/packages/mutations) for `Mutation` and `MutationGroup`, and [rate_kit](https://pub.dev/packages/rate_kit) for `Debounce` and `Throttle`.
+
+### One state with an async part
+
+A `FutureNotifier`'s whole state is an `AsyncState`. When a screen keeps one state with other values that exist even while loading, such as filters, make the async part one of its fields, and load it with `futureTask` or `streamTask`:
+
+```dart
+typedef ProductFilters = ({String query, Category? category});
+
+typedef ProductsState = ({
+  ProductFilters filters,
+  AsyncState<List<Product>> products,
+});
+
+class ProductsNotifier extends StateNotifier<ProductsState>
+    with NotifierResourcesMixin {
+  ProductsNotifier(this.repository)
+    : super((filters: (query: '', category: null), products: AsyncLoading())) {
+    _products = futureTask(
+      build: repository.fetchProducts,
+      getState: () => state.products,
+      setState: (products) =>
+          state = (filters: state.filters, products: products),
+    );
+  }
+
+  final ProductRepository repository;
+
+  late final FutureTask<List<Product>> _products;
+
+  Future<void> refresh() => _products.refresh();
+
+  void setFilters(ProductFilters filters) {
+    state = (filters: filters, products: state.products);
+  }
+}
+```
+
+The task takes the same options as the `FutureTask` and `StreamTask` constructors, and is disposed with the notifier. It starts its first build when it's created, so create it in the constructor, or in `initState` with `StateResourcesMixin`, rather than in a `late final` initializer, which runs only on first use.
+
+Build the state with `StateBuilder`, and its async part with `AsyncStateView`:
+
+```dart
+StateBuilder(
+  source: productsNotifier,
+  builder: (context, state, child) => Column(
+    children: [
+      FilterBar(filters: state.filters, onChanged: productsNotifier.setFilters),
+      Expanded(
+        child: AsyncStateView(
+          state: state.products,
+          onRefresh: productsNotifier.refresh,
+          dataBuilder: (context, products, child) =>
+              ProductList(filterProducts(products, state.filters)),
+        ),
+      ),
+    ],
+  ),
+);
+```
 
 ## Configuration
 

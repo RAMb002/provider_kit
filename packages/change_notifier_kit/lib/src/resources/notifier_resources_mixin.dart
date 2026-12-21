@@ -1,3 +1,4 @@
+import 'package:async_state/async_state.dart';
 import 'package:change_notifier_kit/src/resources/resource_owner.dart';
 import 'package:change_notifier_kit/src/state/state_field.dart';
 import 'package:flutter/foundation.dart';
@@ -11,14 +12,16 @@ import 'package:rate_kit/rate_kit.dart';
 /// the notifier is disposed.
 ///
 /// {@template change_notifier_kit.resources_mixin.common}
-/// Owned resources must be declared with `late final`.
-/// Resources are initialized lazily when they are first accessed.
+/// Owned resources are declared with `late final`, and created when they're
+/// first accessed. Tasks are the exception: see [futureTask].
 ///
 /// Supported resources:
 ///
 /// - [StateField]
 /// - [Mutation]
 /// - [MutationGroup]
+/// - [FutureTask]
+/// - [StreamTask]
 /// - [Debounce]
 /// - [Throttle]
 ///
@@ -113,6 +116,86 @@ mixin NotifierResourcesMixin on ChangeNotifier {
       MutationGroup<T>(
         keepAliveStates: keepAliveStates,
         concurrency: concurrency,
+      ),
+      onDispose: (resource) => resource.dispose(),
+    );
+  }
+
+  /// {@template change_notifier_kit.resources_mixin.future_task}
+  /// Creates a [FutureTask] managed by this mixin.
+  ///
+  /// The task publishes to the state that `getState` and `setState` read and
+  /// write, such as one field of a larger state:
+  ///
+  /// ```dart
+  /// _products = futureTask(
+  ///   build: repository.fetchProducts,
+  ///   getState: () => state.products,
+  ///   setState: (products) =>
+  ///       state = (filters: state.filters, products: products),
+  /// );
+  /// ```
+  ///
+  /// The parameters are those of the [FutureTask] constructor.
+  ///
+  /// {@macro change_notifier_kit.resources_mixin.task_creation}
+  /// {@endtemplate}
+  ///
+  /// {@template change_notifier_kit.resources_mixin.task_creation}
+  /// The task starts its first build when it's created, unless
+  /// `startInitialBuild` is `false`. Create it with its owner, in a
+  /// notifier's constructor or in `State.initState`, rather than in a
+  /// `late final` initializer, which runs only on first use.
+  /// {@endtemplate}
+  ///
+  /// The task is automatically disposed when the notifier is disposed.
+  FutureTask<T> futureTask<T>({
+    required Future<T> Function() build,
+    required AsyncState<T> Function() getState,
+    required void Function(AsyncState<T> next) setState,
+    void Function(Object error, StackTrace stackTrace)? onError,
+    String? loadingMessage,
+    bool startInitialBuild = true,
+  }) {
+    return _resourceOwner.own(
+      FutureTask<T>(
+        build: build,
+        getState: getState,
+        setState: setState,
+        onError: onError,
+        loadingMessage: loadingMessage,
+        startInitialBuild: startInitialBuild,
+      ),
+      onDispose: (resource) => resource.dispose(),
+    );
+  }
+
+  /// {@template change_notifier_kit.resources_mixin.stream_task}
+  /// Creates a [StreamTask] managed by this mixin.
+  ///
+  /// It works like [futureTask], with a `build` that returns a [Stream]. The
+  /// parameters are those of the [StreamTask] constructor.
+  ///
+  /// {@macro change_notifier_kit.resources_mixin.task_creation}
+  /// {@endtemplate}
+  ///
+  /// The task is automatically disposed when the notifier is disposed.
+  StreamTask<T> streamTask<T>({
+    required Stream<T> Function() build,
+    required AsyncState<T> Function() getState,
+    required void Function(AsyncState<T> next) setState,
+    void Function(Object error, StackTrace stackTrace)? onError,
+    String? loadingMessage,
+    bool startInitialBuild = true,
+  }) {
+    return _resourceOwner.own(
+      StreamTask<T>(
+        build: build,
+        getState: getState,
+        setState: setState,
+        onError: onError,
+        loadingMessage: loadingMessage,
+        startInitialBuild: startInitialBuild,
       ),
       onDispose: (resource) => resource.dispose(),
     );

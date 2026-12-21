@@ -1,3 +1,4 @@
+import 'package:async_state/async_state.dart';
 import 'package:change_notifier_kit/src/resources/resource_owner.dart';
 import 'package:change_notifier_kit/src/state/state_field.dart';
 import 'package:flutter/widgets.dart';
@@ -73,6 +74,54 @@ mixin StateResourcesMixin<T extends StatefulWidget> on State<T> {
       MutationGroup<TValue>(
         keepAliveStates: keepAliveStates,
         concurrency: concurrency,
+      ),
+      onDispose: (resource) => resource.dispose(),
+    );
+  }
+
+  /// {@macro change_notifier_kit.resources_mixin.future_task}
+  ///
+  /// The task is automatically disposed when the state is disposed.
+  FutureTask<TValue> futureTask<TValue>({
+    required Future<TValue> Function() build,
+    required AsyncState<TValue> Function() getState,
+    required void Function(AsyncState<TValue> next) setState,
+    void Function(Object error, StackTrace stackTrace)? onError,
+    String? loadingMessage,
+    bool startInitialBuild = true,
+  }) {
+    return _resourceOwner.own(
+      FutureTask<TValue>(
+        build: build,
+        getState: getState,
+        setState: setState,
+        onError: onError,
+        loadingMessage: loadingMessage,
+        startInitialBuild: startInitialBuild,
+      ),
+      onDispose: (resource) => resource.dispose(),
+    );
+  }
+
+  /// {@macro change_notifier_kit.resources_mixin.stream_task}
+  ///
+  /// The task is automatically disposed when the state is disposed.
+  StreamTask<TValue> streamTask<TValue>({
+    required Stream<TValue> Function() build,
+    required AsyncState<TValue> Function() getState,
+    required void Function(AsyncState<TValue> next) setState,
+    void Function(Object error, StackTrace stackTrace)? onError,
+    String? loadingMessage,
+    bool startInitialBuild = true,
+  }) {
+    return _resourceOwner.own(
+      StreamTask<TValue>(
+        build: build,
+        getState: getState,
+        setState: setState,
+        onError: onError,
+        loadingMessage: loadingMessage,
+        startInitialBuild: startInitialBuild,
       ),
       onDispose: (resource) => resource.dispose(),
     );

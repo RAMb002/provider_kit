@@ -16,8 +16,9 @@
 - Add `ExAsyncStateCacheMixin`, which remembers the last state of each kind,
   such as the previous data while a rebuild loads.
 - Add `NotifierResourcesMixin`, `StateResourcesMixin`, and
-  `ResourceNotifier`, which own fields, mutations, mutation groups,
-  debouncers, and throttlers and dispose them with their owner.
+  `ResourceNotifier`, which own fields, mutations, mutation groups, future
+  and stream tasks, debouncers, and throttlers and dispose them with their
+  owner. `futureTask` and `streamTask` load one part of a larger state.
 - Add `ChangeNotifierKit.configure`, which sets the `StateObserver`, the
   error mapping, and the default mutation concurrency for every notifier,
   async state, and mutation, and `DebugNotifierObserver`.
