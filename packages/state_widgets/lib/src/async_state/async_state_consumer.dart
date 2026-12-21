@@ -80,6 +80,10 @@ abstract class AsyncStateConsumer<T> extends StatelessWidget {
   ///
   /// {@macro state_widgets.async_state.messages}
   ///
+  /// ### `emptyWhen`
+  ///
+  /// {@macro state_widgets.async_state.empty_when}
+  ///
   /// {@macro state_widgets.async_state_consumer.multi}
   const factory AsyncStateConsumer({
     Key? key,
@@ -96,6 +100,7 @@ abstract class AsyncStateConsumer<T> extends StatelessWidget {
     EmptyStateListener? onEmpty,
     BuildWhen<AsyncState<T>>? buildWhen,
     ListenWhen<AsyncState<T>>? listenWhen,
+    EmptyWhen<T>? emptyWhen,
     bool handleEmpty,
     bool isSliver,
     bool callListenerOnInit,
@@ -272,11 +277,16 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
     super.onEmpty,
     this.buildWhen,
     this.listenWhen,
+    this.emptyWhen,
     super.handleEmpty,
     super.isSliver,
     super.callListenerOnInit,
     super.child,
-  }) : super._();
+  }) : assert(
+         handleEmpty || emptyWhen == null,
+         'emptyWhen is never used when handleEmpty is false.',
+       ),
+       super._();
 
   final StateSource<AsyncState<T>> source;
 
@@ -284,23 +294,34 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
 
   final ListenWhen<AsyncState<T>>? listenWhen;
 
+  final EmptyWhen<T>? emptyWhen;
+
   @override
   Widget build(BuildContext context) {
     final AsyncStatePresenter<T> presenter = _presenter;
     final AsyncStateListeners<T> listeners = _listeners;
+    final VoidCallback? onRefresh = refreshCallback(source);
 
     return StateEngine<AsyncState<T>>(
       source: source,
       listener: (context, state) => listeners.notify(
         context,
-        AsyncStatePresentation.single(state, source: source),
+        AsyncStatePresentation.single(
+          state,
+          onRefresh: onRefresh,
+          emptyWhen: emptyWhen,
+        ),
       ),
       listenWhen: listenWhen,
       buildWhen: buildWhen,
       callListenerOnInit: callListenerOnInit,
       builder: (context, state, child) => presenter.build(
         context,
-        AsyncStatePresentation.single(state, source: source),
+        AsyncStatePresentation.single(
+          state,
+          onRefresh: onRefresh,
+          emptyWhen: emptyWhen,
+        ),
         child,
       ),
       widgetName: 'AsyncStateConsumer<$T>',
@@ -324,7 +345,8 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
           'listenWhen',
           listenWhen,
         ),
-      );
+      )
+      ..add(ObjectFlagProperty<EmptyWhen<T>?>.has('emptyWhen', emptyWhen));
   }
 }
 

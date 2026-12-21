@@ -17,7 +17,10 @@
 - Add `AsyncStateView`, which builds an `AsyncState` value.
 - Show empty data, an empty `Iterable` or `Map`, with `emptyBuilder` and
   `onEmpty`, unless `handleEmpty` is `false`. Their refresh callback
-  refreshes a source that implements `AsyncOperations`.
+  refreshes a source that implements `AsyncOperations`. `emptyWhen`
+  decides what counts as empty, for data of any type.
+- Add `onRefresh` to `AsyncStateView`, for its empty widget's refresh and
+  as the retry of an error without its own `onRetry`.
 - Add `LoadingStateDetails` and `ErrorStateDetails`. The retry callback uses
   the error's own `onRetry`, or refreshes a source that implements
   `AsyncOperations`.

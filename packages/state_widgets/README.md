@@ -269,6 +269,7 @@ StateBuilder(
       Expanded(
         child: AsyncStateView(
           state: search.results,
+          onRefresh: searchNotifier.refresh,
           dataBuilder: (context, results, child) => ResultList(results),
         ),
       ),
@@ -276,6 +277,8 @@ StateBuilder(
   ),
 );
 ```
+
+`AsyncStateView` has no notifier to refresh, so give it `onRefresh` to reload the data. The empty widget receives it as its refresh callback, and the error widget as its retry callback when the error has no `onRetry` of its own.
 
 ### Multi async state widgets
 
@@ -344,9 +347,26 @@ AsyncStateBuilder(
 );
 ```
 
-`onRefresh` refreshes the notifier when it implements `AsyncOperations`. Otherwise, it's `null`, so the UI can hide its refresh button.
+`onRefresh` refreshes the notifier when it implements `AsyncOperations`, or calls `AsyncStateView.onRefresh`. Otherwise, it's `null`, so the UI can hide its refresh button.
 
 Set `handleEmpty` to `false` to send empty data to `dataBuilder` and `onData` instead of an empty widget. A `.multi` widget treats its data as empty when any of its notifiers has empty data, and refreshes each of those notifiers.
+
+#### Custom empty data
+
+When the data is a type of your own, such as a catalog that holds its products and filters, give `emptyWhen` to decide when it's empty:
+
+```dart
+AsyncStateBuilder(
+  source: catalogNotifier,
+  emptyWhen: (catalog) => catalog.products.isEmpty,
+  dataBuilder: (context, catalog, child) {
+    if (catalog.filtered.isEmpty) return const NoMatchingProducts();
+    return ProductList(catalog.filtered);
+  },
+);
+```
+
+It replaces the default rule, so it can also keep an empty list as data: `emptyWhen: (orders) => false`. `AsyncStateBuilder`, `AsyncStateListener`, `AsyncStateConsumer`, and `AsyncStateView` take it. A `.multi` widget keeps the default rule for each of its notifiers.
 
 ### Retry
 
@@ -356,7 +376,7 @@ Set `handleEmpty` to `false` to send empty data to `dataBuilder` and `onData` in
 2. Otherwise, it refreshes the notifier when it implements `AsyncOperations`, such as a notifier that forwards them to its task.
 3. Otherwise, it's `null`, so the UI can hide its retry button.
 
-A `.multi` widget retries every notifier in error. `AsyncStateView` has no notifier, so it retries only through the error's own `onRetry`.
+A `.multi` widget retries every notifier in error. `AsyncStateView` has no notifier, so it uses its `onRefresh` in place of step 2.
 
 ### Slivers
 

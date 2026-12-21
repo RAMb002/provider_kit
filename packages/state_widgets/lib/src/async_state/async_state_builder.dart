@@ -67,6 +67,10 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
   ///
   /// {@macro state_widgets.async_state.messages}
   ///
+  /// ### `emptyWhen`
+  ///
+  /// {@macro state_widgets.async_state.empty_when}
+  ///
   /// {@macro state_widgets.async_state_builder.multi}
   const factory AsyncStateBuilder({
     Key? key,
@@ -77,6 +81,7 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
     ErrorStateBuilder? errorBuilder,
     EmptyStateBuilder? emptyBuilder,
     BuildWhen<AsyncState<T>>? buildWhen,
+    EmptyWhen<T>? emptyWhen,
     bool handleEmpty,
     bool isSliver,
     Widget? child,
@@ -290,14 +295,21 @@ final class _AsyncStateBuilder<T> extends AsyncStateBuilder<T> {
     super.errorBuilder,
     super.emptyBuilder,
     this.buildWhen,
+    this.emptyWhen,
     super.handleEmpty,
     super.isSliver,
     super.child,
-  }) : super._();
+  }) : assert(
+         handleEmpty || emptyWhen == null,
+         'emptyWhen is never used when handleEmpty is false.',
+       ),
+       super._();
 
   final StateSource<AsyncState<T>> source;
 
   final BuildWhen<AsyncState<T>>? buildWhen;
+
+  final EmptyWhen<T>? emptyWhen;
 
   @override
   Widget build(BuildContext context) {
@@ -308,7 +320,11 @@ final class _AsyncStateBuilder<T> extends AsyncStateBuilder<T> {
       buildWhen: buildWhen,
       builder: (context, state, child) => presenter.build(
         context,
-        AsyncStatePresentation.single(state, source: source),
+        AsyncStatePresentation.single(
+          state,
+          onRefresh: refreshCallback(source),
+          emptyWhen: emptyWhen,
+        ),
         child,
       ),
       widgetName: 'AsyncStateBuilder<$T>',
@@ -326,7 +342,8 @@ final class _AsyncStateBuilder<T> extends AsyncStateBuilder<T> {
           'buildWhen',
           buildWhen,
         ),
-      );
+      )
+      ..add(ObjectFlagProperty<EmptyWhen<T>?>.has('emptyWhen', emptyWhen));
   }
 }
 

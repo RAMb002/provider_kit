@@ -27,8 +27,8 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 /// );
 /// ```
 ///
-/// Empty data, an empty [Iterable] or [Map], goes to [onEmpty] when it's
-/// given, or else to [onData].
+/// Empty data, an empty [Iterable] or [Map] or what `emptyWhen` decides,
+/// goes to [onEmpty] when it's given, or else to [onData].
 /// {@endtemplate}
 ///
 /// {@macro state_widgets.async_state.messages}
@@ -72,6 +72,10 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
   ///
   /// {@macro state_widgets.async_state.messages}
   ///
+  /// ### `emptyWhen`
+  ///
+  /// {@macro state_widgets.async_state.empty_when}
+  ///
   /// {@macro state_widgets.async_state_listener.multi}
   const factory AsyncStateListener({
     Key? key,
@@ -82,6 +86,7 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
     ErrorStateListener? onError,
     EmptyStateListener? onEmpty,
     ListenWhen<AsyncState<T>>? listenWhen,
+    EmptyWhen<T>? emptyWhen,
     bool callListenerOnInit,
     Widget? child,
   }) = _AsyncStateListener<T>;
@@ -132,7 +137,8 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
   final ErrorStateListener? onError;
 
   /// {@template state_widgets.async_state.on_empty}
-  /// Called when the state becomes empty data: an empty [Iterable] or [Map].
+  /// Called when the state becomes empty data: an empty [Iterable] or [Map],
+  /// or what `emptyWhen` decides.
   ///
   /// Receives a callback that refreshes the source when it implements
   /// [AsyncOperations]. Without it, `onData` receives empty data.
@@ -186,6 +192,7 @@ final class _AsyncStateListener<T> extends AsyncStateListener<T> {
     super.onError,
     super.onEmpty,
     this.listenWhen,
+    this.emptyWhen,
     super.callListenerOnInit,
     super.child,
   }) : super._();
@@ -193,6 +200,8 @@ final class _AsyncStateListener<T> extends AsyncStateListener<T> {
   final StateSource<AsyncState<T>> source;
 
   final ListenWhen<AsyncState<T>>? listenWhen;
+
+  final EmptyWhen<T>? emptyWhen;
 
   @override
   Widget buildWithChild(BuildContext context, Widget? child) {
@@ -202,7 +211,11 @@ final class _AsyncStateListener<T> extends AsyncStateListener<T> {
       source: source,
       listener: (context, state) => listeners.notify(
         context,
-        AsyncStatePresentation.single(state, source: source),
+        AsyncStatePresentation.single(
+          state,
+          onRefresh: refreshCallback(source),
+          emptyWhen: emptyWhen,
+        ),
       ),
       listenWhen: listenWhen,
       callListenerOnInit: callListenerOnInit,
@@ -221,7 +234,8 @@ final class _AsyncStateListener<T> extends AsyncStateListener<T> {
           'listenWhen',
           listenWhen,
         ),
-      );
+      )
+      ..add(ObjectFlagProperty<EmptyWhen<T>?>.has('emptyWhen', emptyWhen));
   }
 }
 

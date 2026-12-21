@@ -119,6 +119,83 @@ void main() {
       expect(find.text('loading'), findsOneWidget);
     });
 
+    group('onRefresh', () {
+      testWidgets('is the refresh callback of empty data', (tester) async {
+        int refreshCount = 0;
+        VoidCallback? captured;
+
+        await tester.pumpWidget(
+          _host(
+            AsyncStateView<List<String>>(
+              state: const AsyncData([]),
+              onRefresh: () => refreshCount++,
+              emptyBuilder: (_, onRefresh) {
+                captured = onRefresh;
+                return const SizedBox();
+              },
+              dataBuilder: (_, _, _) => const SizedBox(),
+            ),
+          ),
+        );
+
+        captured!();
+
+        expect(refreshCount, 1);
+      });
+
+      testWidgets('retries an error without its own onRetry', (tester) async {
+        int refreshCount = 0;
+        ErrorStateDetails? captured;
+
+        await tester.pumpWidget(
+          _host(
+            AsyncStateView<List<String>>(
+              state: AsyncError(StateError('failed'), StackTrace.empty),
+              onRefresh: () => refreshCount++,
+              errorBuilder: (_, details) {
+                captured = details;
+                return const SizedBox();
+              },
+              dataBuilder: (_, _, _) => const SizedBox(),
+            ),
+          ),
+        );
+
+        captured!.onRetry!();
+
+        expect(refreshCount, 1);
+      });
+
+      testWidgets('gives way to the onRetry of the error', (tester) async {
+        int refreshCount = 0;
+        int retryCount = 0;
+        ErrorStateDetails? captured;
+
+        await tester.pumpWidget(
+          _host(
+            AsyncStateView<List<String>>(
+              state: AsyncError(
+                StateError('failed'),
+                StackTrace.empty,
+                onRetry: () => retryCount++,
+              ),
+              onRefresh: () => refreshCount++,
+              errorBuilder: (_, details) {
+                captured = details;
+                return const SizedBox();
+              },
+              dataBuilder: (_, _, _) => const SizedBox(),
+            ),
+          ),
+        );
+
+        captured!.onRetry!();
+
+        expect(retryCount, 1);
+        expect(refreshCount, 0);
+      });
+    });
+
     test('asserts when emptyBuilder is given with handleEmpty false', () {
       expect(
         () => AsyncStateView<List<String>>(
@@ -146,6 +223,8 @@ void main() {
         loadingBuilder: (_, _) => const SizedBox(),
         errorBuilder: (_, _) => const SizedBox(),
         emptyBuilder: (_, _) => const SizedBox(),
+        onRefresh: () {},
+        emptyWhen: (_) => false,
         dataBuilder: (_, _, _) => const SizedBox(),
         isSliver: true,
         child: const SizedBox(),
@@ -163,6 +242,8 @@ void main() {
         'has loadingBuilder',
         'has errorBuilder',
         'has emptyBuilder',
+        'has onRefresh',
+        'has emptyWhen',
         'isSliver: true',
         'child: SizedBox',
       ]);

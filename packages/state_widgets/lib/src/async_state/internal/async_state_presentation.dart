@@ -1,5 +1,6 @@
 import 'package:async_state/async_state.dart';
 import 'package:flutter/foundation.dart';
+import 'package:state_widgets/src/async_state/async_state_widget_callbacks.dart';
 
 /// An [AsyncState] the way an async widget presents it: with the retry
 /// callback its error details carry, whether its data counts as empty, and
@@ -18,23 +19,25 @@ final class AsyncStatePresentation<T> {
     this.onRefresh,
   });
 
-  /// Presents the [state] of [source], or of no source when it's `null`.
+  /// Presents a single [state].
   ///
-  /// An error retries through its own `onRetry`, or else by refreshing
-  /// [source] when it implements [AsyncOperations]. Data is empty when it's
-  /// an empty [Iterable] or [Map], and refreshes [source] the same way.
-  factory AsyncStatePresentation.single(AsyncState<T> state, {Object? source}) {
+  /// An error retries through its own `onRetry`, or else through
+  /// [onRefresh]. Data is empty when [emptyWhen] says so, or without it,
+  /// when it's an empty [Iterable] or [Map]. Empty data refreshes through
+  /// [onRefresh].
+  factory AsyncStatePresentation.single(
+    AsyncState<T> state, {
+    VoidCallback? onRefresh,
+    EmptyWhen<T>? emptyWhen,
+  }) {
     return switch (state) {
       AsyncError<T>(:final RetryCallback? onRetry) => AsyncStatePresentation(
         state,
-        onRetry: onRetry ?? refreshCallback(source),
+        onRetry: onRetry ?? onRefresh,
       ),
-      AsyncData<T>(:final T data) when isEmptyData(data) =>
-        AsyncStatePresentation(
-          state,
-          isEmpty: true,
-          onRefresh: refreshCallback(source),
-        ),
+      AsyncData<T>(:final T data)
+          when emptyWhen?.call(data) ?? isEmptyData(data) =>
+        AsyncStatePresentation(state, isEmpty: true, onRefresh: onRefresh),
       _ => AsyncStatePresentation(state),
     };
   }

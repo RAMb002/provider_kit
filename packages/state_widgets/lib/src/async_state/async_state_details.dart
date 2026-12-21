@@ -44,7 +44,8 @@ final class ErrorStateDetails {
   /// Retries the failed operation, or `null` when there's nothing to retry.
   ///
   /// The error's own `onRetry` comes first. Otherwise, it refreshes the
-  /// widget's source when the source implements [AsyncOperations].
+  /// widget's source when the source implements [AsyncOperations], or calls
+  /// `AsyncStateView.onRefresh`.
   final VoidCallback? onRetry;
 
   /// The resolved message of [errorInfo].

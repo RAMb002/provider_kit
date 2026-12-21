@@ -26,6 +26,17 @@ import 'package:state_widgets/src/async_state/internal/async_state_presenter.dar
 ///
 /// Only [dataBuilder] is required. The other states use the builders given
 /// here, or else the app's [AsyncStateWidgetDefaults].
+///
+/// Give [onRefresh] to reload the state from the empty widget, and from the
+/// error widget when the error has no `onRetry` of its own:
+///
+/// ```dart
+/// AsyncStateView(
+///   state: state.products,
+///   onRefresh: productsNotifier.refresh,
+///   dataBuilder: (context, products, child) => ProductList(products),
+/// );
+/// ```
 /// {@endtemplate}
 class AsyncStateView<T> extends StatelessWidget {
   /// {@macro state_widgets.async_state_view}
@@ -37,16 +48,43 @@ class AsyncStateView<T> extends StatelessWidget {
     this.loadingBuilder,
     this.errorBuilder,
     this.emptyBuilder,
+    this.onRefresh,
+    this.emptyWhen,
     this.handleEmpty = true,
     this.isSliver = false,
     this.child,
   }) : assert(
          handleEmpty || emptyBuilder == null,
          'emptyBuilder is never used when handleEmpty is false.',
+       ),
+       assert(
+         handleEmpty || emptyWhen == null,
+         'emptyWhen is never used when handleEmpty is false.',
        );
 
   /// The state to show.
   final AsyncState<T> state;
+
+  /// Reloads the state.
+  ///
+  /// The empty widget receives it as its refresh callback, and the error
+  /// widget as its retry callback when the error has no `onRetry` of its
+  /// own. Without it, they receive `null`.
+  final VoidCallback? onRefresh;
+
+  /// {@template state_widgets.async_state.empty_when}
+  /// Decides whether the data counts as empty.
+  ///
+  /// Without it, empty data is an empty [Iterable] or [Map]. Use it when the
+  /// data is a type of your own, or to count only some data as empty:
+  ///
+  /// ```dart
+  /// emptyWhen: (catalog) => catalog.products.isEmpty,
+  /// ```
+  ///
+  /// It can't be given when `handleEmpty` is `false`.
+  /// {@endtemplate}
+  final EmptyWhen<T>? emptyWhen;
 
   /// {@template state_widgets.async_state.data_builder}
   /// Builds the widget for [AsyncData].
@@ -84,10 +122,12 @@ class AsyncStateView<T> extends StatelessWidget {
   final ErrorStateBuilder? errorBuilder;
 
   /// {@template state_widgets.async_state.empty_builder}
-  /// Builds the widget for empty data: an empty [Iterable] or [Map].
+  /// Builds the widget for empty data: an empty [Iterable] or [Map], or what
+  /// `emptyWhen` decides.
   ///
-  /// Receives a callback that refreshes the source when it implements
-  /// [AsyncOperations], or `null` otherwise. Without it, the widget uses
+  /// Receives a refresh callback: one that refreshes the source when it
+  /// implements [AsyncOperations], or [AsyncStateView.onRefresh]. It's
+  /// `null` when there's neither. Without it, the widget uses
   /// [AsyncStateWidgetDefaults.emptyBuilder], or else a built-in "No data
   /// found" message.
   /// {@endtemplate}
@@ -97,7 +137,8 @@ class AsyncStateView<T> extends StatelessWidget {
   /// Whether empty data shows the empty widget.
   ///
   /// When `false`, empty data goes to `dataBuilder` instead of the app's or
-  /// the built-in empty widget. It can't be `false` with an `emptyBuilder`.
+  /// the built-in empty widget. It can't be `false` with an `emptyBuilder`
+  /// or an `emptyWhen`.
   /// Defaults to `true`.
   /// {@endtemplate}
   final bool handleEmpty;
@@ -131,7 +172,11 @@ class AsyncStateView<T> extends StatelessWidget {
 
     return presenter.build(
       context,
-      AsyncStatePresentation.single(state),
+      AsyncStatePresentation.single(
+        state,
+        onRefresh: onRefresh,
+        emptyWhen: emptyWhen,
+      ),
       child,
     );
   }
@@ -168,6 +213,8 @@ class AsyncStateView<T> extends StatelessWidget {
           emptyBuilder,
         ),
       )
+      ..add(ObjectFlagProperty<VoidCallback?>.has('onRefresh', onRefresh))
+      ..add(ObjectFlagProperty<EmptyWhen<T>?>.has('emptyWhen', emptyWhen))
       ..add(
         DiagnosticsProperty<bool>(
           'handleEmpty',

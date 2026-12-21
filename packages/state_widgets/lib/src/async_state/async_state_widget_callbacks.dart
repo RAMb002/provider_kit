@@ -36,14 +36,19 @@ typedef ErrorStateBuilder = Widget Function(
   ErrorStateDetails details,
 );
 
-/// Builds the widget for empty data: an empty [Iterable] or [Map].
+/// Builds the widget for empty data: an empty [Iterable] or [Map], or what
+/// `emptyWhen` decides.
 ///
 /// [onRefresh] refreshes the source when it implements [AsyncOperations], or
-/// is `null` otherwise.
+/// is `AsyncStateView.onRefresh`. It's `null` when there's neither.
 typedef EmptyStateBuilder = Widget Function(
   BuildContext context,
   VoidCallback? onRefresh,
 );
+
+/// Decides whether [data] counts as empty, in place of the default rule:
+/// an empty [Iterable] or [Map].
+typedef EmptyWhen<T> = bool Function(T data);
 
 // -----------------------------------------------------------------------------
 // Listeners
@@ -72,10 +77,11 @@ typedef ErrorStateListener = void Function(
   ErrorStateDetails details,
 );
 
-/// Called when the state becomes empty data: an empty [Iterable] or [Map].
+/// Called when the state becomes empty data: an empty [Iterable] or [Map],
+/// or what `emptyWhen` decides.
 ///
 /// [onRefresh] refreshes the source when it implements [AsyncOperations], or
-/// is `null` otherwise.
+/// is `AsyncStateView.onRefresh`. It's `null` when there's neither.
 typedef EmptyStateListener = void Function(
   BuildContext context,
   VoidCallback? onRefresh,
@@ -114,7 +120,8 @@ typedef DefaultErrorStateBuilder = Widget Function(
 /// Builds the app's default widget for empty data.
 ///
 /// [onRefresh] refreshes the source when it implements [AsyncOperations], or
-/// is `null` otherwise. [isSliver] is whether the widget is placed where a
+/// is `AsyncStateView.onRefresh`. It's `null` when there's neither.
+/// [isSliver] is whether the widget is placed where a
 /// sliver is expected.
 typedef DefaultEmptyStateBuilder = Widget Function(
   BuildContext context,
