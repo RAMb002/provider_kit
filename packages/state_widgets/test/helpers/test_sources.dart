@@ -154,3 +154,36 @@ class TaskSource<T> extends TestAsyncSource<T> implements AsyncOperations {
     super.dispose();
   }
 }
+
+/// A state with several parts, for selecting one of them through `.multi`.
+@immutable
+class CombinedData {
+  const CombinedData({
+    this.filter = '',
+    this.query = '',
+    this.data = const <String>[],
+  });
+
+  final String filter;
+  final String query;
+  final List<String> data;
+
+  CombinedData copyWith({String? filter, String? query, List<String>? data}) {
+    return CombinedData(
+      filter: filter ?? this.filter,
+      query: query ?? this.query,
+      data: data ?? this.data,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is CombinedData &&
+        other.filter == filter &&
+        other.query == query &&
+        identical(other.data, data);
+  }
+
+  @override
+  int get hashCode => Object.hash(filter, query, identityHashCode(data));
+}

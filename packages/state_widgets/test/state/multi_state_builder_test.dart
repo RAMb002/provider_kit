@@ -52,6 +52,40 @@ void main() {
       source.dispose();
     });
 
+    testWidgets('rebuilds only when the selected part of a source changes', (
+      tester,
+    ) async {
+      final TestSource<CombinedData> source = TestSource(const CombinedData());
+      final List<String> buildStates = [];
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: StateBuilder.multi(
+            source: () => source.watch.query,
+            builder: (_, query, _) {
+              buildStates.add(query);
+              return Text(query);
+            },
+          ),
+        ),
+      );
+
+      source.state = source.state.copyWith(filter: 'fruit', data: ['apple']);
+      await tester.pump();
+
+      expect(buildStates, ['']);
+
+      source.state = source.state.copyWith(query: 'app');
+      await tester.pump();
+
+      expect(buildStates, ['', 'app']);
+      expect(find.text('app'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      source.dispose();
+    });
+
     testWidgets('forwards buildWhen to the engine', (tester) async {
       final CounterSource source = CounterSource(0);
 

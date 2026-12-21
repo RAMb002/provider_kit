@@ -109,6 +109,42 @@ void main() {
       source.dispose();
     });
 
+    testWidgets('builds and listens only when the selected part of a source '
+        'changes', (tester) async {
+      final TestSource<CombinedData> source = TestSource(const CombinedData());
+      final List<String> buildStates = [];
+      final List<String> listenerStates = [];
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: StateConsumer.multi(
+            source: () => source.watch.query,
+            listener: (_, query) => listenerStates.add(query),
+            builder: (_, query, _) {
+              buildStates.add(query);
+              return Text(query);
+            },
+          ),
+        ),
+      );
+
+      source.state = source.state.copyWith(filter: 'fruit', data: ['apple']);
+      await tester.pump();
+
+      expect(buildStates, ['']);
+      expect(listenerStates, isEmpty);
+
+      source.state = source.state.copyWith(query: 'app');
+      await tester.pump();
+
+      expect(buildStates, ['', 'app']);
+      expect(listenerStates, ['app']);
+
+      await tester.pumpWidget(const SizedBox());
+      source.dispose();
+    });
+
     testWidgets('forwards listenWhen and buildWhen independently', (
       tester,
     ) async {

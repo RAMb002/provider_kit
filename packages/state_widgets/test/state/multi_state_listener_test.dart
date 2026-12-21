@@ -34,6 +34,37 @@ void main() {
       );
     });
 
+    testWidgets('listens only when the selected part of a source changes', (
+      tester,
+    ) async {
+      final TestSource<CombinedData> source = TestSource(const CombinedData());
+      final List<String> listenerStates = [];
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: StateListener.multi(
+            source: () => source.watch.query,
+            listener: (_, query) => listenerStates.add(query),
+            child: const SizedBox(),
+          ),
+        ),
+      );
+
+      source.state = source.state.copyWith(filter: 'fruit', data: ['apple']);
+      await tester.pump();
+
+      expect(listenerStates, isEmpty);
+
+      source.state = source.state.copyWith(query: 'app');
+      await tester.pump();
+
+      expect(listenerStates, ['app']);
+
+      await tester.pumpWidget(const SizedBox());
+      source.dispose();
+    });
+
     testWidgets('renders child when specified', (tester) async {
       const Key targetKey = Key('multi_listener_child');
       final CounterSource source = CounterSource();

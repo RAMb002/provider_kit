@@ -892,6 +892,81 @@ void main() {
           value.dispose();
         },
       );
+
+      testWidgets('rebuilds and listens only when the selected part changes', (
+        tester,
+      ) async {
+        final TestSource<CombinedData> source = TestSource(
+          const CombinedData(),
+        );
+        final List<String> buildStates = [];
+        final List<String> listenerStates = [];
+        int collectionCount = 0;
+
+        await tester.pumpWidget(
+          _host(
+            _engine<String>(
+              source: () {
+                collectionCount++;
+                return source.watch.query;
+              },
+              builder: (_, query, _) {
+                buildStates.add(query);
+                return const SizedBox();
+              },
+              listener: (_, query) => listenerStates.add(query),
+            ),
+          ),
+        );
+
+        source.state = source.state.copyWith(filter: 'fruit');
+        await tester.pump();
+        source.state = source.state.copyWith(data: ['apple']);
+        await tester.pump();
+
+        // The callback ran for both changes, but the query stayed the same.
+        expect(collectionCount, 3);
+        expect(buildStates, ['']);
+        expect(listenerStates, isEmpty);
+
+        source.state = source.state.copyWith(query: 'app');
+        await tester.pump();
+
+        expect(buildStates, ['', 'app']);
+        expect(listenerStates, ['app']);
+
+        await tester.pumpWidget(const SizedBox());
+        source.dispose();
+      });
+
+      testWidgets('rebuilds on every change when the callback returns a new '
+          'list', (tester) async {
+        final TestSource<CombinedData> source = TestSource(
+          const CombinedData(data: ['apple']),
+        );
+        int buildCount = 0;
+
+        await tester.pumpWidget(
+          _host(
+            _engine<List<String>>(
+              source: () => source.watch.data.toList(),
+              builder: (_, _, _) {
+                buildCount++;
+                return const SizedBox();
+              },
+            ),
+          ),
+        );
+
+        // Lists compare by identity, so an equal new list is still a change.
+        source.state = source.state.copyWith(filter: 'fruit');
+        await tester.pump();
+
+        expect(buildCount, 2);
+
+        await tester.pumpWidget(const SizedBox());
+        source.dispose();
+      });
     });
 
     group('builder and listener', () {
