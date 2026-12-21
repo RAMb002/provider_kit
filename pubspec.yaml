@@ -9,6 +9,7 @@ workspace:
   - packages/async_state
   - packages/mutations
   - packages/state_widgets
+  - packages/state_widgets/example
   - packages/rate_kit
   - packages/change_notifier_kit
   - packages/provider_kit
