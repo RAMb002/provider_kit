@@ -1,0 +1,207 @@
+import 'package:async_state/async_state.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:state_widgets/state_widgets.dart';
+
+import '../helpers/test_sources.dart';
+
+Widget _host(Widget child) {
+  return Directionality(textDirection: TextDirection.ltr, child: child);
+}
+
+/// Builds [data] with an emptyBuilder, and shows which builder ran.
+Widget _builder<T>(T data, {bool handleEmpty = true}) {
+  return _host(
+    AsyncStateView<T>(
+      state: AsyncData(data),
+      handleEmpty: handleEmpty,
+      emptyBuilder: handleEmpty ? (_) => const Text('empty') : null,
+      dataBuilder: (_, _, _) => const Text('data'),
+    ),
+  );
+}
+
+Matcher _throwsHandleEmptyAssertion() {
+  return throwsA(
+    isA<AssertionError>().having(
+      (error) => error.message,
+      'message',
+      'emptyBuilder is never used when handleEmpty is false.',
+    ),
+  );
+}
+
+void main() {
+  group('Empty data', () {
+    testWidgets('an empty Iterable is empty', (tester) async {
+      await tester.pumpWidget(_builder<List<int>>(const []));
+      expect(find.text('empty'), findsOneWidget);
+
+      await tester.pumpWidget(_builder<Set<int>>(const {}));
+      expect(find.text('empty'), findsOneWidget);
+
+      await tester.pumpWidget(_builder<Iterable<int>>(Iterable.empty()));
+      expect(find.text('empty'), findsOneWidget);
+    });
+
+    testWidgets('an empty Map is empty', (tester) async {
+      await tester.pumpWidget(_builder<Map<String, int>>(const {}));
+
+      expect(find.text('empty'), findsOneWidget);
+    });
+
+    testWidgets('a collection with elements is not empty', (tester) async {
+      await tester.pumpWidget(_builder<List<int>>(const [1]));
+      expect(find.text('data'), findsOneWidget);
+
+      await tester.pumpWidget(_builder<Map<String, int>>(const {'a': 1}));
+      expect(find.text('data'), findsOneWidget);
+    });
+
+    testWidgets('other data is never empty', (tester) async {
+      await tester.pumpWidget(_builder<String>(''));
+      expect(find.text('data'), findsOneWidget);
+
+      await tester.pumpWidget(_builder<int>(0));
+      expect(find.text('data'), findsOneWidget);
+
+      await tester.pumpWidget(_builder<String?>(null));
+      expect(find.text('data'), findsOneWidget);
+    });
+
+    testWidgets('builds the data when no emptyBuilder exists', (tester) async {
+      List<int>? builtData;
+
+      await tester.pumpWidget(
+        _host(
+          AsyncStateView<List<int>>(
+            state: const AsyncData([]),
+            dataBuilder: (_, data, _) {
+              builtData = data;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      expect(builtData, isEmpty);
+    });
+
+    testWidgets('prefers the widget emptyBuilder over the default', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _host(
+          AsyncStateWidgetDefaults(
+            emptyBuilder: (_, _) => const Text('default empty'),
+            child: AsyncStateView<List<int>>(
+              state: const AsyncData([]),
+              emptyBuilder: (_) => const Text('widget empty'),
+              dataBuilder: (_, _, _) => const Text('data'),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('widget empty'), findsOneWidget);
+      expect(find.text('default empty'), findsNothing);
+    });
+
+    testWidgets('handleEmpty false builds the data over a default '
+        'emptyBuilder', (tester) async {
+      final TestAsyncSource<List<int>> source = TestAsyncSource(
+        const AsyncData([]),
+      );
+
+      await tester.pumpWidget(
+        _host(
+          AsyncStateWidgetDefaults(
+            emptyBuilder: (_, _) => const Text('default empty'),
+            child: Column(
+              children: [
+                AsyncStateBuilder<List<int>>(
+                  source: source,
+                  handleEmpty: false,
+                  dataBuilder: (_, _, _) => const Text('builder data'),
+                ),
+                AsyncStateConsumer<List<int>>(
+                  source: source,
+                  handleEmpty: false,
+                  dataBuilder: (_, _, _) => const Text('consumer data'),
+                ),
+                AsyncStateBuilder.multi(
+                  source: () => source.watch,
+                  handleEmpty: false,
+                  dataBuilder: (_, _, _) => const Text('multi builder data'),
+                ),
+                AsyncStateConsumer.multi(
+                  source: () => source.watch,
+                  handleEmpty: false,
+                  dataBuilder: (_, _, _) => const Text('multi consumer data'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('default empty'), findsNothing);
+      expect(find.text('builder data'), findsOneWidget);
+      expect(find.text('consumer data'), findsOneWidget);
+      expect(find.text('multi builder data'), findsOneWidget);
+      expect(find.text('multi consumer data'), findsOneWidget);
+    });
+
+    test('every building widget asserts when emptyBuilder is given with '
+        'handleEmpty false', () {
+      final TestAsyncSource<List<int>> source = TestAsyncSource(
+        const AsyncData([]),
+      );
+
+      Widget emptyBuilder(BuildContext context) {
+        return const SizedBox();
+      }
+
+      Widget dataBuilder(BuildContext context, Object? data, Widget? child) {
+        return const SizedBox();
+      }
+
+      expect(
+        () => AsyncStateBuilder<List<int>>(
+          source: source,
+          handleEmpty: false,
+          emptyBuilder: emptyBuilder,
+          dataBuilder: dataBuilder,
+        ),
+        _throwsHandleEmptyAssertion(),
+      );
+      expect(
+        () => AsyncStateConsumer<List<int>>(
+          source: source,
+          handleEmpty: false,
+          emptyBuilder: emptyBuilder,
+          dataBuilder: dataBuilder,
+        ),
+        _throwsHandleEmptyAssertion(),
+      );
+      expect(
+        () => AsyncStateBuilder.multi(
+          source: () => source.watch,
+          handleEmpty: false,
+          emptyBuilder: emptyBuilder,
+          dataBuilder: dataBuilder,
+        ),
+        _throwsHandleEmptyAssertion(),
+      );
+      expect(
+        () => AsyncStateConsumer.multi(
+          source: () => source.watch,
+          handleEmpty: false,
+          emptyBuilder: emptyBuilder,
+          dataBuilder: dataBuilder,
+        ),
+        _throwsHandleEmptyAssertion(),
+      );
+    });
+  });
+}

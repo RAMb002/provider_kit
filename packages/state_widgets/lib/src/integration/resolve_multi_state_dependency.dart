@@ -1,0 +1,47 @@
+import 'package:flutter/widgets.dart';
+import 'package:state_widgets/src/engine/dependency_tracker.dart';
+
+/// Resolves a dependency inside a callback that tracks `.watch`, such as the
+/// `builder` of a `WatchBuilder` or the `source` callback of a `.multi`
+/// widget.
+///
+/// It isn't part of the public API: it's for packages of this project that
+/// integrate a dependency-injection library, which import it from `src`. For
+/// example, a `provider` integration resolves a notifier from the widget tree:
+///
+/// ```dart
+/// T of<T extends Object>() {
+///   return resolveMultiStateDependency<T>(
+///     key: T,
+///     resolve: (context) => context.read<T>(),
+///     registerDependency: (context, value) {
+///       context.select<T, bool>((provided) => identical(provided, value));
+///     },
+///   );
+/// }
+/// ```
+///
+/// - [key] identifies the dependency within one run of the callback.
+///   Resolving the same key again replaces the earlier registration.
+/// - [resolve] reads the object from the context of the widget running the
+///   callback.
+/// - [registerDependency] makes that widget depend on whatever provides the
+///   object. It's called while the widget builds. When the object is
+///   replaced, the widget runs the callback again and starts from the new
+///   object.
+///
+/// The resolved object isn't subscribed to. Read a source it exposes through
+/// `.watch` to react to its changes.
+///
+/// Throws a [StateError] when called outside such a callback.
+T resolveMultiStateDependency<T extends Object>({
+  required Object key,
+  required T Function(BuildContext context) resolve,
+  required void Function(BuildContext context, T value) registerDependency,
+}) {
+  return DependencyTracker.resolveDependency<T>(
+    key: key,
+    resolve: resolve,
+    registerDependency: registerDependency,
+  );
+}

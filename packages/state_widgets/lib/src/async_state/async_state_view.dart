@@ -1,0 +1,181 @@
+import 'package:async_state/async_state.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:state_widgets/src/async_state/async_state_widget_callbacks.dart';
+import 'package:state_widgets/src/async_state/async_state_widget_defaults.dart';
+import 'package:state_widgets/src/async_state/internal/async_state_presentation.dart';
+import 'package:state_widgets/src/async_state/internal/async_state_presenter.dart';
+
+/// {@template state_widgets.async_state_view}
+/// Builds a widget for each case of an [AsyncState].
+///
+/// It shows the [state] it's given and listens to nothing, so it suits a
+/// state at hand while building, such as one combined with async_state's
+/// `combine`:
+///
+/// ```dart
+/// StateBuilder.multi(
+///   source: () => (moviesNotifier.watch, profileNotifier.watch),
+///   builder: (context, states, child) => AsyncStateView(
+///     state: states.combine(),
+///     dataBuilder: (context, data, child) =>
+///         Dashboard(movies: data.$1, profile: data.$2),
+///   ),
+/// );
+/// ```
+///
+/// Only [dataBuilder] is required. The other states use the builders given
+/// here, or else the app's [AsyncStateWidgetDefaults].
+/// {@endtemplate}
+class AsyncStateView<T> extends StatelessWidget {
+  /// {@macro state_widgets.async_state_view}
+  const AsyncStateView({
+    super.key,
+    required this.state,
+    required this.dataBuilder,
+    this.initialBuilder,
+    this.loadingBuilder,
+    this.errorBuilder,
+    this.emptyBuilder,
+    this.handleEmpty = true,
+    this.isSliver = false,
+    this.child,
+  }) : assert(
+         handleEmpty || emptyBuilder == null,
+         'emptyBuilder is never used when handleEmpty is false.',
+       );
+
+  /// The state to show.
+  final AsyncState<T> state;
+
+  /// {@template state_widgets.async_state.data_builder}
+  /// Builds the widget for [AsyncData].
+  ///
+  /// Receives the data, and the widget's `child`. Empty data comes here too
+  /// unless it's shown as empty: see `handleEmpty`.
+  /// {@endtemplate}
+  final DataStateBuilder<T> dataBuilder;
+
+  /// {@template state_widgets.async_state.initial_builder}
+  /// Builds the widget for [AsyncInitial].
+  ///
+  /// Without it, the widget uses [AsyncStateWidgetDefaults.initialBuilder],
+  /// or else shows an empty box.
+  /// {@endtemplate}
+  final InitialStateBuilder? initialBuilder;
+
+  /// {@template state_widgets.async_state.loading_builder}
+  /// Builds the widget for [AsyncLoading].
+  ///
+  /// Receives the resolved message and the progress. Without it, the widget
+  /// uses [AsyncStateWidgetDefaults.loadingBuilder], or else shows an empty
+  /// box.
+  /// {@endtemplate}
+  final LoadingStateBuilder? loadingBuilder;
+
+  /// {@template state_widgets.async_state.error_builder}
+  /// Builds the widget for [AsyncError].
+  ///
+  /// Receives the resolved error information, the original error and stack
+  /// trace, and the retry callback. Without it, the widget uses
+  /// [AsyncStateWidgetDefaults.errorBuilder], or else shows an empty box.
+  /// {@endtemplate}
+  final ErrorStateBuilder? errorBuilder;
+
+  /// {@template state_widgets.async_state.empty_builder}
+  /// Builds the widget for empty data: an empty [Iterable] or [Map].
+  ///
+  /// Without it, the widget uses [AsyncStateWidgetDefaults.emptyBuilder],
+  /// or else passes the empty data to `dataBuilder`.
+  /// {@endtemplate}
+  final EmptyStateBuilder? emptyBuilder;
+
+  /// {@template state_widgets.async_state.handle_empty}
+  /// Whether empty data shows the empty widget.
+  ///
+  /// When `false`, empty data goes to `dataBuilder`, even with an app-wide
+  /// [AsyncStateWidgetDefaults.emptyBuilder]. It can't be `false` with an
+  /// `emptyBuilder`. Defaults to `true`.
+  /// {@endtemplate}
+  final bool handleEmpty;
+
+  /// {@template state_widgets.async_state.is_sliver}
+  /// Whether the widget sits where a sliver is expected, such as in a
+  /// [CustomScrollView].
+  ///
+  /// It's passed to the builders of [AsyncStateWidgetDefaults], and makes
+  /// the empty box of a state without any builder a sliver. Defaults to
+  /// `false`.
+  /// {@endtemplate}
+  final bool isSliver;
+
+  /// {@template state_widgets.async_state.child}
+  /// A widget passed to `dataBuilder`, for a subtree that doesn't depend on
+  /// the data.
+  /// {@endtemplate}
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final AsyncStatePresenter<T> presenter = AsyncStatePresenter(
+      dataBuilder: dataBuilder,
+      initialBuilder: initialBuilder,
+      loadingBuilder: loadingBuilder,
+      errorBuilder: errorBuilder,
+      emptyBuilder: emptyBuilder,
+      handleEmpty: handleEmpty,
+      isSliver: isSliver,
+    );
+
+    return presenter.build(
+      context,
+      AsyncStatePresentation.single(state),
+      child,
+    );
+  }
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties
+      ..add(DiagnosticsProperty<AsyncState<T>>('state', state))
+      ..add(
+        ObjectFlagProperty<DataStateBuilder<T>>.has('dataBuilder', dataBuilder),
+      )
+      ..add(
+        ObjectFlagProperty<InitialStateBuilder?>.has(
+          'initialBuilder',
+          initialBuilder,
+        ),
+      )
+      ..add(
+        ObjectFlagProperty<LoadingStateBuilder?>.has(
+          'loadingBuilder',
+          loadingBuilder,
+        ),
+      )
+      ..add(
+        ObjectFlagProperty<ErrorStateBuilder?>.has(
+          'errorBuilder',
+          errorBuilder,
+        ),
+      )
+      ..add(
+        ObjectFlagProperty<EmptyStateBuilder?>.has(
+          'emptyBuilder',
+          emptyBuilder,
+        ),
+      )
+      ..add(
+        DiagnosticsProperty<bool>(
+          'handleEmpty',
+          handleEmpty,
+          defaultValue: true,
+        ),
+      )
+      ..add(
+        DiagnosticsProperty<bool>('isSliver', isSliver, defaultValue: false),
+      )
+      ..add(DiagnosticsProperty<Widget?>('child', child, defaultValue: null));
+  }
+}

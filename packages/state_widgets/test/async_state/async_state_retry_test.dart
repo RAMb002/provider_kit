@@ -1,0 +1,199 @@
+import 'package:async_state/async_state.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:state_widgets/state_widgets.dart';
+
+import '../helpers/test_sources.dart';
+
+typedef _Items = List<String>;
+
+typedef _WidgetFactory = Widget Function(
+  TestAsyncSource<_Items> source,
+  void Function(ErrorStateDetails details) capture,
+);
+
+/// A widget under test, and whether it reads the source it retries.
+class _Variant {
+  const _Variant(this.name, this.createWidget, {this.hasSource = true});
+
+  final String name;
+  final _WidgetFactory createWidget;
+  final bool hasSource;
+}
+
+final List<_Variant> _variants = [
+  _Variant('AsyncStateBuilder', (source, capture) {
+    return AsyncStateBuilder<_Items>(
+      source: source,
+      errorBuilder: (_, details) {
+        capture(details);
+        return const SizedBox();
+      },
+      dataBuilder: (_, _, _) => const SizedBox(),
+    );
+  }),
+  _Variant('AsyncStateListener', (source, capture) {
+    return AsyncStateListener<_Items>(
+      source: source,
+      onError: (_, details) => capture(details),
+      child: const SizedBox(),
+    );
+  }),
+  _Variant('AsyncStateConsumer', (source, capture) {
+    return AsyncStateConsumer<_Items>(
+      source: source,
+      onError: (_, details) => capture(details),
+      dataBuilder: (_, _, _) => const SizedBox(),
+    );
+  }),
+  _Variant('AsyncStateView', (source, capture) {
+    return StateBuilder<AsyncState<_Items>>(
+      source: source,
+      builder: (_, state, _) => AsyncStateView<_Items>(
+        state: state,
+        errorBuilder: (_, details) {
+          capture(details);
+          return const SizedBox();
+        },
+        dataBuilder: (_, _, _) => const SizedBox(),
+      ),
+    );
+  }, hasSource: false),
+  _Variant('AsyncStateBuilder.multi', (source, capture) {
+    return AsyncStateBuilder.multi(
+      source: () => source.watch,
+      errorBuilder: (_, details) {
+        capture(details);
+        return const SizedBox();
+      },
+      dataBuilder: (_, _, _) => const SizedBox(),
+    );
+  }),
+  _Variant('AsyncStateListener.multi', (source, capture) {
+    return AsyncStateListener.multi(
+      source: () => source.watch,
+      onError: (_, details) => capture(details),
+      child: const SizedBox(),
+    );
+  }),
+  _Variant('AsyncStateConsumer.multi', (source, capture) {
+    return AsyncStateConsumer.multi(
+      source: () => source.watch,
+      onError: (_, details) => capture(details),
+      dataBuilder: (_, _, _) => const SizedBox(),
+    );
+  }),
+];
+
+/// Shows [variant] for [source], moves [source] to an error with [onRetry],
+/// and returns the retry callback the widget delivered.
+Future<VoidCallback?> _pumpError(
+  WidgetTester tester,
+  _Variant variant,
+  TestAsyncSource<_Items> source, {
+  RetryCallback? onRetry,
+}) async {
+  ErrorStateDetails? captured;
+
+  await tester.pumpWidget(
+    Directionality(
+      textDirection: TextDirection.ltr,
+      child: variant.createWidget(source, (details) => captured = details),
+    ),
+  );
+
+  source.emit(
+    AsyncError(Exception('Test'), StackTrace.empty, onRetry: onRetry),
+  );
+  await tester.pump();
+
+  expect(captured, isNotNull);
+
+  return captured!.onRetry;
+}
+
+void main() {
+  group('Async state widgets retry', () {
+    for (final _Variant variant in _variants) {
+      group(variant.name, () {
+        testWidgets('calls the onRetry of AsyncError', (tester) async {
+          final TestAsyncSource<_Items> source = TestAsyncSource(
+            const AsyncData(['data']),
+          );
+          int retries = 0;
+
+          final VoidCallback? onRetry = await _pumpError(
+            tester,
+            variant,
+            source,
+            onRetry: () => retries++,
+          );
+
+          onRetry!();
+
+          expect(retries, 1);
+        });
+
+        testWidgets('provides no retry when nothing can retry', (tester) async {
+          final TestAsyncSource<_Items> source = TestAsyncSource(
+            const AsyncData(['data']),
+          );
+
+          expect(await _pumpError(tester, variant, source), isNull);
+        });
+
+        if (variant.hasSource) {
+          testWidgets('refreshes a source that implements AsyncOperations '
+              'when the error has no onRetry', (tester) async {
+            int loads = 0;
+            final TaskSource<_Items> source = TaskSource(
+              () async => ['data${++loads}'],
+            );
+            addTearDown(source.dispose);
+            await tester.pumpAndSettle();
+
+            final VoidCallback? onRetry = await _pumpError(
+              tester,
+              variant,
+              source,
+            );
+
+            onRetry!();
+            await tester.pumpAndSettle();
+
+            expect(loads, 2);
+            expect(source.state.dataOrNull, ['data2']);
+          });
+
+          testWidgets('prefers the onRetry of AsyncError over refreshing the '
+              'source', (tester) async {
+            final RefreshableAsyncSource<_Items> source =
+                RefreshableAsyncSource(const AsyncData(['data']));
+            int retries = 0;
+
+            final VoidCallback? onRetry = await _pumpError(
+              tester,
+              variant,
+              source,
+              onRetry: () => retries++,
+            );
+
+            onRetry!();
+
+            expect(retries, 1);
+            expect(source.refreshCount, 0);
+          });
+        } else {
+          testWidgets('does not refresh a source it does not read', (
+            tester,
+          ) async {
+            final RefreshableAsyncSource<_Items> source =
+                RefreshableAsyncSource(const AsyncData(['data']));
+
+            expect(await _pumpError(tester, variant, source), isNull);
+          });
+        }
+      });
+    }
+  });
+}

@@ -1,3 +1,24 @@
-## 0.0.1
+## 0.1.0
 
-* TODO: Describe initial release.
+- Add `StateBuilder`, `StateListener`, and `StateConsumer`, which build
+  from, listen to, and consume a `StateSource`, with `buildWhen`,
+  `listenWhen`, and `callListenerOnInit`.
+- Add their `.multi` versions, whose `source` callback reads several sources
+  through `.watch` and returns them in any shape.
+- Add `WatchBuilder`, which rebuilds from every source its builder reads
+  through `.watch`, and the `watch` extension on `StateSource`.
+- Add `NestedStateListener` to nest several listeners around one child.
+- Add `AsyncStateBuilder`, `AsyncStateListener`, and `AsyncStateConsumer`,
+  with a builder or a listener for each case of `AsyncState`, and their
+  `.multi` versions, which combine several sources of `AsyncState` into one.
+- Add `AsyncStateView`, which builds an `AsyncState` value.
+- Show empty data, an empty `Iterable` or `Map`, with `emptyBuilder`, unless
+  `handleEmpty` is `false`.
+- Add `LoadingStateDetails` and `ErrorStateDetails`. The retry callback uses
+  the error's own `onRetry`, or refreshes a source that implements
+  `AsyncOperations`.
+- Add `AsyncStateWidgetDefaults` for the app's default widgets and message
+  resolvers, `AsyncStateWidgetDefaults.override` to change them in a
+  subtree, and the `BuildContext` getters `initialStateWidget`,
+  `loadingStateWidget`, `errorStateWidget`, `emptyStateWidget`, and
+  `resolveMessage`.
