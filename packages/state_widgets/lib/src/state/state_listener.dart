@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:nested/nested.dart';
 import 'package:state_core/state_core.dart';
 import 'package:state_widgets/src/engine/multi_state_engine.dart';
+import 'package:state_widgets/src/engine/selected_state_source.dart';
 import 'package:state_widgets/src/engine/state_engine.dart';
 import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 
@@ -29,6 +30,8 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 /// ```
 /// {@endtemplate}
 ///
+/// {@macro state_widgets.state_listener.select}
+///
 /// {@macro state_widgets.state_listener.multi}
 abstract class StateListener<T> extends SingleChildStatelessWidget {
   const StateListener._({
@@ -41,6 +44,8 @@ abstract class StateListener<T> extends SingleChildStatelessWidget {
 
   /// {@macro state_widgets.state_listener}
   ///
+  /// {@macro state_widgets.state_listener.select}
+  ///
   /// {@macro state_widgets.state_listener.multi}
   const factory StateListener({
     Key? key,
@@ -50,6 +55,45 @@ abstract class StateListener<T> extends SingleChildStatelessWidget {
     bool callListenerOnInit,
     Widget? child,
   }) = _StateListener<T>;
+
+  /// {@template state_widgets.state_listener.select}
+  /// ### Listening to part of a state
+  ///
+  /// Use [StateListener.select] when a listener depends on part of a
+  /// source's state. `selector` returns that part, and the listener is called
+  /// only when it changes. `listener` and [listenWhen] receive the selected
+  /// value:
+  ///
+  /// ```dart
+  /// StateListener.select(
+  ///   source: checkout,
+  ///   selector: (state) => state.isPaid,
+  ///   listener: (context, isPaid) {
+  ///     if (isPaid) Navigator.of(context).pushNamed('/receipt');
+  ///   },
+  ///   child: const CheckoutPage(),
+  /// );
+  /// ```
+  /// {@endtemplate}
+  static StateListener<T> select<S, T>({
+    Key? key,
+    required StateSource<S> source,
+    required StateSelector<S, T> selector,
+    required StateWidgetListener<T> listener,
+    ListenWhen<T>? listenWhen,
+    bool callListenerOnInit = false,
+    Widget? child,
+  }) {
+    return _SelectStateListener<S, T>(
+      key: key,
+      source: source,
+      selector: selector,
+      listener: listener,
+      listenWhen: listenWhen,
+      callListenerOnInit: callListenerOnInit,
+      child: child,
+    );
+  }
 
   /// {@template state_widgets.state_listener.multi}
   /// ### Listening to several sources
@@ -85,16 +129,18 @@ abstract class StateListener<T> extends SingleChildStatelessWidget {
   /// Called with the new state when the state changes and [listenWhen]
   /// allows the change.
   ///
-  /// For the `.multi` widgets, the state is the combined state returned by
-  /// the `source` callback.
+  /// For the `.select` widgets, the state is the selected value. For the
+  /// `.multi` widgets, it's the combined state returned by the `source`
+  /// callback.
   /// {@endtemplate}
   final StateWidgetListener<T> listener;
 
   /// {@template state_widgets.state_listener.listen_when}
   /// Decides whether the listener is called when the state changes.
   ///
-  /// Receives the previous and current state. For the `.multi` widgets, these
-  /// are the combined states returned by the `source` callback.
+  /// Receives the previous and current state. For the `.select` widgets,
+  /// these are the selected values. For the `.multi` widgets, they're the
+  /// combined states returned by the `source` callback.
   ///
   /// Without it, the listener is called when the states aren't equal.
   /// {@endtemplate}
@@ -155,6 +201,42 @@ final class _StateListener<T> extends StateListener<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(DiagnosticsProperty<StateSource<T>>('source', source));
+  }
+}
+
+final class _SelectStateListener<S, T> extends StateListener<T> {
+  const _SelectStateListener({
+    super.key,
+    required this.source,
+    required this.selector,
+    required super.listener,
+    super.listenWhen,
+    super.callListenerOnInit,
+    super.child,
+  }) : super._();
+
+  final StateSource<S> source;
+
+  final StateSelector<S, T> selector;
+
+  @override
+  Widget buildWithChild(BuildContext context, Widget? child) {
+    return StateEngine<T>(
+      source: SelectedStateSource<S, T>(source, selector),
+      listener: listener,
+      listenWhen: listenWhen,
+      callListenerOnInit: callListenerOnInit,
+      widgetName: 'StateListener<$T>.select',
+      child: child,
+    );
+  }
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties
+      ..add(DiagnosticsProperty<StateSource<S>>('source', source))
+      ..add(ObjectFlagProperty<StateSelector<S, T>>.has('selector', selector));
   }
 }
 

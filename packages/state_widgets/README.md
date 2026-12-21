@@ -8,6 +8,7 @@
 ## ✨ Features
 
 - **State Widgets** — Build from state, listen to it, or both.
+- **Select State Widgets** — Build from part of a notifier's state, or listen to it, and react only when that part changes.
 - **Multi State Widgets** — Build from several notifiers at once by reading them with `.watch`.
 - **Async State Widgets** — A builder or a listener for each case of `AsyncState`. Only the data builder is required.
 - **Multi Async State Widgets** — Show several async notifiers as one, with one loading state, the first error, and one retry for all of them.
@@ -110,6 +111,34 @@ StateConsumer(
 );
 ```
 
+### Select state widgets
+
+`StateBuilder`, `StateListener`, and `StateConsumer` each have a `.select` version for part of a notifier's state. `selector` returns that part, and the widget reacts only when it changes:
+
+```dart
+StateBuilder.select(
+  source: productsNotifier,
+  selector: (state) => state.filters,
+  builder: (context, filters, child) => FilterBar(filters: filters),
+);
+```
+
+`builder`, `listener`, `buildWhen`, and `listenWhen` receive the selected value:
+
+```dart
+StateListener.select(
+  source: checkoutNotifier,
+  selector: (state) => state.isPaid,
+  listener: (context, isPaid) {
+    if (isPaid) Navigator.of(context).pushNamed('/receipt');
+  },
+  child: const CheckoutPage(),
+);
+```
+
+> [!NOTE]
+> The selected values are compared with `==`. Return a field, a record, or a class with value equality: a new list never equals the previous one, so the widget would react to every change.
+
 ### Multi state widgets
 
 `StateBuilder`, `StateListener`, and `StateConsumer` each have a `.multi` version for several notifiers. Its `source` callback reads them through `.watch` and returns them together, for example as a record:
@@ -126,15 +155,6 @@ The widget follows every notifier the callback reads, and runs the callback agai
 
 > [!NOTE]
 > Without `buildWhen` or `listenWhen`, a `.multi` widget reacts only when the returned value changes. Return a record or a class with value equality: a new list never equals the previous one, so the widget would react to every change.
-
-Because of that, a `.multi` widget can also select part of one notifier's state. It rebuilds only when that part changes:
-
-```dart
-StateBuilder.multi(
-  source: () => postNotifier.watch.likes,
-  builder: (context, likes, child) => LikeCount(likes),
-);
-```
 
 ### WatchBuilder
 

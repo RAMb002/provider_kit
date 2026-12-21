@@ -19,6 +19,13 @@ typedef BuildWhen<T> = bool Function(T previous, T current);
 /// again whenever one of them changes.
 typedef MultiStateSource<T> = T Function();
 
+/// Returns the part of [state] that a `.select` widget builds from or
+/// listens to.
+///
+/// The widget reacts only when the returned value changes, so return a value
+/// with value equality, such as a field or a record, rather than a new list.
+typedef StateSelector<S, T> = T Function(S state);
+
 /// Builds a widget from [state].
 ///
 /// [child] is the widget's `child`, which isn't rebuilt when the state

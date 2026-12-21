@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:state_core/state_core.dart';
 import 'package:state_widgets/src/engine/multi_state_engine.dart';
+import 'package:state_widgets/src/engine/selected_state_source.dart';
 import 'package:state_widgets/src/engine/state_engine.dart';
 import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 
@@ -23,6 +24,8 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 /// ```
 /// {@endtemplate}
 ///
+/// {@macro state_widgets.state_consumer.select}
+///
 /// {@macro state_widgets.state_consumer.multi}
 abstract class StateConsumer<T> extends StatelessWidget {
   const StateConsumer._({
@@ -37,6 +40,8 @@ abstract class StateConsumer<T> extends StatelessWidget {
 
   /// {@macro state_widgets.state_consumer}
   ///
+  /// {@macro state_widgets.state_consumer.select}
+  ///
   /// {@macro state_widgets.state_consumer.multi}
   const factory StateConsumer({
     Key? key,
@@ -48,6 +53,47 @@ abstract class StateConsumer<T> extends StatelessWidget {
     bool callListenerOnInit,
     Widget? child,
   }) = _StateConsumer<T>;
+
+  /// {@template state_widgets.state_consumer.select}
+  /// ### Consuming part of a state
+  ///
+  /// Use [StateConsumer.select] when the UI and the listener depend on part
+  /// of a source's state. `selector` returns that part, and the widget
+  /// rebuilds and calls the listener only when it changes. `builder`,
+  /// `listener`, [buildWhen], and [listenWhen] receive the selected value:
+  ///
+  /// ```dart
+  /// StateConsumer.select(
+  ///   source: cart,
+  ///   selector: (items) => items.length,
+  ///   listener: (context, count) => showAddedMessage(context),
+  ///   builder: (context, count, child) => CartBadge(count: count),
+  /// );
+  /// ```
+  /// {@endtemplate}
+  static StateConsumer<T> select<S, T>({
+    Key? key,
+    required StateSource<S> source,
+    required StateSelector<S, T> selector,
+    required StateWidgetBuilder<T> builder,
+    required StateWidgetListener<T> listener,
+    BuildWhen<T>? buildWhen,
+    ListenWhen<T>? listenWhen,
+    bool callListenerOnInit = false,
+    Widget? child,
+  }) {
+    return _SelectStateConsumer<S, T>(
+      key: key,
+      source: source,
+      selector: selector,
+      builder: builder,
+      listener: listener,
+      buildWhen: buildWhen,
+      listenWhen: listenWhen,
+      callListenerOnInit: callListenerOnInit,
+      child: child,
+    );
+  }
 
   /// {@template state_widgets.state_consumer.multi}
   /// ### Consuming several sources
@@ -156,6 +202,46 @@ final class _StateConsumer<T> extends StateConsumer<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(DiagnosticsProperty<StateSource<T>>('source', source));
+  }
+}
+
+final class _SelectStateConsumer<S, T> extends StateConsumer<T> {
+  const _SelectStateConsumer({
+    super.key,
+    required this.source,
+    required this.selector,
+    required super.builder,
+    required super.listener,
+    super.buildWhen,
+    super.listenWhen,
+    super.callListenerOnInit,
+    super.child,
+  }) : super._();
+
+  final StateSource<S> source;
+
+  final StateSelector<S, T> selector;
+
+  @override
+  Widget build(BuildContext context) {
+    return StateEngine<T>(
+      source: SelectedStateSource<S, T>(source, selector),
+      builder: builder,
+      listener: listener,
+      buildWhen: buildWhen,
+      listenWhen: listenWhen,
+      callListenerOnInit: callListenerOnInit,
+      widgetName: 'StateConsumer<$T>.select',
+      child: child,
+    );
+  }
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties
+      ..add(DiagnosticsProperty<StateSource<S>>('source', source))
+      ..add(ObjectFlagProperty<StateSelector<S, T>>.has('selector', selector));
   }
 }
 

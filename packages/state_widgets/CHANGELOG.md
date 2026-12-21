@@ -3,6 +3,8 @@
 - Add `StateBuilder`, `StateListener`, and `StateConsumer`, which build
   from, listen to, and consume a `StateSource`, with `buildWhen`,
   `listenWhen`, and `callListenerOnInit`.
+- Add their `.select` versions, which build from or listen to the part of
+  a source's state that `selector` returns, and react only when it changes.
 - Add their `.multi` versions, whose `source` callback reads several sources
   through `.watch` and returns them in any shape.
 - Add `WatchBuilder`, which rebuilds from every source its builder reads

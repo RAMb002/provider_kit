@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:state_core/state_core.dart';
 import 'package:state_widgets/src/engine/multi_state_engine.dart';
+import 'package:state_widgets/src/engine/selected_state_source.dart';
 import 'package:state_widgets/src/engine/state_engine.dart';
 import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 
@@ -22,6 +23,8 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 /// ```
 /// {@endtemplate}
 ///
+/// {@macro state_widgets.state_builder.select}
+///
 /// {@macro state_widgets.state_builder.multi}
 abstract class StateBuilder<T> extends StatelessWidget {
   const StateBuilder._({
@@ -33,6 +36,8 @@ abstract class StateBuilder<T> extends StatelessWidget {
 
   /// {@macro state_widgets.state_builder}
   ///
+  /// {@macro state_widgets.state_builder.select}
+  ///
   /// {@macro state_widgets.state_builder.multi}
   const factory StateBuilder({
     Key? key,
@@ -41,6 +46,39 @@ abstract class StateBuilder<T> extends StatelessWidget {
     BuildWhen<T>? buildWhen,
     Widget? child,
   }) = _StateBuilder<T>;
+
+  /// {@template state_widgets.state_builder.select}
+  /// ### Building from part of a state
+  ///
+  /// Use [StateBuilder.select] when the UI depends on part of a source's
+  /// state. `selector` returns that part, and the widget rebuilds only when
+  /// it changes. [builder] and [buildWhen] receive the selected value:
+  ///
+  /// ```dart
+  /// StateBuilder.select(
+  ///   source: products,
+  ///   selector: (state) => state.filters,
+  ///   builder: (context, filters, child) => FilterBar(filters: filters),
+  /// );
+  /// ```
+  /// {@endtemplate}
+  static StateBuilder<T> select<S, T>({
+    Key? key,
+    required StateSource<S> source,
+    required StateSelector<S, T> selector,
+    required StateWidgetBuilder<T> builder,
+    BuildWhen<T>? buildWhen,
+    Widget? child,
+  }) {
+    return _SelectStateBuilder<S, T>(
+      key: key,
+      source: source,
+      selector: selector,
+      builder: builder,
+      buildWhen: buildWhen,
+      child: child,
+    );
+  }
 
   /// {@template state_widgets.state_builder.multi}
   /// ### Building from several sources
@@ -99,16 +137,18 @@ abstract class StateBuilder<T> extends StatelessWidget {
   /// {@template state_widgets.state_builder.builder}
   /// Builds the UI from the current state.
   ///
-  /// For [StateBuilder.multi], the state is the combined state returned by
-  /// the `source` callback.
+  /// For [StateBuilder.select], the state is the selected value. For
+  /// [StateBuilder.multi], it's the combined state returned by the `source`
+  /// callback.
   /// {@endtemplate}
   final StateWidgetBuilder<T> builder;
 
   /// {@template state_widgets.state_builder.build_when}
   /// Decides whether the widget rebuilds when the state changes.
   ///
-  /// Receives the previous and current state. For the `.multi` widgets, these
-  /// are the combined states returned by the `source` callback.
+  /// Receives the previous and current state. For the `.select` widgets,
+  /// these are the selected values. For the `.multi` widgets, they're the
+  /// combined states returned by the `source` callback.
   ///
   /// Without it, the widget rebuilds when the states aren't equal.
   /// {@endtemplate}
@@ -156,6 +196,40 @@ final class _StateBuilder<T> extends StateBuilder<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(DiagnosticsProperty<StateSource<T>>('source', source));
+  }
+}
+
+final class _SelectStateBuilder<S, T> extends StateBuilder<T> {
+  const _SelectStateBuilder({
+    super.key,
+    required this.source,
+    required this.selector,
+    required super.builder,
+    super.buildWhen,
+    super.child,
+  }) : super._();
+
+  final StateSource<S> source;
+
+  final StateSelector<S, T> selector;
+
+  @override
+  Widget build(BuildContext context) {
+    return StateEngine<T>(
+      source: SelectedStateSource<S, T>(source, selector),
+      buildWhen: buildWhen,
+      builder: builder,
+      widgetName: 'StateBuilder<$T>.select',
+      child: child,
+    );
+  }
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties
+      ..add(DiagnosticsProperty<StateSource<S>>('source', source))
+      ..add(ObjectFlagProperty<StateSelector<S, T>>.has('selector', selector));
   }
 }
 
