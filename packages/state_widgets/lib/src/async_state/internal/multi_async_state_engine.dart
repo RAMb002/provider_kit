@@ -29,7 +29,9 @@ typedef AsyncPresentationListener<T> = void Function(
 /// only when the aggregate, or the combined value while every source has
 /// data, changes. [buildWhen] and [listenWhen] then filter those changes.
 ///
-/// Every source read through `.watch` must be a [StateSource] of
+/// Only the sources of [AsyncState] are aggregated. Other watched sources
+/// are plain sources: they run [source] again when they change, but never
+/// decide the presentation. At least one watched source must be a source of
 /// [AsyncState].
 @internal
 final class MultiAsyncStateEngine<T> extends StatefulWidget {
@@ -219,20 +221,25 @@ class _MultiAsyncStateEngineState<T> extends State<MultiAsyncStateEngine<T>> {
     );
   }
 
-  /// Aggregates [sources], which must all be sources of [AsyncState].
+  /// Aggregates the sources of [AsyncState] among [sources].
+  ///
+  /// The other sources are plain sources, which only run the `source`
+  /// callback again when they change.
   MultiAsyncStateAggregate _aggregateOf(Set<StateSource<Object?>> sources) {
-    return MultiAsyncStateAggregate.of([
-      for (final StateSource<Object?> source in sources) _asAsyncSource(source),
-    ]);
-  }
+    final List<AsyncStateSource> asyncSources = <AsyncStateSource>[
+      for (final StateSource<Object?> source in sources)
+        if (source is AsyncStateSource) source,
+    ];
 
-  AsyncStateSource _asAsyncSource(StateSource<Object?> source) {
-    if (source is AsyncStateSource) return source;
+    if (asyncSources.isEmpty) {
+      throw StateError(
+        '${widget.widgetName} needs at least one source of AsyncState in its '
+        '`source` callback. To build from other sources only, use '
+        'StateBuilder.multi, StateListener.multi, or StateConsumer.multi.',
+      );
+    }
 
-    throw StateError(
-      '${widget.widgetName} can only watch sources of AsyncState in its '
-      '`source` callback. Received ${source.runtimeType}.',
-    );
+    return MultiAsyncStateAggregate.of(asyncSources);
   }
 
   @override

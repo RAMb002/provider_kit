@@ -305,6 +305,33 @@ The notifiers are taken in the order they're read, and combined with the priorit
 
 The widget reacts only when what it shows changes. For example, while two notifiers are loading, a new message from the second one changes nothing.
 
+#### Plain sources
+
+The `source` callback can also watch plain sources, whose state isn't an `AsyncState`, such as a search query or a selected filter:
+
+```dart
+AsyncStateBuilder.multi(
+  source: () => (
+    products: productsNotifier.watch,
+    filters: filtersField.watch,
+  ),
+  dataBuilder: (context, state, child) => ProductList(
+    filterProducts(state.products.data, state.filters),
+  ),
+);
+```
+
+Only the sources of `AsyncState` decide what the widget shows. A plain source:
+
+- Never shows the initial, loading, error, or empty widget, and isn't reloaded by retry or refresh. A plain source holding an empty list doesn't count as empty data.
+- Rebuilds the widget when it changes while every async source has data, and passes its value to `dataBuilder` and `onData`. During loading or an error, its changes show nothing new, and the latest value is used once the data arrives.
+
+`onData` also runs when a plain source changes. Use `listenWhen` to react only to some changes.
+
+The callback must watch at least one source of `AsyncState`. To combine plain sources only, use `StateBuilder.multi`.
+
+A source counts as a source of `AsyncState` by its type. A source typed as `StateSource<Object?>` is a plain source, even when it holds an `AsyncState`.
+
 ### Empty data
 
 An empty `Iterable` or `Map` is empty data. When there is an empty builder, the widget's or the default one, it shows instead of `dataBuilder`. Likewise, `onEmpty` is called instead of `onData`:

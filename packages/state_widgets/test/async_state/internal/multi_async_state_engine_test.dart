@@ -770,7 +770,7 @@ void main() {
         expect(tester.takeException(), isA<AssertionError>());
       });
 
-      testWidgets('rejects a watched source whose state is not an AsyncState', (
+      testWidgets('rejects a callback that watches no source of AsyncState', (
         tester,
       ) async {
         final TestSource<String> field = TestSource('data');
@@ -789,7 +789,10 @@ void main() {
           isA<StateError>().having(
             (error) => error.message,
             'message',
-            contains('can only watch sources of AsyncState'),
+            allOf(
+              contains('needs at least one source of AsyncState'),
+              contains('StateBuilder.multi'),
+            ),
           ),
         );
 
