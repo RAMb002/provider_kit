@@ -80,7 +80,7 @@ final StateField<String> query = StateField<String>('');
 query.state = 'shoes';
 ```
 
-Dispose a field you create yourself, or create it with [`field`](#resources) to have it disposed with its owner.
+Dispose a field you create yourself, or create it with [`stateField`](#resources) to have it disposed with its owner.
 
 ## AsyncStateNotifier
 
@@ -293,7 +293,7 @@ AsyncStateBuilder(
 
 ```dart
 class SearchNotifier extends ChangeNotifier with NotifierResourcesMixin {
-  late final StateField<String> query = field('');
+  late final StateField<String> query = stateField('');
   late final Mutation<void> save = mutation();
   late final MutationGroup<void> deletes = mutationGroup();
   late final Debounce searchDebounce = debounce();

@@ -16,7 +16,7 @@ void main() {
 
         final _TestState state = key.currentState!;
 
-        final StateField<String> stateField = state.field('initialState');
+        final StateField<String> stateField = state.stateField('initialState');
 
         final Mutation<void> mutation = state.mutation();
 
@@ -119,9 +119,9 @@ void main() {
         await tester.pumpWidget(_TestWidget(key: key));
 
         final _TestState state = key.currentState!;
-        final StateField<String> firstField = state.field('first');
-        final StateField<int> secondField = state.field(0);
-        final StateField<bool> thirdField = state.field(false);
+        final StateField<String> firstField = state.stateField('first');
+        final StateField<int> secondField = state.stateField(0);
+        final StateField<bool> thirdField = state.stateField(false);
 
         expect(firstField.mounted, isTrue);
         expect(secondField.mounted, isTrue);
@@ -147,7 +147,10 @@ void main() {
 
         await tester.pumpWidget(const SizedBox());
 
-        expect(() => state.field('initialState'), throwsA(isA<StateError>()));
+        expect(
+          () => state.stateField('initialState'),
+          throwsA(isA<StateError>()),
+        );
 
         expect(() => state.mutation<void>(), throwsA(isA<StateError>()));
 

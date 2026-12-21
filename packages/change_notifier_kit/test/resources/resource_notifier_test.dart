@@ -44,7 +44,7 @@ void main() {
 }
 
 class _TestResourceNotifier extends ResourceNotifier {
-  late final StateField<int> testField = field(0);
+  late final StateField<int> testField = stateField(0);
   late final Mutation<bool> testMutation = mutation();
   late final MutationGroup<bool> testMutationGroup = mutationGroup();
   late final Debounce testDebounce = debounce();

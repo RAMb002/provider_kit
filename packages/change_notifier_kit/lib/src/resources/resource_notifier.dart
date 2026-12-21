@@ -20,7 +20,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// ```dart
 /// class SearchNotifier extends ResourceNotifier {
-///   late final StateField<String> searchQuery = field('');
+///   late final StateField<String> searchQuery = stateField('');
 ///   late final Mutation<bool> searchMutation = mutation();
 ///   late final Debounce searchDebounce = debounce(
 ///     duration: const Duration(milliseconds: 300),

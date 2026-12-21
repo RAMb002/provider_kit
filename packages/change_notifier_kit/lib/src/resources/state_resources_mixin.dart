@@ -16,7 +16,7 @@ import 'package:rate_kit/rate_kit.dart';
 /// ```dart
 /// class _SearchPageState extends State<SearchPage>
 ///     with StateResourcesMixin<SearchPage> {
-///   late final StateField<String> searchQuery = field('');
+///   late final StateField<String> searchQuery = stateField('');
 ///   late final Mutation<bool> searchMutation = mutation();
 ///   late final MutationGroup<bool> searchGroup = mutationGroup();
 ///   late final Debounce searchDebounce = debounce(
@@ -39,7 +39,7 @@ mixin StateResourcesMixin<T extends StatefulWidget> on State<T> {
   /// Creates a [StateField] owned by this state.
   ///
   /// The field is automatically disposed when the state is disposed.
-  StateField<TValue> field<TValue>(TValue initialState) {
+  StateField<TValue> stateField<TValue>(TValue initialState) {
     return _resourceOwner.own(
       StateField<TValue>(initialState),
       onDispose: (resource) => resource.dispose(),

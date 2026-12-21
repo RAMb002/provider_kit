@@ -33,7 +33,7 @@ import 'package:rate_kit/rate_kit.dart';
 /// ```dart
 /// class SearchProvider extends ChangeNotifier
 ///     with NotifierResourcesMixin {
-///   late final StateField<String> searchQuery = field('');
+///   late final StateField<String> searchQuery = stateField('');
 ///   late final Mutation<bool> searchMutation = mutation();
 ///   late final MutationGroup<bool> searchGroup = mutationGroup();
 ///   late final Debounce searchDebounce = debounce(
@@ -80,7 +80,7 @@ mixin NotifierResourcesMixin on ChangeNotifier {
   /// Creates a [StateField] managed by this mixin.
   ///
   /// The field is automatically disposed when the notifier is disposed.
-  StateField<T> field<T>(T initialState) {
+  StateField<T> stateField<T>(T initialState) {
     return _resourceOwner.own(
       StateField<T>(initialState),
       onDispose: (resource) => resource.dispose(),

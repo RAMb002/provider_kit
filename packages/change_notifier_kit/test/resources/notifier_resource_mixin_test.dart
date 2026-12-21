@@ -33,7 +33,9 @@ void main() {
     group('resource ownership', () {
       test('disposes all owned resources when notifier is disposed', () {
         fakeAsync((async) {
-          final StateField<String> stateField = notifier.field('initialState');
+          final StateField<String> stateField = notifier.stateField(
+            'initialState',
+          );
 
           final Mutation<void> mutation = notifier.mutation();
 
@@ -135,9 +137,9 @@ void main() {
       );
 
       test('disposes all created state fields with the notifier', () {
-        final StateField<String> firstField = notifier.field('first');
-        final StateField<int> secondField = notifier.field(0);
-        final StateField<bool> thirdField = notifier.field(false);
+        final StateField<String> firstField = notifier.stateField('first');
+        final StateField<int> secondField = notifier.stateField(0);
+        final StateField<bool> thirdField = notifier.stateField(false);
 
         expect(firstField.mounted, isTrue);
         expect(secondField.mounted, isTrue);
@@ -156,7 +158,7 @@ void main() {
         disposeNotifier();
 
         expect(
-          () => notifier.field('initialState'),
+          () => notifier.stateField('initialState'),
           throwsA(isA<StateError>()),
         );
 

@@ -16,13 +16,13 @@ import 'package:state_core/state_core.dart';
 /// );
 /// ```
 ///
-/// Dispose a field you create yourself. Fields created through `field` of
+/// Dispose a field you create yourself. Fields created through `stateField` of
 /// `NotifierResourcesMixin` or `StateResourcesMixin` are disposed with their
 /// owner:
 ///
 /// ```dart
 /// class LoginNotifier extends ChangeNotifier with NotifierResourcesMixin {
-///   late final StateField<String> name = field('');
+///   late final StateField<String> name = stateField('');
 /// }
 /// ```
 /// {@endtemplate}
