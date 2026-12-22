@@ -39,13 +39,19 @@ abstract final class DependencyTracker {
   /// same key again replaces the earlier registration. [resolve] reads the
   /// object from the owning widget's context. [registerDependency] is called
   /// with the object while the owning widget builds, to depend on whatever
-  /// provides it.
+  /// provides it, along with a check that tells whether the widget still
+  /// tracks that object.
   ///
   /// Throws a [StateError] when no callback is being collected.
   static T resolveDependency<T extends Object>({
     required Object key,
     required T Function(BuildContext context) resolve,
-    required void Function(BuildContext context, T value) registerDependency,
+    required void Function(
+      BuildContext context,
+      T value,
+      bool Function() isTracked,
+    )
+    registerDependency,
   }) {
     if (_scopes.isEmpty) {
       throw StateError(
@@ -59,7 +65,10 @@ abstract final class DependencyTracker {
 
     scope.resolvedDependencies[key] = ResolvedDependency(
       identity: value,
-      registerDependency: (context) => registerDependency(context, value),
+      resolve: resolve,
+      registerDependency: (context, isTracked) {
+        registerDependency(context, value, isTracked);
+      },
     );
 
     return value;
@@ -134,16 +143,24 @@ final class ResolvedDependency {
   /// Creates a resolved dependency.
   const ResolvedDependency({
     required this.identity,
+    required this.resolve,
     required this.registerDependency,
   });
 
   /// The resolved object, compared by identity to detect its replacement.
   final Object identity;
 
+  /// Resolves the object again from the owning widget's context.
+  final Object Function(BuildContext context) resolve;
+
   /// Makes the owning widget depend on whatever provides the object.
   ///
-  /// Called while the owning widget builds.
-  final void Function(BuildContext context) registerDependency;
+  /// Called while the owning widget builds. `isTracked` tells whether the
+  /// widget still tracks this object: once it returns `false`, the widget no
+  /// longer reads it, or reads a replacement, and a dependency registered
+  /// for it must ignore its changes.
+  final void Function(BuildContext context, bool Function() isTracked)
+  registerDependency;
 }
 
 /// The dependencies read by one running callback.

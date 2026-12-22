@@ -885,7 +885,7 @@ void main() {
                                     >()!
                                     .owner;
                               },
-                              registerDependency: (context, value) {
+                              registerDependency: (context, value, _) {
                                 context
                                     .dependOnInheritedWidgetOfExactType<
                                       _ResolvedSourceOwnerScope
@@ -982,7 +982,7 @@ void main() {
                       resolveTrackedDependency<_ResolvedSourceOwner>(
                         key: activeOwner.key,
                         resolve: (_) => activeOwner,
-                        registerDependency: (_, _) {},
+                        registerDependency: (_, _, _) {},
                       );
 
                   // Both owners expose the same AsyncState.

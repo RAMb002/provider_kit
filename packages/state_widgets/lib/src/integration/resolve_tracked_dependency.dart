@@ -13,9 +13,11 @@ import 'package:state_widgets/src/engine/dependency_tracker.dart';
 /// T of<T extends Object>() {
 ///   return resolveTrackedDependency<T>(
 ///     key: T,
-///     resolve: (context) => context.read<T>(),
-///     registerDependency: (context, value) {
-///       context.select<T, bool>((provided) => identical(provided, value));
+///     resolve: (context) => Provider.of<T>(context, listen: false),
+///     registerDependency: (context, value, isTracked) {
+///       context.select<T, bool>(
+///         (provided) => !isTracked() || identical(provided, value),
+///       );
 ///     },
 ///   );
 /// }
@@ -24,11 +26,16 @@ import 'package:state_widgets/src/engine/dependency_tracker.dart';
 /// - [key] identifies the dependency within one run of the callback.
 ///   Resolving the same key again replaces the earlier registration.
 /// - [resolve] reads the object from the context of the widget running the
-///   callback.
+///   callback. The widget also calls it while it builds, to check that the
+///   object wasn't replaced without notifying it.
 /// - [registerDependency] makes that widget depend on whatever provides the
 ///   object. It's called while the widget builds. When the object is
 ///   replaced, the widget runs the callback again and starts from the new
 ///   object.
+/// - `isTracked`, passed to [registerDependency], tells whether the widget
+///   still tracks that object. A registration stays with the provider after
+///   the callback stops reading the object, or reads a replacement: once
+///   `isTracked` returns `false`, the registration must ignore changes.
 ///
 /// The resolved object isn't subscribed to. Read a source it exposes through
 /// `.watch` to react to its changes.
@@ -37,7 +44,12 @@ import 'package:state_widgets/src/engine/dependency_tracker.dart';
 T resolveTrackedDependency<T extends Object>({
   required Object key,
   required T Function(BuildContext context) resolve,
-  required void Function(BuildContext context, T value) registerDependency,
+  required void Function(
+    BuildContext context,
+    T value,
+    bool Function() isTracked,
+  )
+  registerDependency,
 }) {
   return DependencyTracker.resolveDependency<T>(
     key: key,

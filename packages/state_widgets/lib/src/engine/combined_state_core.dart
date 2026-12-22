@@ -5,6 +5,7 @@ import 'package:state_widgets/src/engine/dependency_subscription.dart';
 import 'package:state_widgets/src/engine/dependency_tracker.dart';
 import 'package:state_widgets/src/engine/listener_queue.dart';
 import 'package:state_widgets/src/engine/rebuild_scheduler.dart';
+import 'package:state_widgets/src/engine/tracked_dependencies.dart';
 import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 
 /// The mechanics shared by the engines of the `.combine` widgets.
@@ -33,7 +34,7 @@ final class CombinedStateCore<T> {
   late T state;
 
   /// The dependencies resolved by the latest collection.
-  Map<Object, ResolvedDependency> _resolvedDependencies = const {};
+  final TrackedDependencies _resolvedDependencies = TrackedDependencies();
 
   /// Runs [callback] with [context] and collects the combined state and its
   /// dependencies.
@@ -64,29 +65,24 @@ final class CombinedStateCore<T> {
   /// Returns whether a dependency was added or removed, or now resolves to a
   /// different object.
   bool syncResolvedDependencies(Map<Object, ResolvedDependency> dependencies) {
-    final Map<Object, ResolvedDependency> previous = _resolvedDependencies;
-    _resolvedDependencies = dependencies;
+    return _resolvedDependencies.sync(dependencies);
+  }
 
-    if (previous.length != dependencies.length) return true;
-
-    for (final MapEntry<Object, ResolvedDependency> entry in previous.entries) {
-      final ResolvedDependency? next = dependencies[entry.key];
-
-      if (next == null || !identical(entry.value.identity, next.identity)) {
-        return true;
-      }
-    }
-
-    return false;
+  /// Whether a resolved dependency now resolves to another object than in
+  /// the latest collection.
+  ///
+  /// Called while the owning widget builds, with its [context]. A provider
+  /// can replace an object without notifying a widget that is already about
+  /// to rebuild, so the engine checks before building.
+  bool hasReplacedDependency(BuildContext context) {
+    return _resolvedDependencies.hasReplacement(context);
   }
 
   /// Makes [context] depend on whatever provides each resolved dependency.
   ///
   /// Called while the owning widget builds.
   void trackResolvedDependencies(BuildContext context) {
-    for (final ResolvedDependency dependency in _resolvedDependencies.values) {
-      dependency.registerDependency(context);
-    }
+    _resolvedDependencies.register(context);
   }
 
   /// Cancels every subscription and drops the queued listener calls.

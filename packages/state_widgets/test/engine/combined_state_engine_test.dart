@@ -2458,7 +2458,7 @@ void main() {
                                     >()!
                                     .owner;
                               },
-                              registerDependency: (context, value) {
+                              registerDependency: (context, value, _) {
                                 context
                                     .dependOnInheritedWidgetOfExactType<
                                       _ResolvedOwnerScope

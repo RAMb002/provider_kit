@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:state_widgets/src/engine/dependency_subscription.dart';
 import 'package:state_widgets/src/engine/dependency_tracker.dart';
 import 'package:state_widgets/src/engine/rebuild_scheduler.dart';
+import 'package:state_widgets/src/engine/tracked_dependencies.dart';
 
 /// {@template state_widgets.watch_builder}
 /// Rebuilds when any state source read through `.watch` in its [builder]
@@ -77,6 +78,9 @@ class _WatchBuilderState extends State<WatchBuilder> {
 
   final RebuildScheduler _rebuildScheduler = RebuildScheduler();
 
+  /// The dependencies resolved by the latest build.
+  final TrackedDependencies _resolvedDependencies = TrackedDependencies();
+
   void _handleChange() {
     if (!mounted) return;
 
@@ -97,11 +101,9 @@ class _WatchBuilderState extends State<WatchBuilder> {
     );
 
     _subscription.sync(collection.sources);
-
-    for (final ResolvedDependency dependency
-        in collection.resolvedDependencies.values) {
-      dependency.registerDependency(context);
-    }
+    _resolvedDependencies
+      ..sync(collection.resolvedDependencies)
+      ..register(context);
 
     return collection.value;
   }

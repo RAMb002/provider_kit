@@ -183,6 +183,11 @@ class _CombinedStateEngineState<T> extends State<CombinedStateEngine<T>> {
 
   @override
   Widget build(BuildContext context) {
+    // A provider can replace a resolved dependency without notifying this
+    // widget, when it's already about to rebuild. Collect again before
+    // building, so the widget moves to the new object.
+    if (_core.hasReplacedDependency(context)) _resetBaseline();
+
     _core.trackResolvedDependencies(context);
 
     final StateWidgetBuilder<T>? builder = widget.builder;
