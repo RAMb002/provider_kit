@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:state_core/state_core.dart';
-import 'package:state_widgets/src/engine/multi_state_engine.dart';
+import 'package:state_widgets/src/engine/combined_state_engine.dart';
 import 'package:state_widgets/src/engine/selected_state_source.dart';
 import 'package:state_widgets/src/engine/state_engine.dart';
 import 'package:state_widgets/src/state/state_widget_callbacks.dart';
@@ -16,7 +16,7 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///
 /// ```dart
 /// StateBuilder(
-///   source: counter,
+///   source: (context) => counter,
 ///   buildWhen: (previous, current) => previous != current, // The default.
 ///   builder: (context, count, child) => Text('Count: $count'),
 /// );
@@ -25,7 +25,7 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///
 /// {@macro state_widgets.state_builder.select}
 ///
-/// {@macro state_widgets.state_builder.multi}
+/// {@macro state_widgets.state_builder.combine}
 abstract class StateBuilder<T> extends StatelessWidget {
   const StateBuilder._({
     super.key,
@@ -38,10 +38,10 @@ abstract class StateBuilder<T> extends StatelessWidget {
   ///
   /// {@macro state_widgets.state_builder.select}
   ///
-  /// {@macro state_widgets.state_builder.multi}
+  /// {@macro state_widgets.state_builder.combine}
   const factory StateBuilder({
     Key? key,
-    required StateSource<T> source,
+    required StateSourceResolver<T> source,
     required StateWidgetBuilder<T> builder,
     BuildWhen<T>? buildWhen,
     Widget? child,
@@ -56,7 +56,7 @@ abstract class StateBuilder<T> extends StatelessWidget {
   ///
   /// ```dart
   /// StateBuilder.select(
-  ///   source: products,
+  ///   source: (context) => products,
   ///   selector: (state) => state.filters,
   ///   builder: (context, filters, child) => FilterBar(filters: filters),
   /// );
@@ -64,7 +64,7 @@ abstract class StateBuilder<T> extends StatelessWidget {
   /// {@endtemplate}
   static StateBuilder<T> select<S, T>({
     Key? key,
-    required StateSource<S> source,
+    required StateSourceResolver<S> source,
     required StateSelector<S, T> selector,
     required StateWidgetBuilder<T> builder,
     BuildWhen<T>? buildWhen,
@@ -80,10 +80,10 @@ abstract class StateBuilder<T> extends StatelessWidget {
     );
   }
 
-  /// {@template state_widgets.state_builder.multi}
+  /// {@template state_widgets.state_builder.combine}
   /// ### Building from several sources
   ///
-  /// Use [StateBuilder.multi] when the UI depends on several sources. The
+  /// Use [StateBuilder.combine] when the UI depends on several sources. The
   /// `source` callback reads each one through `.watch` and returns one
   /// combined state. Every source read this way is tracked, and the callback
   /// runs again whenever one of them changes.
@@ -92,8 +92,8 @@ abstract class StateBuilder<T> extends StatelessWidget {
   /// type. A record gives each state a name:
   ///
   /// ```dart
-  /// StateBuilder.multi(
-  ///   source: () => (user: session.watch, isSaving: saving.watch),
+  /// StateBuilder.combine(
+  ///   source: (context) => (user: session.watch, isSaving: saving.watch),
   ///   builder: (context, state, child) => Column(
   ///     children: [
   ///       Text(state.user.name),
@@ -108,8 +108,10 @@ abstract class StateBuilder<T> extends StatelessWidget {
   /// A list suits several sources of the same type:
   ///
   /// ```dart
-  /// StateBuilder.multi(
-  ///   source: () => [for (final Mutation<void> save in saves) save.watch],
+  /// StateBuilder.combine(
+  ///   source: (context) => [
+  ///     for (final Mutation<void> save in saves) save.watch,
+  ///   ],
   ///   builder: (context, states, child) =>
   ///       states.any((state) => state.isLoading)
   ///           ? const SavingIndicator()
@@ -120,25 +122,25 @@ abstract class StateBuilder<T> extends StatelessWidget {
   /// Your own class names the combined state:
   ///
   /// ```dart
-  /// StateBuilder.multi(
-  ///   source: () => Checkout(user: session.watch, cart: cart.watch),
+  /// StateBuilder.combine(
+  ///   source: (context) => Checkout(user: session.watch, cart: cart.watch),
   ///   builder: (context, checkout, child) => CheckoutView(checkout),
   /// );
   /// ```
   /// {@endtemplate}
-  const factory StateBuilder.multi({
+  const factory StateBuilder.combine({
     Key? key,
-    required MultiStateSource<T> source,
+    required CombinedStateSource<T> source,
     required StateWidgetBuilder<T> builder,
     BuildWhen<T>? buildWhen,
     Widget? child,
-  }) = _MultiStateBuilder<T>;
+  }) = _CombinedStateBuilder<T>;
 
   /// {@template state_widgets.state_builder.builder}
   /// Builds the UI from the current state.
   ///
   /// For [StateBuilder.select], the state is the selected value. For
-  /// [StateBuilder.multi], it's the combined state returned by the `source`
+  /// [StateBuilder.combine], it's the combined state returned by the `source`
   /// callback.
   /// {@endtemplate}
   final StateWidgetBuilder<T> builder;
@@ -147,7 +149,7 @@ abstract class StateBuilder<T> extends StatelessWidget {
   /// Decides whether the widget rebuilds when the state changes.
   ///
   /// Receives the previous and current state. For the `.select` widgets,
-  /// these are the selected values. For the `.multi` widgets, they're the
+  /// these are the selected values. For the `.combine` widgets, they're the
   /// combined states returned by the `source` callback.
   ///
   /// Without it, the widget rebuilds when the states aren't equal.
@@ -179,12 +181,12 @@ final class _StateBuilder<T> extends StateBuilder<T> {
     super.child,
   }) : super._();
 
-  final StateSource<T> source;
+  final StateSourceResolver<T> source;
 
   @override
   Widget build(BuildContext context) {
     return StateEngine<T>(
-      source: source,
+      source: source(context),
       buildWhen: buildWhen,
       builder: builder,
       widgetName: 'StateBuilder<$T>',
@@ -195,7 +197,9 @@ final class _StateBuilder<T> extends StateBuilder<T> {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(DiagnosticsProperty<StateSource<T>>('source', source));
+    properties.add(
+      ObjectFlagProperty<StateSourceResolver<T>>.has('source', source),
+    );
   }
 }
 
@@ -209,14 +213,14 @@ final class _SelectStateBuilder<S, T> extends StateBuilder<T> {
     super.child,
   }) : super._();
 
-  final StateSource<S> source;
+  final StateSourceResolver<S> source;
 
   final StateSelector<S, T> selector;
 
   @override
   Widget build(BuildContext context) {
     return StateEngine<T>(
-      source: SelectedStateSource<S, T>(source, selector),
+      source: SelectedStateSource<S, T>(source(context), selector),
       buildWhen: buildWhen,
       builder: builder,
       widgetName: 'StateBuilder<$T>.select',
@@ -228,13 +232,13 @@ final class _SelectStateBuilder<S, T> extends StateBuilder<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties
-      ..add(DiagnosticsProperty<StateSource<S>>('source', source))
+      ..add(ObjectFlagProperty<StateSourceResolver<S>>.has('source', source))
       ..add(ObjectFlagProperty<StateSelector<S, T>>.has('selector', selector));
   }
 }
 
-final class _MultiStateBuilder<T> extends StateBuilder<T> {
-  const _MultiStateBuilder({
+final class _CombinedStateBuilder<T> extends StateBuilder<T> {
+  const _CombinedStateBuilder({
     super.key,
     required this.source,
     required super.builder,
@@ -242,15 +246,15 @@ final class _MultiStateBuilder<T> extends StateBuilder<T> {
     super.child,
   }) : super._();
 
-  final MultiStateSource<T> source;
+  final CombinedStateSource<T> source;
 
   @override
   Widget build(BuildContext context) {
-    return MultiStateEngine<T>(
+    return CombinedStateEngine<T>(
       source: source,
       buildWhen: buildWhen,
       builder: builder,
-      widgetName: 'StateBuilder<$T>.multi',
+      widgetName: 'StateBuilder<$T>.combine',
       child: child,
     );
   }
@@ -259,7 +263,7 @@ final class _MultiStateBuilder<T> extends StateBuilder<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(
-      ObjectFlagProperty<MultiStateSource<T>>.has('source', source),
+      ObjectFlagProperty<CombinedStateSource<T>>.has('source', source),
     );
   }
 }

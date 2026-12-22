@@ -6,16 +6,16 @@ import 'package:state_widgets_example/notifier.dart';
 import 'package:state_widgets_example/widgets/item_list.dart';
 import 'package:state_widgets_example/widgets/load_buttons.dart';
 
-class MultiAsyncStateBuilderExample extends StatefulWidget {
-  const MultiAsyncStateBuilderExample({super.key});
+class CombinedAsyncStateBuilderExample extends StatefulWidget {
+  const CombinedAsyncStateBuilderExample({super.key});
 
   @override
-  State<MultiAsyncStateBuilderExample> createState() =>
-      _MultiAsyncStateBuilderExampleState();
+  State<CombinedAsyncStateBuilderExample> createState() =>
+      _CombinedAsyncStateBuilderExampleState();
 }
 
-class _MultiAsyncStateBuilderExampleState
-    extends State<MultiAsyncStateBuilderExample> {
+class _CombinedAsyncStateBuilderExampleState
+    extends State<CombinedAsyncStateBuilderExample> {
   final Notifier<AsyncState<List<String>>> _fruits = Notifier(
     const AsyncInitial(),
   );
@@ -35,11 +35,12 @@ class _MultiAsyncStateBuilderExampleState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('AsyncStateBuilder.multi')),
+      appBar: AppBar(title: const Text('AsyncStateBuilder.combine')),
       // Both notifiers show as one: an error in either shows the error, with
       // one retry for both, and a loading one shows the loading state.
-      body: AsyncStateBuilder.multi(
-        source: () => (fruits: _fruits.watch, vegetables: _vegetables.watch),
+      body: AsyncStateBuilder.combine(
+        source: (context) =>
+            (fruits: _fruits.watch, vegetables: _vegetables.watch),
         dataBuilder: (context, basket, child) =>
             ItemList([...basket.fruits.data, ...basket.vegetables.data]),
       ),

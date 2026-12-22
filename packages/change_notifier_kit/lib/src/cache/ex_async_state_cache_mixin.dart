@@ -13,7 +13,7 @@ import 'package:state_core/state_core.dart';
 /// }
 ///
 /// AsyncStateBuilder(
-///   source: products,
+///   source: (context) => products,
 ///   loadingBuilder: (context, details) {
 ///     final List<Product>? previous = products.exDataStateObject;
 ///     return previous == null

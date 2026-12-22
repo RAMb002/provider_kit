@@ -1,9 +1,9 @@
 import 'package:async_state/async_state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:state_widgets/src/integration/resolve_multi_state_dependency.dart';
+import 'package:state_widgets/src/integration/resolve_tracked_dependency.dart';
 import 'package:state_widgets/src/async_state/internal/async_state_presentation.dart';
-import 'package:state_widgets/src/async_state/internal/multi_async_state_engine.dart';
+import 'package:state_widgets/src/async_state/internal/combined_async_state_engine.dart';
 import 'package:state_widgets/state_widgets.dart';
 
 import '../../helpers/test_sources.dart';
@@ -57,8 +57,8 @@ extension<T> on AsyncStatePresentation<T> {
   T get value => state.data;
 }
 
-MultiAsyncStateEngine<T> _engine<T>({
-  required MultiStateSource<T> source,
+CombinedAsyncStateEngine<T> _engine<T>({
+  required CombinedStateSource<T> source,
   AsyncPresentationBuilder<T>? builder,
   AsyncPresentationListener<T>? listener,
   ListenWhen<T>? listenWhen,
@@ -66,14 +66,14 @@ MultiAsyncStateEngine<T> _engine<T>({
   bool callListenerOnInit = false,
   Widget? child,
 }) {
-  return MultiAsyncStateEngine<T>(
+  return CombinedAsyncStateEngine<T>(
     source: source,
     builder: builder,
     listener: listener,
     listenWhen: listenWhen,
     buildWhen: buildWhen,
     callListenerOnInit: callListenerOnInit,
-    widgetName: 'MultiAsyncStateEngine',
+    widgetName: 'CombinedAsyncStateEngine',
     child: child,
   );
 }
@@ -105,7 +105,7 @@ class _EmitOnMountState extends State<_EmitOnMount> {
 }
 
 void main() {
-  group('MultiAsyncStateEngine', () {
+  group('CombinedAsyncStateEngine', () {
     group('state collection and subscriptions', () {
       testWidgets('collects the initial combined state once', (tester) async {
         final TestAsyncSource<String> source = TestAsyncSource(
@@ -118,7 +118,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<AsyncState<String>>(
-              source: () {
+              source: (_) {
                 collectionCount++;
                 return source.watch;
               },
@@ -156,7 +156,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () {
+              source: (_) {
                 if (reverseOrder) {
                   second.watch;
                   first.watch;
@@ -211,7 +211,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<List<AsyncState<String>>>(
-              source: () {
+              source: (_) {
                 collectionCount++;
                 return [first.watch, second.watch];
               },
@@ -274,7 +274,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<({AsyncState<String> first, AsyncState<String> second})>(
-              source: () {
+              source: (_) {
                 collectionCount++;
                 return (first: source.watch, second: source.watch);
               },
@@ -322,7 +322,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<AsyncState<String>>(
-                source: () {
+                source: (_) {
                   collectionCount++;
                   final bool useSecond = selector.watch.data;
                   return useSecond ? second.watch : first.watch;
@@ -392,7 +392,7 @@ void main() {
                 builder: (_, setState) {
                   updateParent = setState;
                   return _engine<AsyncState<String>>(
-                    source: () {
+                    source: (_) {
                       collectionCount++;
                       return active.watch;
                     },
@@ -455,7 +455,7 @@ void main() {
               builder: (_, setState) {
                 rebuildParent = setState;
                 return _engine<AsyncState<String>>(
-                  source: () {
+                  source: (_) {
                     collectionCount++;
                     return source.watch;
                   },
@@ -506,7 +506,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<AsyncState<String>>(
-              source: () => source.watch,
+              source: (_) => source.watch,
               listener: (_, presentation) =>
                   listenerValues.add(presentation.value.data),
               child: const SizedBox(),
@@ -537,7 +537,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<AsyncState<String>>(
-              source: () => source.watch,
+              source: (_) => source.watch,
               callListenerOnInit: true,
               listener: (_, presentation) {
                 listenerSnapshots.add((
@@ -578,7 +578,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<AsyncState<String>>(
-              source: () => source.watch,
+              source: (_) => source.watch,
               callListenerOnInit: true,
               listener: (_, presentation) {
                 listenerValues.add(presentation.value.data);
@@ -614,7 +614,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<AsyncState<String>>(
-                source: () => source.watch,
+                source: (_) => source.watch,
                 callListenerOnInit: true,
                 builder: (_, presentation, child) {
                   buildStatuses.add(_status(presentation));
@@ -666,7 +666,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<AsyncState<String>>(
-              source: () => source.watch,
+              source: (_) => source.watch,
               builder: (_, presentation, _) {
                 buildValues.add(presentation.value.data);
                 return Text(presentation.value.data);
@@ -711,7 +711,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<AsyncState<String>>(
-              source: () => source.watch,
+              source: (_) => source.watch,
               listener: (_, presentation) =>
                   listenerValues.add(presentation.value.data),
               child: const Text('Listener child'),
@@ -741,7 +741,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<AsyncState<String>>(
-              source: () => source.watch,
+              source: (_) => source.watch,
               builder: (_, _, _) => const SizedBox(),
             ),
           ),
@@ -761,7 +761,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<AsyncState<String>>(
-              source: () => const AsyncData('data'),
+              source: (_) => const AsyncData('data'),
               builder: (_, _, _) => const SizedBox(),
             ),
           ),
@@ -778,7 +778,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<String>(
-              source: () => field.watch,
+              source: (_) => field.watch,
               builder: (_, _, _) => const SizedBox(),
             ),
           ),
@@ -805,7 +805,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<AsyncState<String>>(
-                source: () {
+                source: (_) {
                   field.watch;
                   throw StateError('Collection failed');
                 },
@@ -874,9 +874,9 @@ void main() {
                   return _ResolvedSourceOwnerScope(
                     owner: activeOwner,
                     child: _engine<AsyncState<String>>(
-                      source: () {
+                      source: (_) {
                         final _ResolvedSourceOwner owner =
-                            resolveMultiStateDependency<_ResolvedSourceOwner>(
+                            resolveTrackedDependency<_ResolvedSourceOwner>(
                               key: activeOwner.key,
                               resolve: (context) {
                                 return context
@@ -972,14 +972,14 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<int>(
-                source: () {
+                source: (_) {
                   collectionCount++;
 
                   // Triggers recollection when the selector emits.
                   selector.watch;
 
                   final _ResolvedSourceOwner owner =
-                      resolveMultiStateDependency<_ResolvedSourceOwner>(
+                      resolveTrackedDependency<_ResolvedSourceOwner>(
                         key: activeOwner.key,
                         resolve: (_) => activeOwner,
                         registerDependency: (_, _) {},

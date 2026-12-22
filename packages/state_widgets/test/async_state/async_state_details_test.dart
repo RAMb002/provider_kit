@@ -154,7 +154,7 @@ void main() {
             return message;
           },
           AsyncStateListener<String>(
-            source: source,
+            source: (_) => source,
             onData: (_, _) => dataCalls++,
             child: const SizedBox(),
           ),

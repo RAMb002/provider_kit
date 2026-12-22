@@ -38,7 +38,7 @@ class _DefaultsOverrideExampleState extends State<DefaultsOverrideExample> {
         messageResolver: (context, message) =>
             message == 'Loading...' ? 'Picking fresh fruit...' : null,
         child: AsyncStateBuilder(
-          source: _fruits,
+          source: (context) => _fruits,
           dataBuilder: (context, fruits, child) => ItemList(fruits),
         ),
       ),

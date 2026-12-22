@@ -443,7 +443,7 @@ void main() {
 
         await tester.pumpWidget(
           StateListener<int>(
-            source: source,
+            source: (_) => source,
             listenWhen: (previous, current) {
               previousStates.add(previous);
               currentStates.add(current);

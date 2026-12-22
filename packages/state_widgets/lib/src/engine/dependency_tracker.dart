@@ -50,7 +50,7 @@ abstract final class DependencyTracker {
     if (_scopes.isEmpty) {
       throw StateError(
         'Dependencies can only be resolved inside the callback of a widget '
-        'that tracks `.watch`, such as WatchBuilder or a `.multi` widget.',
+        'that tracks `.watch`, such as WatchBuilder or a `.combine` widget.',
       );
     }
 

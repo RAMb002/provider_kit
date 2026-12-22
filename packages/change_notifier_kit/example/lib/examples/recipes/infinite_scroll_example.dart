@@ -74,13 +74,13 @@ class _InfiniteScrollExampleState extends State<InfiniteScrollExample>
   @override
   Widget build(BuildContext context) {
     return AsyncStateBuilder(
-      source: feed,
+      source: (context) => feed,
       dataBuilder: (context, page, child) => ProductListView(
         page.items,
         onRefresh: feed.refresh,
         onEndReached: feed.loadMore,
         footer: StateBuilder(
-          source: feed.loadMoreMutation,
+          source: (context) => feed.loadMoreMutation,
           builder: (context, loadMore, child) => LoadMoreFooter(
             isLoading: loadMore.isLoading,
             hasFailed: loadMore.isError,

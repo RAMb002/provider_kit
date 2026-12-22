@@ -19,7 +19,7 @@ import 'package:state_core/state_core.dart';
 ///
 /// ```dart
 /// StateBuilder(
-///   source: counter,
+///   source: (context) => counter,
 ///   builder: (context, count, child) => Text('$count'),
 /// );
 /// ```

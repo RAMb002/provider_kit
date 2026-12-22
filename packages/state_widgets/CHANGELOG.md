@@ -2,17 +2,21 @@
 
 - Add `StateBuilder`, `StateListener`, and `StateConsumer`, which build
   from, listen to, and consume a `StateSource`, with `buildWhen`,
-  `listenWhen`, and `callListenerOnInit`.
+  `listenWhen`, and `callListenerOnInit`. Their `source` callback receives
+  the widget's own `BuildContext` and returns the source. It runs on each
+  build, so it can look the source up from the widget tree, and only that
+  widget follows a source swapped above it.
 - Add their `.select` versions, which build from or listen to the part of
   a source's state that `selector` returns, and react only when it changes.
-- Add their `.multi` versions, whose `source` callback reads several sources
-  through `.watch` and returns them in any shape.
+- Add their `.combine` versions, whose `source` callback reads several sources
+  through `.watch` and returns them in any shape. It receives the widget's
+  own `BuildContext` too.
 - Add `WatchBuilder`, which rebuilds from every source its builder reads
   through `.watch`, and the `watch` extension on `StateSource`.
 - Add `NestedStateListener` to nest several listeners around one child.
 - Add `AsyncStateBuilder`, `AsyncStateListener`, and `AsyncStateConsumer`,
   with a builder or a listener for each case of `AsyncState`, and their
-  `.multi` versions, which combine several sources of `AsyncState` into one.
+  `.combine` versions, which combine several sources of `AsyncState` into one.
 - Add `AsyncStateView`, which builds an `AsyncState` value.
 - Show empty data, an empty `Iterable` or `Map`, with `emptyBuilder` and
   `onEmpty`, unless `handleEmpty` is `false`. Their `onReload` callback

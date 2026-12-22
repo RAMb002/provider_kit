@@ -46,7 +46,7 @@ class ExampleScaffold extends StatelessWidget {
       body: Column(
         children: [
           StateBuilder(
-            source: network.isOnline,
+            source: (context) => network.isOnline,
             builder: (context, isOnline, child) => AnimatedSize(
               duration: const Duration(milliseconds: 200),
               child: isOnline ? const SizedBox(width: double.infinity) : child,

@@ -114,7 +114,7 @@ Then show the remembered data while loading:
 
 ```dart
 AsyncStateBuilder(
-  source: searchNotifier,
+  source: (context) => searchNotifier,
   loadingBuilder: (context, details) {
     final List<Product>? previous = searchNotifier.exDataStateObject;
     return previous == null

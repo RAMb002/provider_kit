@@ -29,12 +29,12 @@ class _NestedStateListenerExampleState
       body: NestedStateListener(
         listeners: [
           StateListener(
-            source: _apples,
+            source: (context) => _apples,
             listener: (context, apples) =>
                 showMessage(context, '$apples apples'),
           ),
           AsyncStateListener(
-            source: _fruits,
+            source: (context) => _fruits,
             onData: (context, fruits) =>
                 showMessage(context, 'Loaded ${fruits.length} fruits'),
             onError: (context, details) =>

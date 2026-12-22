@@ -3,10 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:state_core/state_core.dart';
 import 'package:state_widgets/src/async_state/internal/async_state_presentation.dart';
 
-/// A source that a `.multi` async widget watches.
+/// A source that a `.combine` async widget watches.
 typedef AsyncStateSource = StateSource<AsyncState<Object?>>;
 
-/// What the sources of a `.multi` async widget amount to together.
+/// What the sources of a `.combine` async widget amount to together.
 ///
 /// The sources are taken in the order they were read through `.watch`, with
 /// async_state's combine priority: error, then initial, then loading, then
@@ -17,11 +17,11 @@ typedef AsyncStateSource = StateSource<AsyncState<Object?>>;
 /// aggregates can be compared with [isSameAs].
 @internal
 @immutable
-sealed class MultiAsyncStateAggregate {
-  const MultiAsyncStateAggregate();
+sealed class CombinedAsyncStateAggregate {
+  const CombinedAsyncStateAggregate();
 
   /// Aggregates the current states of [sources].
-  factory MultiAsyncStateAggregate.of(List<AsyncStateSource> sources) {
+  factory CombinedAsyncStateAggregate.of(List<AsyncStateSource> sources) {
     AsyncError<Object?>? firstError;
     AsyncLoading<Object?>? firstLoading;
     bool hasInitial = false;
@@ -92,13 +92,13 @@ sealed class MultiAsyncStateAggregate {
   /// Only what reaches the builders and listeners is compared: the details
   /// of the first error or loading state, which sources the retry and
   /// reload callbacks reload, and whether the data is empty.
-  bool isSameAs(MultiAsyncStateAggregate other);
+  bool isSameAs(CombinedAsyncStateAggregate other);
 
   /// Presents [value], the value of the widget's `source` callback.
   AsyncStatePresentation<T> present<T>(T value);
 }
 
-final class _ErrorAggregate extends MultiAsyncStateAggregate {
+final class _ErrorAggregate extends CombinedAsyncStateAggregate {
   const _ErrorAggregate(this.error, {required this.retrySources});
 
   /// The error of the first source in error.
@@ -108,7 +108,7 @@ final class _ErrorAggregate extends MultiAsyncStateAggregate {
   final List<AsyncStateSource> retrySources;
 
   @override
-  bool isSameAs(MultiAsyncStateAggregate other) {
+  bool isSameAs(CombinedAsyncStateAggregate other) {
     return other is _ErrorAggregate &&
         other.error.errorInfo == error.errorInfo &&
         other.error.error == error.error &&
@@ -150,11 +150,12 @@ final class _ErrorAggregate extends MultiAsyncStateAggregate {
   }
 }
 
-final class _InitialAggregate extends MultiAsyncStateAggregate {
+final class _InitialAggregate extends CombinedAsyncStateAggregate {
   const _InitialAggregate();
 
   @override
-  bool isSameAs(MultiAsyncStateAggregate other) => other is _InitialAggregate;
+  bool isSameAs(CombinedAsyncStateAggregate other) =>
+      other is _InitialAggregate;
 
   @override
   AsyncStatePresentation<T> present<T>(T value) {
@@ -162,7 +163,7 @@ final class _InitialAggregate extends MultiAsyncStateAggregate {
   }
 }
 
-final class _LoadingAggregate extends MultiAsyncStateAggregate {
+final class _LoadingAggregate extends CombinedAsyncStateAggregate {
   const _LoadingAggregate({required this.message, required this.progress});
 
   /// The message of the first loading source.
@@ -172,7 +173,7 @@ final class _LoadingAggregate extends MultiAsyncStateAggregate {
   final double? progress;
 
   @override
-  bool isSameAs(MultiAsyncStateAggregate other) {
+  bool isSameAs(CombinedAsyncStateAggregate other) {
     return other is _LoadingAggregate &&
         other.message == message &&
         other.progress == progress;
@@ -184,7 +185,7 @@ final class _LoadingAggregate extends MultiAsyncStateAggregate {
   }
 }
 
-final class _DataAggregate extends MultiAsyncStateAggregate {
+final class _DataAggregate extends CombinedAsyncStateAggregate {
   const _DataAggregate({required this.isEmpty, required this.reloadSources});
 
   /// Whether any source has empty data.
@@ -194,7 +195,7 @@ final class _DataAggregate extends MultiAsyncStateAggregate {
   final List<AsyncStateSource> reloadSources;
 
   @override
-  bool isSameAs(MultiAsyncStateAggregate other) {
+  bool isSameAs(CombinedAsyncStateAggregate other) {
     return other is _DataAggregate &&
         other.isEmpty == isEmpty &&
         _isSameSources(other.reloadSources, reloadSources);

@@ -90,10 +90,10 @@ void main() {
     expect(find.text('Apple'), findsOneWidget);
   });
 
-  group('AsyncStateBuilder.multi', () {
+  group('AsyncStateBuilder.combine', () {
     testWidgets('loads both notifiers when it opens', (tester) async {
       // Opening the example waits until both have loaded.
-      await openExample(tester, 'AsyncStateBuilder.multi');
+      await openExample(tester, 'AsyncStateBuilder.combine');
 
       expect(find.text('AsyncData'), findsNWidgets(2));
       expect(find.text('Apple'), findsOneWidget);
@@ -101,7 +101,7 @@ void main() {
     });
 
     testWidgets('shows the loading state of either notifier', (tester) async {
-      await openExample(tester, 'AsyncStateBuilder.multi');
+      await openExample(tester, 'AsyncStateBuilder.combine');
 
       await tester.tap(find.text('Load').first);
       await tester.pump();
@@ -112,7 +112,7 @@ void main() {
     });
 
     testWidgets('shows an error in either, and retries it', (tester) async {
-      await openExample(tester, 'AsyncStateBuilder.multi');
+      await openExample(tester, 'AsyncStateBuilder.combine');
 
       await tester.tap(find.text('Fail').last);
       await tester.pump();
@@ -131,7 +131,7 @@ void main() {
     });
 
     testWidgets('shows the empty state when either is empty', (tester) async {
-      await openExample(tester, 'AsyncStateBuilder.multi');
+      await openExample(tester, 'AsyncStateBuilder.combine');
 
       await tester.tap(find.text('Empty').first);
       await finishLoading(tester);

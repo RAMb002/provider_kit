@@ -15,7 +15,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: StateBuilder.select(
-            source: source,
+            source: (_) => source,
             selector: (state) => state.query,
             builder: (_, query, child) {
               buildStates.add(query);
@@ -51,7 +51,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: StateBuilder.select(
-            source: source,
+            source: (_) => source,
             selector: (count) => count.isEven,
             buildWhen: (previous, current) {
               buildWhenCalls.add((previous, current));
@@ -79,7 +79,7 @@ void main() {
         return Directionality(
           textDirection: TextDirection.ltr,
           child: StateBuilder.select(
-            source: source,
+            source: (_) => source,
             selector: (count) => count * 10,
             builder: (_, value, _) => Text('value: $value'),
           ),
@@ -107,7 +107,7 @@ void main() {
         return Directionality(
           textDirection: TextDirection.ltr,
           child: StateBuilder.select(
-            source: source,
+            source: (_) => source,
             selector: (count) => count * factor,
             builder: (_, value, _) => Text('value: $value'),
           ),
@@ -128,9 +128,10 @@ void main() {
 
     testWidgets('overrides debugFillProperties', (tester) async {
       final DiagnosticPropertiesBuilder builder = DiagnosticPropertiesBuilder();
+      final CounterSource counter = CounterSource();
 
       StateBuilder.select(
-        source: CounterSource(),
+        source: (_) => counter,
         selector: (count) => count.isEven,
         builder: (context, isEven, child) => const SizedBox(),
       ).debugFillProperties(builder);
@@ -140,10 +141,7 @@ void main() {
           .map((node) => node.toString())
           .toList();
 
-      expect(
-        description.any((e) => e.startsWith('source: CounterSource')),
-        isTrue,
-      );
+      expect(description, contains('has source'));
       expect(description, containsAll(['has selector', 'has builder']));
     });
   });

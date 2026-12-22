@@ -6,7 +6,7 @@ import 'package:state_widgets/src/async_state/async_state_widget_callbacks.dart'
 /// callback its error details carry, whether its data counts as empty, and
 /// the reload callback of empty data.
 ///
-/// A single source and the sources of a `.multi` widget both turn into a
+/// A single source and the sources of a `.combine` widget both turn into a
 /// presentation, so the two are built and listened to the same way.
 @internal
 @immutable

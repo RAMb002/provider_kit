@@ -1,8 +1,8 @@
 // ignore_for_file: invalid_use_of_protected_member
 
 import 'package:state_widgets/state_widgets.dart';
-import 'package:state_widgets/src/integration/resolve_multi_state_dependency.dart';
-import 'package:state_widgets/src/engine/multi_state_engine.dart';
+import 'package:state_widgets/src/integration/resolve_tracked_dependency.dart';
+import 'package:state_widgets/src/engine/combined_state_engine.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,8 +27,8 @@ class _ResolvedOwnerScope extends InheritedWidget {
   }
 }
 
-MultiStateEngine<T> _engine<T>({
-  required T Function() source,
+CombinedStateEngine<T> _engine<T>({
+  required T Function(BuildContext context) source,
   Widget Function(BuildContext context, T state, Widget? child)? builder,
   void Function(BuildContext context, T state)? listener,
   bool Function(T previous, T current)? listenWhen,
@@ -36,14 +36,14 @@ MultiStateEngine<T> _engine<T>({
   bool callListenerOnInit = false,
   Widget? child,
 }) {
-  return MultiStateEngine<T>(
+  return CombinedStateEngine<T>(
     source: source,
     builder: builder,
     listener: listener,
     listenWhen: listenWhen,
     buildWhen: buildWhen,
     callListenerOnInit: callListenerOnInit,
-    widgetName: 'MultiStateEngine',
+    widgetName: 'CombinedStateEngine',
     child: child,
   );
 }
@@ -53,7 +53,7 @@ Widget _host(Widget child) {
 }
 
 void main() {
-  group('MultiStateEngine', () {
+  group('CombinedStateEngine', () {
     group('state collection', () {
       testWidgets('collects the initial value once', (tester) async {
         final TestSource<int> field = TestSource(5);
@@ -63,7 +63,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () {
+              source: (_) {
                 collectionCount++;
                 return field.watch;
               },
@@ -97,7 +97,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<(int, int)>(
-                source: () {
+                source: (_) {
                   collectionCount++;
                   return (first.watch, second.watch);
                 },
@@ -146,7 +146,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<List<int>>(
-              source: () => [first.watch, second.watch, third.watch],
+              source: (_) => [first.watch, second.watch, third.watch],
               builder: (_, state, _) {
                 buildStates.add(state);
                 return const SizedBox();
@@ -191,7 +191,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<List<int>>(
-                source: () => [first.watch, second.watch],
+                source: (_) => [first.watch, second.watch],
                 builder: (_, state, _) {
                   buildStates.add(state);
                   return const SizedBox();
@@ -252,7 +252,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<List<int>>(
-                source: () => [first.watch, second.watch],
+                source: (_) => [first.watch, second.watch],
                 builder: (_, state, _) {
                   buildStates.add(state);
                   return const SizedBox();
@@ -305,7 +305,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<({int first, int second})>(
-              source: () => (first: first.watch, second: second.watch),
+              source: (_) => (first: first.watch, second: second.watch),
               builder: (_, state, _) {
                 buildStates.add(state);
                 return const SizedBox();
@@ -353,7 +353,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<_CombinedState>(
-              source: () => _CombinedState(
+              source: (_) => _CombinedState(
                 first: first.watch,
                 second: second.watch.isEven,
               ),
@@ -400,7 +400,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<(int, int)>(
-              source: () => (field.watch, field.watch),
+              source: (_) => (field.watch, field.watch),
               listener: (_, state) => listenerStates.add(state),
               child: const SizedBox(),
             ),
@@ -427,7 +427,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () => selector.watch ? first.watch : second.watch,
+              source: (_) => selector.watch ? first.watch : second.watch,
               builder: (_, state, _) {
                 buildStates.add(state);
                 return const SizedBox();
@@ -466,7 +466,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<int>(
-                source: () {
+                source: (_) {
                   if (sourceA.state.isEven) {
                     return sourceA.watch;
                   }
@@ -540,7 +540,7 @@ void main() {
                   updateParent = setState;
 
                   return _engine<List<int>>(
-                    source: () => [
+                    source: (_) => [
                       for (final TestSource<int> field in activeFields)
                         field.watch,
                     ],
@@ -678,7 +678,7 @@ void main() {
                         };
 
                   return _engine<int>(
-                    source: () => field.watch,
+                    source: (_) => field.watch,
                     listenWhen: listenWhen,
                     buildWhen: buildWhen,
                     builder: (_, state, child) {
@@ -763,7 +763,7 @@ void main() {
                   updateParent = setState;
 
                   return _engine<List<int>>(
-                    source: () {
+                    source: (_) {
                       collectionCount++;
                       return [
                         for (final TestSource<int> field in activeFields)
@@ -853,7 +853,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<int>(
-                source: () {
+                source: (_) {
                   collectionCount++;
                   trigger.watch;
                   return value.watch;
@@ -906,7 +906,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<String>(
-              source: () {
+              source: (_) {
                 collectionCount++;
                 return source.watch.query;
               },
@@ -949,7 +949,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<List<String>>(
-              source: () => source.watch.data.toList(),
+              source: (_) => source.watch.data.toList(),
               builder: (_, _, _) {
                 buildCount++;
                 return const SizedBox();
@@ -980,7 +980,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () => field.watch,
+              source: (_) => field.watch,
               listenWhen: (_, current) => current.isOdd,
               buildWhen: (_, current) => current.isEven,
               builder: (_, state, _) {
@@ -1018,7 +1018,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<int>(
-                source: () => field.watch,
+                source: (_) => field.watch,
                 listenWhen: (previous, current) {
                   listenTransitions.add((previous, current));
                   return current.isOdd;
@@ -1082,7 +1082,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<List<int>>(
-                source: () => [first.watch, second.watch],
+                source: (_) => [first.watch, second.watch],
                 listenWhen: (previous, current) {
                   listenTransitions.add((previous, current));
                   return true;
@@ -1162,7 +1162,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<List<int>>(
-                source: () => [first.watch, second.watch],
+                source: (_) => [first.watch, second.watch],
                 listenWhen: (_, _) => true,
                 builder: (_, state, _) {
                   buildStates.add(state);
@@ -1210,7 +1210,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<List<String>>(
-                source: () => source.watch,
+                source: (_) => source.watch,
                 listenWhen: (previous, current) {
                   return previous.first.length != current.first.length;
                 },
@@ -1272,7 +1272,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<List<int>>(
-                source: () => [first.watch, second.watch],
+                source: (_) => [first.watch, second.watch],
                 listenWhen: (_, current) {
                   listenWhenCallCount++;
                   return current[0].isEven && current[1].isEven;
@@ -1345,7 +1345,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () => field.watch,
+              source: (_) => field.watch,
               builder: (_, state, _) {
                 buildStates.add(state);
                 return const SizedBox();
@@ -1380,7 +1380,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<List<int>>(
-                source: () => [first.watch, second.watch],
+                source: (_) => [first.watch, second.watch],
                 listenWhen: (_, _) {
                   listenWhenCallCount++;
                   return false;
@@ -1440,7 +1440,7 @@ void main() {
 
           await tester.pumpWidget(
             _engine<int>(
-              source: () => field.watch,
+              source: (_) => field.watch,
               callListenerOnInit: true,
               listener: (_, state) => listenerStates.add(state),
               child: const SizedBox(),
@@ -1466,7 +1466,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () => field.watch,
+              source: (_) => field.watch,
               listener: (_, state) => listenerStates.add(state),
               child: const Text('Listener child'),
             ),
@@ -1494,7 +1494,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () => field.watch,
+              source: (_) => field.watch,
               listener: (_, state) => listenerStates.add(state),
               child: const SizedBox(),
             ),
@@ -1523,7 +1523,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<int>(
-                source: () => field.watch,
+                source: (_) => field.watch,
                 callListenerOnInit: true,
                 listener: (_, state) => states.add(state),
                 child: StateChangeDuringInit(
@@ -1556,7 +1556,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () => field.watch,
+              source: (_) => field.watch,
               callListenerOnInit: true,
               listener: (_, state) {
                 if (state == 0) {
@@ -1600,7 +1600,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<int>(
-                source: () => field.watch,
+                source: (_) => field.watch,
                 callListenerOnInit: true,
                 listener: (_, state) {
                   if (state == 1) {
@@ -1645,7 +1645,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () => field.watch,
+              source: (_) => field.watch,
               callListenerOnInit: true,
               listener: (_, state) {
                 states.add(state);
@@ -1680,7 +1680,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<int>(
-                source: () => field.watch,
+                source: (_) => field.watch,
                 builder: (_, state, _) {
                   buildStates.add(state);
                   return Text('$state');
@@ -1731,7 +1731,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<int>(
-                source: () => field.watch,
+                source: (_) => field.watch,
                 callListenerOnInit: true,
                 listenWhen: (previous, current) {
                   transitions.add((previous, current));
@@ -1777,7 +1777,7 @@ void main() {
           await tester.pumpWidget(
             _host(
               _engine<int>(
-                source: () => field.watch,
+                source: (_) => field.watch,
                 listenWhen: (previous, current) {
                   listenTransitions.add((previous, current));
                   return current == 2;
@@ -1833,7 +1833,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () => field.watch,
+              source: (_) => field.watch,
               builder: (_, state, child) {
                 states.add(state);
 
@@ -1869,7 +1869,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () => field.watch,
+              source: (_) => field.watch,
               builder: (_, state, child) {
                 states.add(state);
 
@@ -1911,7 +1911,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () => field.watch,
+              source: (_) => field.watch,
               builder: (_, state, child) {
                 builderBuildCount++;
 
@@ -1963,7 +1963,7 @@ void main() {
               rebuildParent = setState;
 
               return _engine<int>(
-                source: () {
+                source: (_) {
                   collectionCount++;
                   return field.watch;
                 },
@@ -2027,7 +2027,7 @@ void main() {
                 updateParent = setState;
 
                 return _engine<List<int>>(
-                  source: () {
+                  source: (_) {
                     collectionCount++;
                     return [
                       for (final TestSource<int> field in activeFields)
@@ -2135,7 +2135,7 @@ void main() {
                 updateParent = setState;
 
                 return _engine<List<int>>(
-                  source: () => [
+                  source: (_) => [
                     for (final TestSource<int> field in activeFields)
                       field.watch,
                   ],
@@ -2204,7 +2204,7 @@ void main() {
                 updateParent = setState;
 
                 return _engine<int>(
-                  source: () => active.watch,
+                  source: (_) => active.watch,
                   callListenerOnInit: true,
                   listener: (_, state) => states.add(state),
                   child: const SizedBox(),
@@ -2258,7 +2258,7 @@ void main() {
                 updateParent = setState;
 
                 return _engine<List<int>>(
-                  source: () => [
+                  source: (_) => [
                     for (final TestSource<int> field in activeFields)
                       field.watch,
                   ],
@@ -2341,7 +2341,7 @@ void main() {
       await tester.pumpWidget(
         _host(
           _engine<List<int>>(
-            source: () => [first.watch, second.watch],
+            source: (_) => [first.watch, second.watch],
             callListenerOnInit: true,
             listener: (_, state) => states.add(state),
             child: const SizedBox(),
@@ -2370,7 +2370,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () => field.watch,
+              source: (_) => field.watch,
               builder: (_, state, _) {
                 states.add(state);
                 return const SizedBox();
@@ -2399,7 +2399,7 @@ void main() {
         await tester.pumpWidget(
           _host(
             _engine<int>(
-              source: () => 0,
+              source: (_) => 0,
               builder: (_, state, _) => Text('$state'),
             ),
           ),
@@ -2446,10 +2446,10 @@ void main() {
 
                   return _ResolvedOwnerScope(
                     owner: activeOwner,
-                    child: StateBuilder.multi(
-                      source: () {
+                    child: StateBuilder.combine(
+                      source: (_) {
                         final _ResolvedOwner owner =
-                            resolveMultiStateDependency<_ResolvedOwner>(
+                            resolveTrackedDependency<_ResolvedOwner>(
                               key: activeOwner.key,
                               resolve: (context) {
                                 return context

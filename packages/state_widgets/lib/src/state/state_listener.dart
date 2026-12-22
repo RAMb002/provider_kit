@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:nested/nested.dart';
 import 'package:state_core/state_core.dart';
-import 'package:state_widgets/src/engine/multi_state_engine.dart';
+import 'package:state_widgets/src/engine/combined_state_engine.dart';
 import 'package:state_widgets/src/engine/selected_state_source.dart';
 import 'package:state_widgets/src/engine/state_engine.dart';
 import 'package:state_widgets/src/state/state_widget_callbacks.dart';
@@ -18,7 +18,7 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///
 /// ```dart
 /// StateListener(
-///   source: session,
+///   source: (context) => session,
 ///   listenWhen: (previous, current) => previous != current, // The default.
 ///   listener: (context, user) {
 ///     if (user == null) {
@@ -32,7 +32,7 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///
 /// {@macro state_widgets.state_listener.select}
 ///
-/// {@macro state_widgets.state_listener.multi}
+/// {@macro state_widgets.state_listener.combine}
 abstract class StateListener<T> extends SingleChildStatelessWidget {
   const StateListener._({
     super.key,
@@ -46,10 +46,10 @@ abstract class StateListener<T> extends SingleChildStatelessWidget {
   ///
   /// {@macro state_widgets.state_listener.select}
   ///
-  /// {@macro state_widgets.state_listener.multi}
+  /// {@macro state_widgets.state_listener.combine}
   const factory StateListener({
     Key? key,
-    required StateSource<T> source,
+    required StateSourceResolver<T> source,
     required StateWidgetListener<T> listener,
     ListenWhen<T>? listenWhen,
     bool callListenerOnInit,
@@ -66,7 +66,7 @@ abstract class StateListener<T> extends SingleChildStatelessWidget {
   ///
   /// ```dart
   /// StateListener.select(
-  ///   source: checkout,
+  ///   source: (context) => checkout,
   ///   selector: (state) => state.isPaid,
   ///   listener: (context, isPaid) {
   ///     if (isPaid) Navigator.of(context).pushNamed('/receipt');
@@ -77,7 +77,7 @@ abstract class StateListener<T> extends SingleChildStatelessWidget {
   /// {@endtemplate}
   static StateListener<T> select<S, T>({
     Key? key,
-    required StateSource<S> source,
+    required StateSourceResolver<S> source,
     required StateSelector<S, T> selector,
     required StateWidgetListener<T> listener,
     ListenWhen<T>? listenWhen,
@@ -95,10 +95,10 @@ abstract class StateListener<T> extends SingleChildStatelessWidget {
     );
   }
 
-  /// {@template state_widgets.state_listener.multi}
+  /// {@template state_widgets.state_listener.combine}
   /// ### Listening to several sources
   ///
-  /// Use [StateListener.multi] when a listener depends on several sources.
+  /// Use [StateListener.combine] when a listener depends on several sources.
   /// The `source` callback reads each one through `.watch` and returns one
   /// combined state. Every source read this way is tracked, and the callback
   /// runs again whenever one of them changes.
@@ -107,8 +107,8 @@ abstract class StateListener<T> extends SingleChildStatelessWidget {
   /// any type, such as a record, a list, or your own class:
   ///
   /// ```dart
-  /// StateListener.multi(
-  ///   source: () => (user: session.watch, save: saveProfile.watch),
+  /// StateListener.combine(
+  ///   source: (context) => (user: session.watch, save: saveProfile.watch),
   ///   listener: (context, state) {
   ///     if (state.save.isSuccess) showSavedMessage(context, state.user);
   ///   },
@@ -116,21 +116,21 @@ abstract class StateListener<T> extends SingleChildStatelessWidget {
   /// );
   /// ```
   /// {@endtemplate}
-  const factory StateListener.multi({
+  const factory StateListener.combine({
     Key? key,
-    required MultiStateSource<T> source,
+    required CombinedStateSource<T> source,
     required StateWidgetListener<T> listener,
     ListenWhen<T>? listenWhen,
     bool callListenerOnInit,
     Widget? child,
-  }) = _MultiStateListener<T>;
+  }) = _CombinedStateListener<T>;
 
   /// {@template state_widgets.state_listener.listener}
   /// Called with the new state when the state changes and [listenWhen]
   /// allows the change.
   ///
   /// For the `.select` widgets, the state is the selected value. For the
-  /// `.multi` widgets, it's the combined state returned by the `source`
+  /// `.combine` widgets, it's the combined state returned by the `source`
   /// callback.
   /// {@endtemplate}
   final StateWidgetListener<T> listener;
@@ -139,7 +139,7 @@ abstract class StateListener<T> extends SingleChildStatelessWidget {
   /// Decides whether the listener is called when the state changes.
   ///
   /// Receives the previous and current state. For the `.select` widgets,
-  /// these are the selected values. For the `.multi` widgets, they're the
+  /// these are the selected values. For the `.combine` widgets, they're the
   /// combined states returned by the `source` callback.
   ///
   /// Without it, the listener is called when the states aren't equal.
@@ -183,12 +183,12 @@ final class _StateListener<T> extends StateListener<T> {
     super.child,
   }) : super._();
 
-  final StateSource<T> source;
+  final StateSourceResolver<T> source;
 
   @override
   Widget buildWithChild(BuildContext context, Widget? child) {
     return StateEngine<T>(
-      source: source,
+      source: source(context),
       listener: listener,
       listenWhen: listenWhen,
       callListenerOnInit: callListenerOnInit,
@@ -200,7 +200,9 @@ final class _StateListener<T> extends StateListener<T> {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(DiagnosticsProperty<StateSource<T>>('source', source));
+    properties.add(
+      ObjectFlagProperty<StateSourceResolver<T>>.has('source', source),
+    );
   }
 }
 
@@ -215,14 +217,14 @@ final class _SelectStateListener<S, T> extends StateListener<T> {
     super.child,
   }) : super._();
 
-  final StateSource<S> source;
+  final StateSourceResolver<S> source;
 
   final StateSelector<S, T> selector;
 
   @override
   Widget buildWithChild(BuildContext context, Widget? child) {
     return StateEngine<T>(
-      source: SelectedStateSource<S, T>(source, selector),
+      source: SelectedStateSource<S, T>(source(context), selector),
       listener: listener,
       listenWhen: listenWhen,
       callListenerOnInit: callListenerOnInit,
@@ -235,13 +237,13 @@ final class _SelectStateListener<S, T> extends StateListener<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties
-      ..add(DiagnosticsProperty<StateSource<S>>('source', source))
+      ..add(ObjectFlagProperty<StateSourceResolver<S>>.has('source', source))
       ..add(ObjectFlagProperty<StateSelector<S, T>>.has('selector', selector));
   }
 }
 
-final class _MultiStateListener<T> extends StateListener<T> {
-  const _MultiStateListener({
+final class _CombinedStateListener<T> extends StateListener<T> {
+  const _CombinedStateListener({
     super.key,
     required this.source,
     required super.listener,
@@ -250,16 +252,16 @@ final class _MultiStateListener<T> extends StateListener<T> {
     super.child,
   }) : super._();
 
-  final MultiStateSource<T> source;
+  final CombinedStateSource<T> source;
 
   @override
   Widget buildWithChild(BuildContext context, Widget? child) {
-    return MultiStateEngine<T>(
+    return CombinedStateEngine<T>(
       source: source,
       listener: listener,
       listenWhen: listenWhen,
       callListenerOnInit: callListenerOnInit,
-      widgetName: 'StateListener<$T>.multi',
+      widgetName: 'StateListener<$T>.combine',
       child: child,
     );
   }
@@ -268,7 +270,7 @@ final class _MultiStateListener<T> extends StateListener<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(
-      ObjectFlagProperty<MultiStateSource<T>>.has('source', source),
+      ObjectFlagProperty<CombinedStateSource<T>>.has('source', source),
     );
   }
 }

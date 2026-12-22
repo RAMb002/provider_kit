@@ -158,7 +158,7 @@ class TaskSource<T> extends TestAsyncSource<T> implements AsyncOperations {
   }
 }
 
-/// A state with several parts, for selecting one of them through `.multi`.
+/// A state with several parts, for selecting one of them through `.combine`.
 @immutable
 class CombinedData {
   const CombinedData({

@@ -10,7 +10,7 @@ Widget _app(TestFutureNotifier<List<String>> notifier) {
   return MaterialApp(
     home: Scaffold(
       body: AsyncStateBuilder(
-        source: notifier,
+        source: (_) => notifier,
         dataBuilder: (context, items, child) => Text(items.join(', ')),
       ),
     ),
@@ -88,7 +88,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: StateBuilder(
-          source: counter,
+          source: (_) => counter,
           builder: (context, count, child) => Text('$count'),
         ),
       ),

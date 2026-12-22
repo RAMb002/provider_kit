@@ -5,21 +5,21 @@ import 'package:nested/nested.dart';
 /// wrapping each one in the next.
 ///
 /// It accepts any listener of this package: `StateListener`,
-/// `AsyncStateListener`, and their `.multi` versions.
+/// `AsyncStateListener`, and their `.combine` versions.
 ///
 /// ```dart
 /// NestedStateListener(
 ///   listeners: [
 ///     StateListener(
-///       source: session,
+///       source: (context) => session,
 ///       listener: (context, user) => showWelcome(context, user),
 ///     ),
 ///     AsyncStateListener(
-///       source: orders,
+///       source: (context) => orders,
 ///       onError: (context, details) => showErrorMessage(context, details),
 ///     ),
-///     StateListener.multi(
-///       source: () => (cart: cart.watch, checkout: checkout.watch),
+///     StateListener.combine(
+///       source: (context) => (cart: cart.watch, checkout: checkout.watch),
 ///       listener: (context, state) => updateBadge(context, state),
 ///     ),
 ///   ],

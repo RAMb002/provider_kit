@@ -6,12 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers/test_sources.dart';
 
 void main() {
-  group('StateConsumer.multi', () {
+  group('StateConsumer.combine', () {
     testWidgets(
       'builds from combined state, passes child, and listens to updates',
       (tester) async {
-        const Key childKey = Key('multi_consumer_child');
-        const Key outputKey = Key('multi_consumer_output');
+        const Key childKey = Key('combined_consumer_child');
+        const Key outputKey = Key('combined_consumer_output');
 
         final CounterSource counter = CounterSource(5);
         final CounterSource rating = CounterSource(10);
@@ -22,8 +22,8 @@ void main() {
         await tester.pumpWidget(
           Directionality(
             textDirection: TextDirection.ltr,
-            child: StateConsumer.multi(
-              source: () => (count: counter.watch, rating: rating.watch),
+            child: StateConsumer.combine(
+              source: (_) => (count: counter.watch, rating: rating.watch),
               builder: (_, state, child) {
                 buildStates.add(state);
 
@@ -78,8 +78,8 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: StateConsumer.multi(
-            source: () => source.watch,
+          child: StateConsumer.combine(
+            source: (_) => source.watch,
             builder: (_, state, child) {
               receivedChildren.add(child);
               buildStates.add(state);
@@ -118,8 +118,8 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: StateConsumer.multi(
-            source: () => source.watch.query,
+          child: StateConsumer.combine(
+            source: (_) => source.watch.query,
             listener: (_, query) => listenerStates.add(query),
             builder: (_, query, _) {
               buildStates.add(query);
@@ -159,8 +159,8 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: StateConsumer.multi(
-            source: () => source.watch,
+          child: StateConsumer.combine(
+            source: (_) => source.watch,
             listenWhen: (previous, current) {
               listenTransitions.add((previous, current));
               return current.isEven;
@@ -223,8 +223,8 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: StateConsumer.multi(
-            source: () => defaultSource.watch,
+          child: StateConsumer.combine(
+            source: (_) => defaultSource.watch,
             builder: (_, state, _) => Text('$state'),
             listener: (_, state) {
               defaultListenerStates.add(state);
@@ -253,8 +253,8 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: StateConsumer.multi(
-            source: () => initialSource.watch,
+          child: StateConsumer.combine(
+            source: (_) => initialSource.watch,
             callListenerOnInit: true,
             builder: (_, state, _) => Text('$state'),
             listener: (_, state) {
@@ -288,8 +288,8 @@ void main() {
       Widget buildFrame(CounterSource source) {
         return Directionality(
           textDirection: TextDirection.ltr,
-          child: StateConsumer.multi(
-            source: () => source.watch,
+          child: StateConsumer.combine(
+            source: (_) => source.watch,
             listener: (_, state) => listenerStates.add(state),
             builder: (_, state, _) => Text('State: $state'),
           ),
@@ -317,8 +317,8 @@ void main() {
     testWidgets('overrides debugFillProperties correctly', (tester) async {
       final CounterSource source = CounterSource();
 
-      final StateConsumer<int> widget = StateConsumer.multi(
-        source: () => source.watch,
+      final StateConsumer<int> widget = StateConsumer.combine(
+        source: (_) => source.watch,
         builder: (_, _, _) => const SizedBox(),
         listener: (_, _) {},
         listenWhen: (previous, current) => previous != current,
@@ -335,7 +335,7 @@ void main() {
           .map((node) => node.toString())
           .toList();
 
-      expect(description.any((value) => value.contains('source')), isTrue);
+      expect(description, contains('has source'));
       expect(description.any((value) => value.contains('builder')), isTrue);
       expect(description.any((value) => value.contains('listener')), isTrue);
       expect(description.any((value) => value.contains('listenWhen')), isTrue);

@@ -123,24 +123,24 @@ void main() {
             child: Column(
               children: [
                 AsyncStateBuilder<List<int>>(
-                  source: source,
+                  source: (_) => source,
                   handleEmpty: false,
                   dataBuilder: (_, _, _) => const Text('builder data'),
                 ),
                 AsyncStateConsumer<List<int>>(
-                  source: source,
+                  source: (_) => source,
                   handleEmpty: false,
                   dataBuilder: (_, _, _) => const Text('consumer data'),
                 ),
-                AsyncStateBuilder.multi(
-                  source: () => source.watch,
+                AsyncStateBuilder.combine(
+                  source: (_) => source.watch,
                   handleEmpty: false,
-                  dataBuilder: (_, _, _) => const Text('multi builder data'),
+                  dataBuilder: (_, _, _) => const Text('combined builder data'),
                 ),
-                AsyncStateConsumer.multi(
-                  source: () => source.watch,
+                AsyncStateConsumer.combine(
+                  source: (_) => source.watch,
                   handleEmpty: false,
-                  dataBuilder: (_, _, _) => const Text('multi consumer data'),
+                  dataBuilder: (_, _, _) => const Text('combined consumer data'),
                 ),
               ],
             ),
@@ -151,8 +151,8 @@ void main() {
       expect(find.text('default empty'), findsNothing);
       expect(find.text('builder data'), findsOneWidget);
       expect(find.text('consumer data'), findsOneWidget);
-      expect(find.text('multi builder data'), findsOneWidget);
-      expect(find.text('multi consumer data'), findsOneWidget);
+      expect(find.text('combined builder data'), findsOneWidget);
+      expect(find.text('combined consumer data'), findsOneWidget);
     });
 
     test('every building widget asserts when emptyBuilder is given with '
@@ -171,7 +171,7 @@ void main() {
 
       expect(
         () => AsyncStateBuilder<List<int>>(
-          source: source,
+          source: (_) => source,
           handleEmpty: false,
           emptyBuilder: emptyBuilder,
           dataBuilder: dataBuilder,
@@ -180,7 +180,7 @@ void main() {
       );
       expect(
         () => AsyncStateConsumer<List<int>>(
-          source: source,
+          source: (_) => source,
           handleEmpty: false,
           emptyBuilder: emptyBuilder,
           dataBuilder: dataBuilder,
@@ -188,8 +188,8 @@ void main() {
         _throwsHandleEmptyAssertion(),
       );
       expect(
-        () => AsyncStateBuilder.multi(
-          source: () => source.watch,
+        () => AsyncStateBuilder.combine(
+          source: (_) => source.watch,
           handleEmpty: false,
           emptyBuilder: emptyBuilder,
           dataBuilder: dataBuilder,
@@ -197,8 +197,8 @@ void main() {
         _throwsHandleEmptyAssertion(),
       );
       expect(
-        () => AsyncStateConsumer.multi(
-          source: () => source.watch,
+        () => AsyncStateConsumer.combine(
+          source: (_) => source.watch,
           handleEmpty: false,
           emptyBuilder: emptyBuilder,
           dataBuilder: dataBuilder,

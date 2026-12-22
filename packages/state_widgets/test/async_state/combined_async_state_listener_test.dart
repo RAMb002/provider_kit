@@ -8,7 +8,7 @@ import '../helpers/message_resolvers.dart';
 import '../helpers/test_sources.dart';
 
 void main() {
-  group('AsyncStateListener.multi', () {
+  group('AsyncStateListener.combine', () {
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
@@ -17,12 +17,14 @@ void main() {
       return Directionality(textDirection: TextDirection.ltr, child: child);
     }
 
-    MultiStateSource<AsyncState<T>> singleSource<T>(TestAsyncSource<T> source) {
-      return () => source.watch;
+    CombinedStateSource<AsyncState<T>> singleSource<T>(
+      TestAsyncSource<T> source,
+    ) {
+      return (_) => source.watch;
     }
 
     Widget buildListener<T>({
-      required MultiStateSource<T> source,
+      required CombinedStateSource<T> source,
       InitialStateListener? onInitial,
       LoadingStateListener? onLoading,
       ErrorStateListener? onError,
@@ -32,7 +34,7 @@ void main() {
       Widget? child,
     }) {
       return wrap(
-        AsyncStateListener.multi(
+        AsyncStateListener.combine(
           source: source,
           onInitial: onInitial,
           onLoading: onLoading,
@@ -72,7 +74,7 @@ void main() {
       );
 
       await tester.pumpWidget(
-        AsyncStateListener.multi(source: singleSource(source)),
+        AsyncStateListener.combine(source: singleSource(source)),
       );
 
       expect(
@@ -275,7 +277,7 @@ void main() {
 
         await tester.pumpWidget(
           buildListener(
-            source: () => (items: items.watch, title: title.watch),
+            source: (_) => (items: items.watch, title: title.watch),
             onData: (_, value) => captured = value,
           ),
         );
@@ -290,7 +292,7 @@ void main() {
     );
 
     testWidgets(
-      'uses the latest resolved messages when multi-listener callbacks fire after locale changes',
+      'uses the latest resolved messages when combined listener callbacks fire after locale changes',
       (tester) async {
         final TestAsyncSource<String> source = TestAsyncSource(
           const AsyncInitial(),
@@ -320,7 +322,7 @@ void main() {
                     emptyBuilder: testDefaultEmptyBuilder,
                     errorBuilder: testDefaultErrorBuilder,
                     messageResolver: testLocaleMessageResolver,
-                    child: AsyncStateListener.multi(
+                    child: AsyncStateListener.combine(
                       source: singleSource(source),
                       onLoading: (context, details) {
                         expect(
@@ -530,7 +532,7 @@ void main() {
     // -------------------------------------------------------------------------
 
     testWidgets(
-      'debugFillProperties exposes the AsyncStateListener.multi properties',
+      'debugFillProperties exposes the AsyncStateListener.combine properties',
       (tester) async {
         final DiagnosticPropertiesBuilder diagnostics =
             DiagnosticPropertiesBuilder();
@@ -539,7 +541,7 @@ void main() {
           const AsyncData('data'),
         );
 
-        AsyncStateListener.multi(
+        AsyncStateListener.combine(
           source: singleSource(source),
           onInitial: (_) {},
           onLoading: (_, _) {},
@@ -556,7 +558,7 @@ void main() {
             .map((node) => node.toString())
             .toList();
 
-        expect(description.any((value) => value.contains('source')), isTrue);
+        expect(description, contains('has source'));
 
         expect(
           description.any((value) => value.contains('listenWhen')),

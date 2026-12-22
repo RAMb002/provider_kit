@@ -39,7 +39,7 @@ import 'package:state_widgets/src/engine/rebuild_scheduler.dart';
 ///
 /// The builder must read at least one source through `.watch`. To rebuild
 /// only when a combined value changes, or to listen as well, use
-/// `StateBuilder.multi` or `StateConsumer.multi`.
+/// `StateBuilder.combine` or `StateConsumer.combine`.
 /// {@endtemplate}
 class WatchBuilder extends StatefulWidget {
   /// {@macro state_widgets.watch_builder}

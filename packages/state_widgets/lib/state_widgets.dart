@@ -1,7 +1,7 @@
 /// Flutter widgets for any `StateSource`, and for `AsyncState`.
 ///
 /// - `StateBuilder`, `StateListener`, and `StateConsumer` build from, listen
-///   to, and consume one source, or several with `.multi`.
+///   to, and consume one source, or several with `.combine`.
 /// - `WatchBuilder` rebuilds from every source its builder reads through
 ///   `.watch`.
 /// - `NestedStateListener` nests several listeners around one child.

@@ -33,7 +33,7 @@ class _CatalogExampleState extends State<CatalogExample>
   @override
   Widget build(BuildContext context) {
     return AsyncStateBuilder(
-      source: catalog,
+      source: (context) => catalog,
       dataBuilder: (context, products, child) =>
           ProductListView(products, onRefresh: catalog.refresh),
     );

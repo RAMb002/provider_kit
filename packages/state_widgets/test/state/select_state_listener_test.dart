@@ -15,7 +15,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: StateListener.select(
-            source: source,
+            source: (_) => source,
             selector: (state) => state.query,
             listener: (_, query) => listenerStates.add(query),
             child: const Text('child'),
@@ -45,7 +45,7 @@ void main() {
 
       await tester.pumpWidget(
         StateListener.select(
-          source: source,
+          source: (_) => source,
           selector: (count) => count.isEven,
           listenWhen: (previous, current) {
             listenWhenCalls.add((previous, current));
@@ -72,7 +72,7 @@ void main() {
 
       await tester.pumpWidget(
         StateListener.select(
-          source: source,
+          source: (_) => source,
           selector: (count) => count.isEven,
           callListenerOnInit: true,
           listener: (_, isEven) => listenerStates.add(isEven),
@@ -86,9 +86,10 @@ void main() {
 
     testWidgets('overrides debugFillProperties', (tester) async {
       final DiagnosticPropertiesBuilder builder = DiagnosticPropertiesBuilder();
+      final CounterSource counter = CounterSource();
 
       StateListener.select(
-        source: CounterSource(),
+        source: (_) => counter,
         selector: (count) => count.isEven,
         listener: (context, isEven) {},
         child: const SizedBox(),
@@ -99,10 +100,7 @@ void main() {
           .map((node) => node.toString())
           .toList();
 
-      expect(
-        description.any((e) => e.startsWith('source: CounterSource')),
-        isTrue,
-      );
+      expect(description, contains('has source'));
       expect(description, containsAll(['has selector', 'has listener']));
     });
   });

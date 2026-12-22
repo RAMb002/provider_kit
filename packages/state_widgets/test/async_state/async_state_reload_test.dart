@@ -24,7 +24,7 @@ class _Variant {
 final List<_Variant> _variants = [
   _Variant('AsyncStateBuilder', (source, capture) {
     return AsyncStateBuilder<_Items>(
-      source: source,
+      source: (_) => source,
       emptyBuilder: (_, onReload) {
         capture(onReload);
         return const SizedBox();
@@ -42,21 +42,21 @@ final List<_Variant> _variants = [
         return const SizedBox();
       },
       child: AsyncStateBuilder<_Items>(
-        source: source,
+        source: (_) => source,
         dataBuilder: (_, _, _) => const SizedBox(),
       ),
     );
   }),
   _Variant('AsyncStateListener', (source, capture) {
     return AsyncStateListener<_Items>(
-      source: source,
+      source: (_) => source,
       onEmpty: (_, onReload) => capture(onReload),
       child: const SizedBox(),
     );
   }),
   _Variant('AsyncStateConsumer emptyBuilder', (source, capture) {
     return AsyncStateConsumer<_Items>(
-      source: source,
+      source: (_) => source,
       emptyBuilder: (_, onReload) {
         capture(onReload);
         return const SizedBox();
@@ -66,14 +66,14 @@ final List<_Variant> _variants = [
   }),
   _Variant('AsyncStateConsumer onEmpty', (source, capture) {
     return AsyncStateConsumer<_Items>(
-      source: source,
+      source: (_) => source,
       onEmpty: (_, onReload) => capture(onReload),
       dataBuilder: (_, _, _) => const SizedBox(),
     );
   }),
   _Variant('AsyncStateView', (source, capture) {
     return StateBuilder<AsyncState<_Items>>(
-      source: source,
+      source: (_) => source,
       builder: (_, state, _) => AsyncStateView<_Items>(
         state: state,
         emptyBuilder: (_, onReload) {
@@ -84,9 +84,9 @@ final List<_Variant> _variants = [
       ),
     );
   }, hasSource: false),
-  _Variant('AsyncStateBuilder.multi', (source, capture) {
-    return AsyncStateBuilder.multi(
-      source: () => source.watch,
+  _Variant('AsyncStateBuilder.combine', (source, capture) {
+    return AsyncStateBuilder.combine(
+      source: (_) => source.watch,
       emptyBuilder: (_, onReload) {
         capture(onReload);
         return const SizedBox();
@@ -94,16 +94,16 @@ final List<_Variant> _variants = [
       dataBuilder: (_, _, _) => const SizedBox(),
     );
   }),
-  _Variant('AsyncStateListener.multi', (source, capture) {
-    return AsyncStateListener.multi(
-      source: () => source.watch,
+  _Variant('AsyncStateListener.combine', (source, capture) {
+    return AsyncStateListener.combine(
+      source: (_) => source.watch,
       onEmpty: (_, onReload) => capture(onReload),
       child: const SizedBox(),
     );
   }),
-  _Variant('AsyncStateConsumer.multi', (source, capture) {
-    return AsyncStateConsumer.multi(
-      source: () => source.watch,
+  _Variant('AsyncStateConsumer.combine', (source, capture) {
+    return AsyncStateConsumer.combine(
+      source: (_) => source.watch,
       onEmpty: (_, onReload) => capture(onReload),
       dataBuilder: (_, _, _) => const SizedBox(),
     );
@@ -202,7 +202,7 @@ void main() {
       await tester.pumpWidget(
         _host(
           AsyncStateBuilder<_Items>(
-            source: source,
+            source: (_) => source,
             loadingBuilder: (_, _) => const Text('loading'),
             emptyBuilder: (_, onReload) =>
                 GestureDetector(onTap: onReload, child: const Text('empty')),
@@ -234,7 +234,7 @@ void main() {
       await tester.pumpWidget(
         _host(
           AsyncStateBuilder<_Items>(
-            source: source,
+            source: (_) => source,
             loadingBuilder: (_, _) => const Text('loading'),
             errorBuilder: (_, details) => const Text('error'),
             emptyBuilder: (_, onReload) =>
@@ -263,7 +263,7 @@ void main() {
       await tester.pumpWidget(
         _host(
           AsyncStateListener<_Items>(
-            source: source,
+            source: (_) => source,
             onData: (_, data) => calls.add('data $data'),
             onEmpty: (_, _) => calls.add('empty'),
             child: const SizedBox(),
@@ -288,7 +288,7 @@ void main() {
       await tester.pumpWidget(
         _host(
           AsyncStateListener<_Items>(
-            source: source,
+            source: (_) => source,
             onData: (_, data) => received.add(data),
             child: const SizedBox(),
           ),
@@ -311,7 +311,7 @@ void main() {
       await tester.pumpWidget(
         _host(
           AsyncStateConsumer<_Items>(
-            source: source,
+            source: (_) => source,
             handleEmpty: false,
             onData: (_, data) => received.add(data),
             dataBuilder: (_, _, _) => const SizedBox(),
@@ -338,7 +338,7 @@ void main() {
 
       expect(
         () => AsyncStateConsumer<_Items>(
-          source: source,
+          source: (_) => source,
           handleEmpty: false,
           onEmpty: (_, _) {},
           dataBuilder: (_, _, _) => const SizedBox(),
@@ -346,8 +346,8 @@ void main() {
         throwsHandleEmptyAssertion,
       );
       expect(
-        () => AsyncStateConsumer.multi(
-          source: () => source.watch,
+        () => AsyncStateConsumer.combine(
+          source: (_) => source.watch,
           handleEmpty: false,
           onEmpty: (_, _) {},
           dataBuilder: (_, _, _) => const SizedBox(),
@@ -357,7 +357,7 @@ void main() {
     });
   });
 
-  group('.multi reload', () {
+  group('.combine reload', () {
     testWidgets('rebuilds each source that still has empty data', (
       tester,
     ) async {
@@ -377,8 +377,8 @@ void main() {
 
       await tester.pumpWidget(
         _host(
-          AsyncStateBuilder.multi(
-            source: () =>
+          AsyncStateBuilder.combine(
+            source: (_) =>
                 (fruits.watch, vegetables.watch, nuts.watch, grains.watch),
             emptyBuilder: (_, reload) {
               onReload = reload;
@@ -411,8 +411,8 @@ void main() {
 
       await tester.pumpWidget(
         _host(
-          AsyncStateListener.multi(
-            source: () => (fruits.watch, vegetables.watch),
+          AsyncStateListener.combine(
+            source: (_) => (fruits.watch, vegetables.watch),
             onEmpty: (_, onReload) => received.add(onReload),
             callListenerOnInit: true,
             child: const SizedBox(),

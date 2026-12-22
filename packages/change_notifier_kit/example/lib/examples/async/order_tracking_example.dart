@@ -32,7 +32,7 @@ class _OrderTrackingExampleState extends State<OrderTrackingExample>
   @override
   Widget build(BuildContext context) {
     return AsyncStateBuilder(
-      source: order,
+      source: (context) => order,
       dataBuilder: (context, status, child) => OrderTimeline(status: status),
     );
   }

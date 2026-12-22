@@ -7,7 +7,7 @@ import 'package:state_widgets/state_widgets.dart';
 import '../../helpers/test_sources.dart';
 
 void main() {
-  group('MultiAsyncState aggregation', () {
+  group('CombinedAsyncState aggregation', () {
     testWidgets('uses Error > Initial > Loading > Data priority', (
       tester,
     ) async {
@@ -32,7 +32,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildConsumer(
-          sources: () => [
+          sources: (_) => [
             source1.watch,
             source2.watch,
             source3.watch,
@@ -190,7 +190,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => [
+            sources: (_) => [
               source1.watch,
               source2.watch,
               source3.watch,
@@ -258,7 +258,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildConsumer(
-          sources: () => (source1.watch, source2.watch, source3.watch),
+          sources: (_) => (source1.watch, source2.watch, source3.watch),
           onBuild: () {},
           onListen: () {},
           onEmptyBuilder: (_, _) {
@@ -305,7 +305,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildConsumer(
-          sources: () => [throwingSource.watch, secondSource.watch],
+          sources: (_) => [throwingSource.watch, secondSource.watch],
           onBuild: () {},
           onListen: () {},
           onErrorBuilder: (_, details) {
@@ -390,7 +390,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => [
+            sources: (_) => [
               source1.watch,
               source2.watch,
               source3.watch,
@@ -486,7 +486,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => [source1.watch, source2.watch],
+            sources: (_) => [source1.watch, source2.watch],
             callListenerOnInit: true,
             onBuild: () => buildCount++,
             onListen: () => listenerCount++,
@@ -581,7 +581,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => [throwingSource.watch, secondSource.watch],
+            sources: (_) => [throwingSource.watch, secondSource.watch],
             onBuild: () {},
             onListen: () {},
             onErrorBuilder: (_, details) {
@@ -641,7 +641,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => [
+            sources: (_) => [
               source1.watch,
               source2.watch,
               source3.watch,
@@ -724,7 +724,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer<({AsyncState<String> first, AsyncState<int> second})>(
-            sources: () => (first: source1.watch, second: source2.watch),
+            sources: (_) => (first: source1.watch, second: source2.watch),
             callListenerOnInit: true,
             onBuild: () => buildCount++,
             onListen: () => listenerCount++,
@@ -772,7 +772,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => source.watch,
+            sources: (_) => source.watch,
             callListenerOnInit: true,
             onBuild: () => buildCount++,
             onListen: () => listenerCount++,
@@ -822,7 +822,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildConsumer(
-          sources: () => source.watch,
+          sources: (_) => source.watch,
           callListenerOnInit: true,
           onBuild: () {},
           onListen: () {},
@@ -873,7 +873,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildConsumer(
-          sources: () => [source1.watch, source2.watch],
+          sources: (_) => [source1.watch, source2.watch],
           onBuild: () {},
           onListen: () {},
           onErrorBuilder: (_, details) {
@@ -911,7 +911,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => source.watch,
+            sources: (_) => source.watch,
             callListenerOnInit: true,
             onBuild: () => buildCount++,
             onListen: () => listenerCount++,
@@ -937,7 +937,7 @@ void main() {
 }
 
 Widget _buildConsumer<T>({
-  required MultiStateSource<T> sources,
+  required CombinedStateSource<T> sources,
   required VoidCallback onBuild,
   required VoidCallback onListen,
   InitialStateBuilder? onInitialBuilder,
@@ -953,7 +953,7 @@ Widget _buildConsumer<T>({
 }) {
   return Directionality(
     textDirection: TextDirection.ltr,
-    child: AsyncStateConsumer<T>.multi(
+    child: AsyncStateConsumer<T>.combine(
       source: sources,
       callListenerOnInit: callListenerOnInit,
       initialBuilder: (context) {

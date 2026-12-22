@@ -24,7 +24,7 @@ class _AsyncStateListenerExampleState extends State<AsyncStateListenerExample> {
     return Scaffold(
       appBar: AppBar(title: const Text('AsyncStateListener')),
       body: AsyncStateListener(
-        source: _fruits,
+        source: (context) => _fruits,
         onLoading: (context, details) => showMessage(context, 'Loading...'),
         onData: (context, fruits) =>
             showMessage(context, 'Loaded ${fruits.length} fruits'),

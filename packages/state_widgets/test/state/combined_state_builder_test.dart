@@ -6,10 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers/test_sources.dart';
 
 void main() {
-  group('StateBuilder.multi', () {
+  group('StateBuilder.combine', () {
     testWidgets('builds from combined state and passes child', (tester) async {
-      const Key childKey = Key('multi_builder_child');
-      const Key outputKey = Key('multi_builder_output');
+      const Key childKey = Key('combined_builder_child');
+      const Key outputKey = Key('combined_builder_output');
 
       final CounterSource source = CounterSource(5);
       final List<({int count, bool loading})> buildStates = [];
@@ -17,8 +17,8 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: StateBuilder.multi(
-            source: () => (count: source.watch, loading: false),
+          child: StateBuilder.combine(
+            source: (_) => (count: source.watch, loading: false),
             builder: (_, state, child) {
               buildStates.add(state);
 
@@ -61,8 +61,8 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: StateBuilder.multi(
-            source: () => source.watch.query,
+          child: StateBuilder.combine(
+            source: (_) => source.watch.query,
             builder: (_, query, _) {
               buildStates.add(query);
               return Text(query);
@@ -95,8 +95,8 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: StateBuilder.multi(
-            source: () => source.watch,
+          child: StateBuilder.combine(
+            source: (_) => source.watch,
             buildWhen: (previous, current) {
               transitions.add((previous, current));
               return current.isEven;
@@ -140,8 +140,8 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: StateBuilder.multi(
-            source: () => source.watch,
+          child: StateBuilder.combine(
+            source: (_) => source.watch,
             builder: (_, state, child) {
               receivedChildren.add(child);
               return Text('$state');
@@ -172,8 +172,8 @@ void main() {
       Widget buildFrame(CounterSource source) {
         return Directionality(
           textDirection: TextDirection.ltr,
-          child: StateBuilder.multi(
-            source: () => source.watch,
+          child: StateBuilder.combine(
+            source: (_) => source.watch,
             builder: (_, state, _) => Text('State: $state'),
           ),
         );
@@ -198,8 +198,8 @@ void main() {
     testWidgets('overrides debugFillProperties correctly', (tester) async {
       final CounterSource source = CounterSource();
 
-      final StateBuilder<int> widget = StateBuilder.multi(
-        source: () => source.watch,
+      final StateBuilder<int> widget = StateBuilder.combine(
+        source: (_) => source.watch,
         buildWhen: (previous, current) => previous != current,
         child: const SizedBox(),
         builder: (_, _, _) => const SizedBox(),
@@ -213,7 +213,7 @@ void main() {
           .map((node) => node.toString())
           .toList();
 
-      expect(description.any((value) => value.contains('source')), isTrue);
+      expect(description, contains('has source'));
       expect(description.any((value) => value.contains('buildWhen')), isTrue);
       expect(description.any((value) => value.contains('child')), isTrue);
       expect(description.any((value) => value.contains('builder')), isTrue);

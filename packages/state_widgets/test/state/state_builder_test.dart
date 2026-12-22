@@ -18,7 +18,7 @@ class ThemeApp extends StatelessWidget {
     return Directionality(
       textDirection: TextDirection.ltr,
       child: StateBuilder<String>(
-        source: theme,
+        source: (_) => theme,
         builder: (context, theme, child) {
           onBuild();
           return Text(theme, key: themeKey);
@@ -65,7 +65,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: StateBuilder<int>(
-            source: source,
+            source: (_) => source,
             buildWhen: (_, current) => current.isEven,
             builder: (_, state, _) {
               states.add(state);
@@ -104,7 +104,7 @@ void main() {
           Directionality(
             textDirection: TextDirection.ltr,
             child: StateBuilder<int>(
-              source: counter,
+              source: (_) => counter,
               child: StatefulBuilder(
                 builder: (context, setChildState) {
                   childBuildCount++;
@@ -158,7 +158,7 @@ void main() {
         return Directionality(
           textDirection: TextDirection.ltr,
           child: StateBuilder(
-            source: source,
+            source: (_) => source,
             builder: (_, state, _) => Text('State: $state'),
           ),
         );
@@ -182,9 +182,10 @@ void main() {
 
     testWidgets('overrides debugFillProperties', (tester) async {
       final DiagnosticPropertiesBuilder builder = DiagnosticPropertiesBuilder();
+      final CounterSource counter = CounterSource();
 
       StateBuilder<int>(
-        source: CounterSource(),
+        source: (_) => counter,
         builder: (context, state, child) => const SizedBox(),
         buildWhen: (previous, current) => previous != current,
         child: const Text('Static Child'),
@@ -195,10 +196,7 @@ void main() {
           .map((node) => node.toString())
           .toList();
 
-      expect(
-        description.any((e) => e.startsWith('source: CounterSource')),
-        isTrue,
-      );
+      expect(description, contains('has source'));
 
       expect(description, contains('has builder'));
 

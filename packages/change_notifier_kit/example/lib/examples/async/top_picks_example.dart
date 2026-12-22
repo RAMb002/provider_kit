@@ -60,7 +60,7 @@ class _TopPicksExampleState extends State<TopPicksExample>
   @override
   Widget build(BuildContext context) {
     return AsyncStateBuilder(
-      source: topPicks,
+      source: (context) => topPicks,
       dataBuilder: (context, products, child) =>
           ProductListView(products, onRefresh: topPicks.refresh),
     );

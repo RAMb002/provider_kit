@@ -17,7 +17,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: AsyncStateListener<String>(
-            source: source,
+            source: (_) => source,
             child: const SizedBox(key: childKey),
           ),
         ),
@@ -30,7 +30,9 @@ void main() {
     ) async {
       final TestAsyncSource<String> source = TestAsyncSource();
 
-      await tester.pumpWidget(AsyncStateListener<String>(source: source));
+      await tester.pumpWidget(
+        AsyncStateListener<String>(source: (_) => source),
+      );
       expect(
         tester.takeException(),
         isA<AssertionError>().having(
@@ -54,7 +56,7 @@ void main() {
       return Directionality(
         textDirection: TextDirection.ltr,
         child: AsyncStateListener<String>(
-          source: source,
+          source: (_) => source,
           onInitial: onInitial,
           onLoading: onLoading,
           onError: onError,
@@ -169,7 +171,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: AsyncStateListener<List<String>>(
-            source: source,
+            source: (_) => source,
             onData: (_, data) => capturedData = data,
             child: const SizedBox(),
           ),
@@ -210,7 +212,7 @@ void main() {
             child: Directionality(
               textDirection: TextDirection.ltr,
               child: AsyncStateListener<String>(
-                source: source,
+                source: (_) => source,
                 onLoading: (context, details) {
                   loadingContext = context;
                   loadingDetails = details;
@@ -470,7 +472,7 @@ void main() {
             home: Builder(
               builder: (context) {
                 return AsyncStateListener<String>(
-                  source: source,
+                  source: (_) => source,
                   onData: (_, data) {
                     showGeneralDialog<void>(
                       context: context,
@@ -501,7 +503,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: AsyncStateListener<String>(
-            source: source,
+            source: (_) => source,
             onData: (_, _) => dataCalled = true,
             child: const SizedBox(),
           ),
@@ -522,7 +524,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: AsyncStateListener<String>(
-            source: source,
+            source: (_) => source,
             onData: (_, _) {},
             child: const SizedBox(),
           ),
@@ -552,7 +554,7 @@ void main() {
         return Directionality(
           textDirection: TextDirection.ltr,
           child: AsyncStateListener<String>(
-            source: source,
+            source: (_) => source,
             onData: (_, data) {
               if (source == source1) {
                 dataCount1++;
@@ -604,7 +606,7 @@ void main() {
           Directionality(
             textDirection: TextDirection.ltr,
             child: AsyncStateListener<String>(
-              source: source,
+              source: (_) => source,
               listenWhen: (previous, current) {
                 previousList.add(previous);
                 currentList.add(current);
@@ -643,7 +645,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: AsyncStateListener<String>(
-            source: source,
+            source: (_) => source,
             onError: (_, details) {
               capturedOnRetry = details.onRetry;
             },
@@ -685,7 +687,7 @@ void main() {
           Directionality(
             textDirection: TextDirection.ltr,
             child: AsyncStateListener<String>(
-              source: source,
+              source: (_) => source,
               onError: (_, details) {
                 capturedErrorInfo = details.errorInfo;
                 capturedOnRetry = details.onRetry;
@@ -724,7 +726,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: AsyncStateListener<String>(
-            source: source,
+            source: (_) => source,
             onData: (_, _) {},
             child: const SizedBox(),
           ),
@@ -766,7 +768,7 @@ void main() {
                     errorBuilder: testDefaultErrorBuilder,
                     messageResolver: testLocaleMessageResolver,
                     child: AsyncStateListener<String>(
-                      source: source,
+                      source: (_) => source,
                       onLoading: (context, details) {
                         expect(
                           context
@@ -855,9 +857,10 @@ void main() {
       tester,
     ) async {
       final DiagnosticPropertiesBuilder builder = DiagnosticPropertiesBuilder();
+      final TestAsyncSource<String> source = TestAsyncSource();
 
       AsyncStateListener<String>(
-        source: TestAsyncSource<String>(),
+        source: (_) => source,
         onData: (_, _) {},
         onLoading: (_, _) {},
         onEmpty: (_, _) {},
@@ -873,7 +876,7 @@ void main() {
           .map((node) => node.toString())
           .toList();
 
-      expect(description.any((e) => e.contains('source')), isTrue);
+      expect(description, contains('has source'));
       expect(description.any((e) => e.contains('listenWhen')), isTrue);
       expect(
         description.any(

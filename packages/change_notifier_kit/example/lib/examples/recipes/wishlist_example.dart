@@ -57,14 +57,14 @@ class _WishlistExampleState extends State<WishlistExample>
   @override
   Widget build(BuildContext context) {
     return StateListener(
-      source: wishlist.favoriteMutation,
+      source: (context) => wishlist.favoriteMutation,
       listener: (context, state) {
         if (state.isError) {
           showMessage(context, "Couldn't save your favorite. It was undone.");
         }
       },
       child: AsyncStateBuilder(
-        source: wishlist,
+        source: (context) => wishlist,
         dataBuilder: (context, products, child) => ProductListView(
           products,
           onRefresh: wishlist.refresh,

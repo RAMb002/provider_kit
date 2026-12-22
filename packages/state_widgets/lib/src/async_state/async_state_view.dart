@@ -14,8 +14,8 @@ import 'package:state_widgets/src/async_state/internal/async_state_presenter.dar
 /// `combine`:
 ///
 /// ```dart
-/// StateBuilder.multi(
-///   source: () => (moviesNotifier.watch, profileNotifier.watch),
+/// StateBuilder.combine(
+///   source: (context) => (moviesNotifier.watch, profileNotifier.watch),
 ///   builder: (context, states, child) => AsyncStateView(
 ///     state: states.combine(),
 ///     dataBuilder: (context, data, child) =>

@@ -1,23 +1,25 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:state_widgets/src/engine/dependency_tracker.dart';
-import 'package:state_widgets/src/engine/multi_state_core.dart';
+import 'package:state_widgets/src/engine/combined_state_core.dart';
 import 'package:state_widgets/src/engine/should_notify.dart';
 import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 
-/// The engine behind `StateBuilder.multi`, `StateListener.multi`, and
-/// `StateConsumer.multi`.
+/// The engine behind `StateBuilder.combine`, `StateListener.combine`, and
+/// `StateConsumer.combine`.
 ///
-/// [source] runs once for each change of a watched source. Its result is the
-/// combined state, and every source it reads through `.watch` is tracked, so
-/// the set of sources can change from one run to the next.
+/// [source] runs with the engine's own context: before the first build, once
+/// for each change of a watched source, and when the configuration or a
+/// dependency of the engine changes. Its result is the combined state, and
+/// every source it reads through `.watch` is tracked, so the set of sources
+/// can change from one run to the next.
 ///
 /// With a [builder], the engine rebuilds when [buildWhen] allows the change.
 /// With a [listener], it calls the listener when [listenWhen] allows it.
 @internal
-final class MultiStateEngine<T> extends StatefulWidget {
+final class CombinedStateEngine<T> extends StatefulWidget {
   /// Creates the engine for a combined state.
-  const MultiStateEngine({
+  const CombinedStateEngine({
     super.key,
     required this.source,
     this.listener,
@@ -30,7 +32,7 @@ final class MultiStateEngine<T> extends StatefulWidget {
   });
 
   /// Reads sources through `.watch` and returns the combined state.
-  final MultiStateSource<T> source;
+  final CombinedStateSource<T> source;
 
   /// Called when the combined state changes and [listenWhen] allows it.
   final StateWidgetListener<T>? listener;
@@ -59,27 +61,19 @@ final class MultiStateEngine<T> extends StatefulWidget {
   final String widgetName;
 
   @override
-  State<MultiStateEngine<T>> createState() => _MultiStateEngineState<T>();
+  State<CombinedStateEngine<T>> createState() => _CombinedStateEngineState<T>();
 }
 
-class _MultiStateEngineState<T> extends State<MultiStateEngine<T>> {
-  late final MultiStateCore<T> _core = MultiStateCore(
+class _CombinedStateEngineState<T> extends State<CombinedStateEngine<T>> {
+  late final CombinedStateCore<T> _core = CombinedStateCore(
     onDependencyChange: _handleChange,
   );
 
-  @override
-  void initState() {
-    super.initState();
-
-    _resetBaseline();
-
-    if (widget.callListenerOnInit && widget.listener != null) {
-      _scheduleInitialListener();
-    }
-  }
+  /// Whether the initial baseline has been collected.
+  bool _hasBaseline = false;
 
   @override
-  void didUpdateWidget(MultiStateEngine<T> oldWidget) {
+  void didUpdateWidget(CombinedStateEngine<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
 
     // The dependencies may depend on the widget's configuration, so collect
@@ -92,12 +86,21 @@ class _MultiStateEngineState<T> extends State<MultiStateEngine<T>> {
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    // The first call comes before the first build, when no resolved
-    // dependency has been registered yet.
-    if (!_core.hasBuilt || !_core.hasResolvedDependencies) return;
-
-    // A resolved dependency was replaced: collect again for a new baseline.
+    // The first call comes right after initState, where the callback can
+    // depend on inherited widgets for the first time: it collects the
+    // initial baseline. A later call means something the widget depends on
+    // changed, such as an inherited widget the callback looked a source up
+    // from: it collects a new baseline, without calling the listener or the
+    // builder's filter.
     _resetBaseline();
+
+    if (_hasBaseline) return;
+
+    _hasBaseline = true;
+
+    if (widget.callListenerOnInit && widget.listener != null) {
+      _scheduleInitialListener();
+    }
   }
 
   /// Collects the combined state as a new baseline, with its dependencies.

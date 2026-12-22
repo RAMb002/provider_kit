@@ -11,7 +11,7 @@ import 'package:state_core/state_core.dart';
 /// final StateField<String> name = StateField<String>('');
 ///
 /// StateBuilder(
-///   source: name,
+///   source: (context) => name,
 ///   builder: (context, value, child) => Text(value),
 /// );
 /// ```

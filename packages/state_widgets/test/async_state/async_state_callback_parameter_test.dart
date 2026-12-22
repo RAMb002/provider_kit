@@ -32,7 +32,7 @@ void main() {
           emptyBuilder: (_, _, _) => const SizedBox(),
           errorBuilder: (_, _, _) => const SizedBox(),
           child: AsyncStateConsumer<T>(
-            source: source,
+            source: (_) => source,
             initialBuilder: initialBuilder,
             loadingBuilder: loadingBuilder,
             emptyBuilder: emptyBuilder,

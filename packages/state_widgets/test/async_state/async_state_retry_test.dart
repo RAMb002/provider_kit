@@ -24,7 +24,7 @@ class _Variant {
 final List<_Variant> _variants = [
   _Variant('AsyncStateBuilder', (source, capture) {
     return AsyncStateBuilder<_Items>(
-      source: source,
+      source: (_) => source,
       errorBuilder: (_, details) {
         capture(details);
         return const SizedBox();
@@ -34,21 +34,21 @@ final List<_Variant> _variants = [
   }),
   _Variant('AsyncStateListener', (source, capture) {
     return AsyncStateListener<_Items>(
-      source: source,
+      source: (_) => source,
       onError: (_, details) => capture(details),
       child: const SizedBox(),
     );
   }),
   _Variant('AsyncStateConsumer', (source, capture) {
     return AsyncStateConsumer<_Items>(
-      source: source,
+      source: (_) => source,
       onError: (_, details) => capture(details),
       dataBuilder: (_, _, _) => const SizedBox(),
     );
   }),
   _Variant('AsyncStateView', (source, capture) {
     return StateBuilder<AsyncState<_Items>>(
-      source: source,
+      source: (_) => source,
       builder: (_, state, _) => AsyncStateView<_Items>(
         state: state,
         errorBuilder: (_, details) {
@@ -59,9 +59,9 @@ final List<_Variant> _variants = [
       ),
     );
   }, hasSource: false),
-  _Variant('AsyncStateBuilder.multi', (source, capture) {
-    return AsyncStateBuilder.multi(
-      source: () => source.watch,
+  _Variant('AsyncStateBuilder.combine', (source, capture) {
+    return AsyncStateBuilder.combine(
+      source: (_) => source.watch,
       errorBuilder: (_, details) {
         capture(details);
         return const SizedBox();
@@ -69,16 +69,16 @@ final List<_Variant> _variants = [
       dataBuilder: (_, _, _) => const SizedBox(),
     );
   }),
-  _Variant('AsyncStateListener.multi', (source, capture) {
-    return AsyncStateListener.multi(
-      source: () => source.watch,
+  _Variant('AsyncStateListener.combine', (source, capture) {
+    return AsyncStateListener.combine(
+      source: (_) => source.watch,
       onError: (_, details) => capture(details),
       child: const SizedBox(),
     );
   }),
-  _Variant('AsyncStateConsumer.multi', (source, capture) {
-    return AsyncStateConsumer.multi(
-      source: () => source.watch,
+  _Variant('AsyncStateConsumer.combine', (source, capture) {
+    return AsyncStateConsumer.combine(
+      source: (_) => source.watch,
       onError: (_, details) => capture(details),
       dataBuilder: (_, _, _) => const SizedBox(),
     );

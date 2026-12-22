@@ -18,13 +18,13 @@ void main() {
         NestedStateListener(
           listeners: [
             StateListener<int>(
-              source: counter1,
+              source: (_) => counter1,
               listener: (_, _) {
                 listener1Calls++;
               },
             ),
             StateListener<int>(
-              source: counter2,
+              source: (_) => counter2,
               listener: (_, _) {
                 listener2Calls++;
               },
@@ -52,29 +52,29 @@ void main() {
       final CounterSource secondCounter = CounterSource();
 
       final TestAsyncSource<String> asyncSource = TestAsyncSource();
-      final TestAsyncSource<String> asyncMultiSource1 = TestAsyncSource();
-      final TestAsyncSource<String> asyncMultiSource2 = TestAsyncSource();
+      final TestAsyncSource<String> asyncCombinedSource1 = TestAsyncSource();
+      final TestAsyncSource<String> asyncCombinedSource2 = TestAsyncSource();
 
       int stateListenerCalls = 0;
       int secondListenerCalls = 0;
 
       int asyncListenerCalls = 0;
-      int asyncMultiListenerCalls = 0;
+      int asyncCombinedListenerCalls = 0;
 
       await tester.pumpWidget(
         NestedStateListener(
           listeners: [
             // StateListener.
             StateListener<int>(
-              source: counter,
+              source: (_) => counter,
               listener: (_, _) {
                 stateListenerCalls++;
               },
             ),
 
-            // StateListener.multi.
-            StateListener.multi(
-              source: () => secondCounter.watch,
+            // StateListener.combine.
+            StateListener.combine(
+              source: (_) => secondCounter.watch,
               listener: (_, _) {
                 secondListenerCalls++;
               },
@@ -82,20 +82,20 @@ void main() {
 
             // AsyncStateListener.
             AsyncStateListener<String>(
-              source: asyncSource,
+              source: (_) => asyncSource,
               onData: (_, _) {
                 asyncListenerCalls++;
               },
             ),
 
-            // AsyncStateListener.multi.
-            AsyncStateListener.multi(
-              source: () => (
-                first: asyncMultiSource1.watch,
-                second: asyncMultiSource2.watch,
+            // AsyncStateListener.combine.
+            AsyncStateListener.combine(
+              source: (_) => (
+                first: asyncCombinedSource1.watch,
+                second: asyncCombinedSource2.watch,
               ),
               onData: (_, _) {
-                asyncMultiListenerCalls++;
+                asyncCombinedListenerCalls++;
               },
             ),
           ],
@@ -110,7 +110,7 @@ void main() {
       expect(stateListenerCalls, 1);
       expect(secondListenerCalls, 0);
 
-      // StateListener.multi.
+      // StateListener.combine.
       secondCounter.increment();
       await tester.pump();
 
@@ -123,16 +123,16 @@ void main() {
 
       expect(asyncListenerCalls, 1);
 
-      // AsyncStateListener.multi.
-      asyncMultiSource1.emit(const AsyncData('first'));
+      // AsyncStateListener.combine.
+      asyncCombinedSource1.emit(const AsyncData('first'));
       await tester.pump();
 
-      expect(asyncMultiListenerCalls, 0);
+      expect(asyncCombinedListenerCalls, 0);
 
-      asyncMultiSource2.emit(const AsyncData('second'));
+      asyncCombinedSource2.emit(const AsyncData('second'));
       await tester.pump();
 
-      expect(asyncMultiListenerCalls, 1);
+      expect(asyncCombinedListenerCalls, 1);
     });
 
     testWidgets('renders child', (tester) async {
@@ -141,7 +141,9 @@ void main() {
 
       await tester.pumpWidget(
         NestedStateListener(
-          listeners: [StateListener<int>(source: counter, listener: (_, _) {})],
+          listeners: [
+            StateListener<int>(source: (_) => counter, listener: (_, _) {}),
+          ],
           child: const SizedBox(key: childKey),
         ),
       );
@@ -162,13 +164,13 @@ void main() {
         NestedStateListener(
           listeners: [
             StateListener<int>(
-              source: counter1,
+              source: (_) => counter1,
               listener: (_, _) {
                 listener1Calls++;
               },
             ),
             StateListener<int>(
-              source: counter2,
+              source: (_) => counter2,
               listener: (_, _) {
                 listener2Calls++;
               },

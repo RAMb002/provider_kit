@@ -59,7 +59,7 @@ class _CategoryBrowserExampleState extends State<CategoryBrowserExample>
     return Column(
       children: [
         StateBuilder.select(
-          source: browser,
+          source: (context) => browser,
           selector: (state) => state.category,
           builder: (context, category, child) => CategoryChips(
             selected: category,
@@ -68,7 +68,7 @@ class _CategoryBrowserExampleState extends State<CategoryBrowserExample>
         ),
         Expanded(
           child: StateBuilder.select(
-            source: browser,
+            source: (context) => browser,
             selector: (state) => state.products,
             builder: (context, products, child) => AsyncStateView(
               state: products,

@@ -3,38 +3,39 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:state_core/state_core.dart';
 import 'package:state_widgets/src/async_state/internal/async_state_presentation.dart';
-import 'package:state_widgets/src/async_state/internal/multi_async_state_aggregate.dart';
+import 'package:state_widgets/src/async_state/internal/combined_async_state_aggregate.dart';
 import 'package:state_widgets/src/engine/dependency_tracker.dart';
-import 'package:state_widgets/src/engine/multi_state_core.dart';
+import 'package:state_widgets/src/engine/combined_state_core.dart';
 import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 
-/// Builds a widget from the presentation of a `.multi` async widget.
+/// Builds a widget from the presentation of a `.combine` async widget.
 typedef AsyncPresentationBuilder<T> = Widget Function(
   BuildContext context,
   AsyncStatePresentation<T> presentation,
   Widget? child,
 );
 
-/// Called with the presentation of a `.multi` async widget.
+/// Called with the presentation of a `.combine` async widget.
 typedef AsyncPresentationListener<T> = void Function(
   BuildContext context,
   AsyncStatePresentation<T> presentation,
 );
 
-/// The engine behind `AsyncStateBuilder.multi`, `AsyncStateListener.multi`,
-/// and `AsyncStateConsumer.multi`.
+/// The engine behind `AsyncStateBuilder.combine`,
+/// `AsyncStateListener.combine`, and `AsyncStateConsumer.combine`.
 ///
-/// Like `MultiStateEngine`, it runs [source] again whenever a watched source
-/// changes. It also aggregates the states of the watched sources, and reacts
-/// only when the aggregate, or the combined value while every source has
-/// data, changes. [buildWhen] and [listenWhen] then filter those changes.
+/// Like `CombinedStateEngine`, it runs [source] with its own context, and
+/// again whenever a watched source changes. It also aggregates the states of
+/// the watched sources, and reacts only when the aggregate, or the combined
+/// value while every source has data, changes. [buildWhen] and [listenWhen]
+/// then filter those changes.
 ///
 /// Every source read through `.watch` must be a [StateSource] of
 /// [AsyncState].
 @internal
-final class MultiAsyncStateEngine<T> extends StatefulWidget {
+final class CombinedAsyncStateEngine<T> extends StatefulWidget {
   /// Creates the engine for the combined state of several async sources.
-  const MultiAsyncStateEngine({
+  const CombinedAsyncStateEngine({
     super.key,
     required this.source,
     this.listener,
@@ -47,7 +48,7 @@ final class MultiAsyncStateEngine<T> extends StatefulWidget {
   });
 
   /// Reads sources through `.watch` and returns the combined value.
-  final MultiStateSource<T> source;
+  final CombinedStateSource<T> source;
 
   /// Called when the presentation changes and [listenWhen] allows it.
   final AsyncPresentationListener<T>? listener;
@@ -74,31 +75,24 @@ final class MultiAsyncStateEngine<T> extends StatefulWidget {
   final String widgetName;
 
   @override
-  State<MultiAsyncStateEngine<T>> createState() =>
-      _MultiAsyncStateEngineState<T>();
+  State<CombinedAsyncStateEngine<T>> createState() =>
+      _CombinedAsyncStateEngineState<T>();
 }
 
-class _MultiAsyncStateEngineState<T> extends State<MultiAsyncStateEngine<T>> {
-  late final MultiStateCore<T> _core = MultiStateCore(
+class _CombinedAsyncStateEngineState<T>
+    extends State<CombinedAsyncStateEngine<T>> {
+  late final CombinedStateCore<T> _core = CombinedStateCore(
     onDependencyChange: _handleChange,
   );
 
+  /// Whether the initial baseline has been collected.
+  bool _hasBaseline = false;
+
   /// The aggregate of the watched sources, as of the latest collection.
-  late MultiAsyncStateAggregate _aggregate;
+  late CombinedAsyncStateAggregate _aggregate;
 
   @override
-  void initState() {
-    super.initState();
-
-    _resetBaseline();
-
-    if (widget.callListenerOnInit && widget.listener != null) {
-      _scheduleInitialListener();
-    }
-  }
-
-  @override
-  void didUpdateWidget(MultiAsyncStateEngine<T> oldWidget) {
+  void didUpdateWidget(CombinedAsyncStateEngine<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
 
     // The dependencies may depend on the widget's configuration, so collect
@@ -110,12 +104,21 @@ class _MultiAsyncStateEngineState<T> extends State<MultiAsyncStateEngine<T>> {
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    // The first call comes before the first build, when no resolved
-    // dependency has been registered yet.
-    if (!_core.hasBuilt || !_core.hasResolvedDependencies) return;
-
-    // A resolved dependency was replaced: collect again for a new baseline.
+    // The first call comes right after initState, where the callback can
+    // depend on inherited widgets for the first time: it collects the
+    // initial baseline. A later call means something the widget depends on
+    // changed, such as an inherited widget the callback looked a source up
+    // from: it collects a new baseline, without calling the listener or the
+    // builder's filter.
     _resetBaseline();
+
+    if (_hasBaseline) return;
+
+    _hasBaseline = true;
+
+    if (widget.callListenerOnInit && widget.listener != null) {
+      _scheduleInitialListener();
+    }
   }
 
   /// Collects the combined value and the aggregate as a new baseline.
@@ -147,7 +150,7 @@ class _MultiAsyncStateEngineState<T> extends State<MultiAsyncStateEngine<T>> {
     if (!mounted) return;
 
     final T previous = _core.state;
-    final MultiAsyncStateAggregate previousAggregate = _aggregate;
+    final CombinedAsyncStateAggregate previousAggregate = _aggregate;
 
     // The callback runs exactly once for this change.
     final DependencyCollection<T> collection = _collect();
@@ -160,7 +163,9 @@ class _MultiAsyncStateEngineState<T> extends State<MultiAsyncStateEngine<T>> {
     // This run may have read a different set of sources.
     _core.syncSources(collection.sources);
 
-    final MultiAsyncStateAggregate aggregate = _aggregateOf(collection.sources);
+    final CombinedAsyncStateAggregate aggregate = _aggregateOf(
+      collection.sources,
+    );
 
     _core.state = current;
     _aggregate = aggregate;
@@ -196,8 +201,8 @@ class _MultiAsyncStateEngineState<T> extends State<MultiAsyncStateEngine<T>> {
   bool _hasChanged(
     T previous,
     T current,
-    MultiAsyncStateAggregate previousAggregate,
-    MultiAsyncStateAggregate aggregate,
+    CombinedAsyncStateAggregate previousAggregate,
+    CombinedAsyncStateAggregate aggregate,
   ) {
     if (!previousAggregate.isSameAs(aggregate)) return true;
 
@@ -220,8 +225,8 @@ class _MultiAsyncStateEngineState<T> extends State<MultiAsyncStateEngine<T>> {
   }
 
   /// Aggregates [sources], which must all be sources of [AsyncState].
-  MultiAsyncStateAggregate _aggregateOf(Set<StateSource<Object?>> sources) {
-    return MultiAsyncStateAggregate.of([
+  CombinedAsyncStateAggregate _aggregateOf(Set<StateSource<Object?>> sources) {
+    return CombinedAsyncStateAggregate.of([
       for (final StateSource<Object?> source in sources) _asAsyncSource(source),
     ]);
   }
@@ -232,7 +237,7 @@ class _MultiAsyncStateEngineState<T> extends State<MultiAsyncStateEngine<T>> {
     throw StateError(
       '${widget.widgetName} can only watch sources of AsyncState in its '
       '`source` callback. Received ${source.runtimeType}. To combine it with '
-      'other sources, use StateBuilder.multi with AsyncStateView.',
+      'other sources, use StateBuilder.combine with AsyncStateView.',
     );
   }
 

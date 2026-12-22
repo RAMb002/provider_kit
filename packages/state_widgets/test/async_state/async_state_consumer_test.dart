@@ -50,7 +50,7 @@ void main() {
       Widget? child,
     }) {
       final AsyncStateConsumer<T> consumer = AsyncStateConsumer(
-        source: source,
+        source: (_) => source,
         initialBuilder: initialBuilder,
         loadingBuilder: loadingBuilder,
         emptyBuilder: emptyBuilder,
@@ -353,7 +353,7 @@ void main() {
           Directionality(
             textDirection: TextDirection.ltr,
             child: AsyncStateConsumer<String>(
-              source: source,
+              source: (_) => source,
               dataBuilder: (_, data, _) => Text(data),
             ),
           ),
@@ -383,7 +383,7 @@ void main() {
           Directionality(
             textDirection: TextDirection.ltr,
             child: AsyncStateConsumer<String>(
-              source: source,
+              source: (_) => source,
               errorBuilder: (_, details) {
                 capturedOnRetry = details.onRetry;
                 return const SizedBox();
@@ -419,7 +419,7 @@ void main() {
           Directionality(
             textDirection: TextDirection.ltr,
             child: AsyncStateConsumer<String>(
-              source: source,
+              source: (_) => source,
               errorBuilder: (_, details) {
                 capturedOnRetry = details.onRetry;
                 return const SizedBox();
@@ -445,7 +445,7 @@ void main() {
           Directionality(
             textDirection: TextDirection.ltr,
             child: AsyncStateConsumer<String>(
-              source: source,
+              source: (_) => source,
               errorBuilder: (_, details) {
                 capturedOnRetry = details.onRetry;
                 return const SizedBox();
@@ -564,7 +564,7 @@ void main() {
             child: Directionality(
               textDirection: TextDirection.ltr,
               child: AsyncStateConsumer<String>(
-                source: source,
+                source: (_) => source,
                 isSliver: true,
                 dataBuilder: (_, _, _) => const SizedBox(),
               ),
@@ -805,7 +805,7 @@ void main() {
             textDirection: TextDirection.ltr,
             child: _withWidgetDefaults(
               AsyncStateConsumer<String>(
-                source: source,
+                source: (_) => source,
                 dataBuilder: (_, _, _) => const SizedBox(),
                 onError: (_, details) {
                   capturedErrorInfo = details.errorInfo;
@@ -1159,7 +1159,7 @@ void main() {
                     errorBuilder: testDefaultErrorBuilder,
                     messageResolver: testLocaleMessageResolver,
                     child: AsyncStateConsumer<String>(
-                      source: source,
+                      source: (_) => source,
                       loadingBuilder: (context, details) {
                         builderMessages.add(details.message);
                         return Text(details.message ?? '');
@@ -1233,7 +1233,7 @@ void main() {
             builder: (context) {
               return _withWidgetDefaults(
                 AsyncStateConsumer<String>(
-                  source: source,
+                  source: (_) => source,
                   dataBuilder: (_, _, _) => const SizedBox(),
                   onData: (_, data) {
                     showGeneralDialog<void>(
@@ -1265,7 +1265,7 @@ void main() {
           textDirection: TextDirection.ltr,
           child: _withWidgetDefaults(
             AsyncStateConsumer<String>(
-              source: source,
+              source: (_) => source,
               dataBuilder: (_, _, _) => const SizedBox(),
               onData: (_, _) {},
             ),
@@ -1291,7 +1291,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: AsyncStateConsumer<String>(
-            source: source,
+            source: (_) => source,
             dataBuilder: (_, data, _) {
               capturedData = data;
               return const SizedBox();
@@ -1320,7 +1320,7 @@ void main() {
         return Directionality(
           textDirection: TextDirection.ltr,
           child: AsyncStateConsumer<String>(
-            source: source,
+            source: (_) => source,
             dataBuilder: (_, data, _) {
               capturedData = data;
               return const SizedBox();
@@ -1375,7 +1375,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: AsyncStateConsumer<String>(
-            source: source,
+            source: (_) => source,
             dataBuilder: (_, _, _) => const SizedBox(),
           ),
         ),
@@ -1396,9 +1396,10 @@ void main() {
       tester,
     ) async {
       final DiagnosticPropertiesBuilder builder = DiagnosticPropertiesBuilder();
+      final TestAsyncSource<String> source = TestAsyncSource();
 
       AsyncStateConsumer<String>(
-        source: TestAsyncSource<String>(),
+        source: (_) => source,
         dataBuilder: (_, _, _) => const SizedBox(),
         initialBuilder: (_) => const SizedBox(),
         loadingBuilder: (_, _) => const SizedBox(),
@@ -1421,7 +1422,7 @@ void main() {
           .map((node) => node.toString())
           .toList();
 
-      expect(description.any((e) => e.contains('source')), isTrue);
+      expect(description, contains('has source'));
       expect(description.any((e) => e.contains('buildWhen')), isTrue);
       expect(description.any((e) => e.contains('listenWhen')), isTrue);
       expect(

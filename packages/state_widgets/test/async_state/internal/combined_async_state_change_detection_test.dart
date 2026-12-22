@@ -6,7 +6,7 @@ import 'package:state_widgets/state_widgets.dart';
 import '../../helpers/test_sources.dart';
 
 void main() {
-  group('MultiAsyncState change detection', () {
+  group('CombinedAsyncState change detection', () {
     testWidgets(
       'does not rebuild or listen when an equal AsyncData is delivered',
       (tester) async {
@@ -29,7 +29,7 @@ void main() {
         await tester.pumpWidget(
           _buildConsumer(
             // A record compares by value, unlike a list literal.
-            sources: () =>
+            sources: (_) =>
                 (source1.watch, source2.watch, source3.watch, source4.watch),
             onBuild: () => buildCount++,
             onListen: () => listenerCount++,
@@ -72,7 +72,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildConsumer(
-          sources: () => [
+          sources: (_) => [
             source1.watch,
             source2.watch,
             source3.watch,
@@ -111,7 +111,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => [
+            sources: (_) => [
               source1.watch,
               source2.watch,
               source3.watch,
@@ -155,7 +155,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildConsumer(
-          sources: () => [
+          sources: (_) => [
             source1.watch,
             source2.watch,
             source3.watch,
@@ -194,7 +194,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildConsumer(
-          sources: () => [
+          sources: (_) => [
             source1.watch,
             source2.watch,
             source3.watch,
@@ -228,7 +228,7 @@ void main() {
         await tester.pumpWidget(
           _buildConsumer(
             // A record compares by value, unlike a list literal.
-            sources: () => (source1.watch, source2.watch),
+            sources: (_) => (source1.watch, source2.watch),
             onBuild: () => buildCount++,
             onListen: () => listenerCount++,
           ),
@@ -255,7 +255,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildConsumer(
-          sources: () => [source1.watch, source2.watch],
+          sources: (_) => [source1.watch, source2.watch],
           onBuild: () => buildCount++,
           onListen: () => listenerCount++,
         ),
@@ -284,7 +284,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () {
+            sources: (_) {
               source1.watch;
               source2.watch;
 
@@ -371,7 +371,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => [
+            sources: (_) => [
               source1.watch,
               source2.watch,
               source3.watch,
@@ -498,7 +498,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => [source1.watch, source2.watch, source3.watch],
+            sources: (_) => [source1.watch, source2.watch, source3.watch],
             onBuild: () => buildCount++,
             onListen: () => listenerCount++,
           ),
@@ -555,7 +555,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => [source1.watch, source2.watch],
+            sources: (_) => [source1.watch, source2.watch],
             onBuild: () => buildCount++,
             onListen: () => listenerCount++,
             callListenerOnInit: true,
@@ -635,7 +635,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildConsumer(
-          sources: () => [source1.watch, source2.watch],
+          sources: (_) => [source1.watch, source2.watch],
           onBuild: () => buildCount++,
           onListen: () => listenerCount++,
         ),
@@ -695,7 +695,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => [
+            sources: (_) => [
               source1.watch,
               source2.watch,
               source3.watch,
@@ -753,7 +753,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer<bool>(
-            sources: () {
+            sources: (_) {
               source1.watch;
               source2.watch;
               source3.watch;
@@ -803,7 +803,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => (first: source1.watch, second: source2.watch),
+            sources: (_) => (first: source1.watch, second: source2.watch),
             onBuild: () => buildCount++,
             onListen: () => listenerCount++,
           ),
@@ -836,7 +836,7 @@ void main() {
 
         await tester.pumpWidget(
           _buildConsumer(
-            sources: () => source.watch,
+            sources: (_) => source.watch,
             onBuild: () => buildCount++,
             onListen: () => listenerCount++,
             listenWhen: (_, _) {
@@ -890,7 +890,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildConsumer(
-          sources: () => source.watch,
+          sources: (_) => source.watch,
           onBuild: () => buildCount++,
           onListen: () => listenerCount++,
           listenWhen: (_, _) => allowListen,
@@ -938,7 +938,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildConsumer(
-          sources: () => source.watch,
+          sources: (_) => source.watch,
           onBuild: () => buildCount++,
           onListen: () => listenerCount++,
           listenWhen: (previous, current) {
@@ -979,7 +979,7 @@ void main() {
 }
 
 Widget _buildConsumer<T>({
-  required MultiStateSource<T> sources,
+  required CombinedStateSource<T> sources,
   required VoidCallback onBuild,
   required VoidCallback onListen,
   ErrorStateBuilder? onErrorBuilder,
@@ -991,7 +991,7 @@ Widget _buildConsumer<T>({
 }) {
   return Directionality(
     textDirection: TextDirection.ltr,
-    child: AsyncStateConsumer<T>.multi(
+    child: AsyncStateConsumer<T>.combine(
       callListenerOnInit: callListenerOnInit,
       source: sources,
       initialBuilder: (_) {

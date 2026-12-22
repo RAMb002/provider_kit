@@ -26,7 +26,7 @@ part of 'async_notifier.dart';
 ///
 /// ```dart
 /// AsyncStateBuilder(
-///   source: products,
+///   source: (context) => products,
 ///   dataBuilder: (context, products, child) => ProductList(products),
 /// );
 /// ```

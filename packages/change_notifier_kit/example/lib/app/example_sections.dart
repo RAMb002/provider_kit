@@ -75,7 +75,7 @@ final List<ExampleSection> exampleSections = [
   ExampleSection('Resources', [
     ExampleEntry(
       title: 'Write a review',
-      features: 'ResourceNotifier · stateField · mutation · .multi',
+      features: 'ResourceNotifier · stateField · mutation · .combine',
       icon: Icons.rate_review_outlined,
       tip: 'Turn on "Fail next request" to see the error message.',
       conditions: [

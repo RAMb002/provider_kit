@@ -12,10 +12,10 @@ lib/
 ├── home_page.dart     The list of examples
 ├── notifier.dart      A minimal StateSource, which every widget works with
 ├── examples/
-│   ├── state/         StateBuilder, StateListener, StateConsumer, .multi,
+│   ├── state/         StateBuilder, StateListener, StateConsumer, .combine,
 │   │                  WatchBuilder
 │   ├── async_state/   AsyncStateBuilder, AsyncStateListener, AsyncStateConsumer,
-│   │                  AsyncStateView, .multi, AsyncStateWidgetDefaults.override
+│   │                  AsyncStateView, .combine, AsyncStateWidgetDefaults.override
 │   └── nested_state_listener_example.dart
 │                      NestedStateListener, with both kinds of listener
 ├── data/              A fake loader with a one-second delay

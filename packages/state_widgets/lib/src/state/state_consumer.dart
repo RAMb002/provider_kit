@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:state_core/state_core.dart';
-import 'package:state_widgets/src/engine/multi_state_engine.dart';
+import 'package:state_widgets/src/engine/combined_state_engine.dart';
 import 'package:state_widgets/src/engine/selected_state_source.dart';
 import 'package:state_widgets/src/engine/state_engine.dart';
 import 'package:state_widgets/src/state/state_widget_callbacks.dart';
@@ -16,7 +16,7 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///
 /// ```dart
 /// StateConsumer(
-///   source: cart,
+///   source: (context) => cart,
 ///   listenWhen: (previous, current) => current.length > previous.length,
 ///   listener: (context, items) => showAddedMessage(context),
 ///   builder: (context, items, child) => CartBadge(count: items.length),
@@ -26,7 +26,7 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///
 /// {@macro state_widgets.state_consumer.select}
 ///
-/// {@macro state_widgets.state_consumer.multi}
+/// {@macro state_widgets.state_consumer.combine}
 abstract class StateConsumer<T> extends StatelessWidget {
   const StateConsumer._({
     super.key,
@@ -42,10 +42,10 @@ abstract class StateConsumer<T> extends StatelessWidget {
   ///
   /// {@macro state_widgets.state_consumer.select}
   ///
-  /// {@macro state_widgets.state_consumer.multi}
+  /// {@macro state_widgets.state_consumer.combine}
   const factory StateConsumer({
     Key? key,
-    required StateSource<T> source,
+    required StateSourceResolver<T> source,
     required StateWidgetBuilder<T> builder,
     required StateWidgetListener<T> listener,
     BuildWhen<T>? buildWhen,
@@ -64,7 +64,7 @@ abstract class StateConsumer<T> extends StatelessWidget {
   ///
   /// ```dart
   /// StateConsumer.select(
-  ///   source: cart,
+  ///   source: (context) => cart,
   ///   selector: (items) => items.length,
   ///   listener: (context, count) => showAddedMessage(context),
   ///   builder: (context, count, child) => CartBadge(count: count),
@@ -73,7 +73,7 @@ abstract class StateConsumer<T> extends StatelessWidget {
   /// {@endtemplate}
   static StateConsumer<T> select<S, T>({
     Key? key,
-    required StateSource<S> source,
+    required StateSourceResolver<S> source,
     required StateSelector<S, T> selector,
     required StateWidgetBuilder<T> builder,
     required StateWidgetListener<T> listener,
@@ -95,10 +95,10 @@ abstract class StateConsumer<T> extends StatelessWidget {
     );
   }
 
-  /// {@template state_widgets.state_consumer.multi}
+  /// {@template state_widgets.state_consumer.combine}
   /// ### Consuming several sources
   ///
-  /// Use [StateConsumer.multi] when the UI and the listener depend on several
+  /// Use [StateConsumer.combine] when the UI and the listener depend on several
   /// sources. The `source` callback reads each one through `.watch` and
   /// returns one combined state. Every source read this way is tracked, and
   /// the callback runs again whenever one of them changes.
@@ -108,8 +108,8 @@ abstract class StateConsumer<T> extends StatelessWidget {
   /// class:
   ///
   /// ```dart
-  /// StateConsumer.multi(
-  ///   source: () => (user: session.watch, save: saveProfile.watch),
+  /// StateConsumer.combine(
+  ///   source: (context) => (user: session.watch, save: saveProfile.watch),
   ///   listener: (context, state) {
   ///     if (state.save.isError) showErrorMessage(context);
   ///   },
@@ -120,16 +120,16 @@ abstract class StateConsumer<T> extends StatelessWidget {
   /// );
   /// ```
   /// {@endtemplate}
-  const factory StateConsumer.multi({
+  const factory StateConsumer.combine({
     Key? key,
-    required MultiStateSource<T> source,
+    required CombinedStateSource<T> source,
     required StateWidgetBuilder<T> builder,
     required StateWidgetListener<T> listener,
     BuildWhen<T>? buildWhen,
     ListenWhen<T>? listenWhen,
     bool callListenerOnInit,
     Widget? child,
-  }) = _MultiStateConsumer<T>;
+  }) = _CombinedStateConsumer<T>;
 
   /// {@macro state_widgets.state_builder.builder}
   final StateWidgetBuilder<T> builder;
@@ -182,12 +182,12 @@ final class _StateConsumer<T> extends StateConsumer<T> {
     super.child,
   }) : super._();
 
-  final StateSource<T> source;
+  final StateSourceResolver<T> source;
 
   @override
   Widget build(BuildContext context) {
     return StateEngine<T>(
-      source: source,
+      source: source(context),
       builder: builder,
       listener: listener,
       buildWhen: buildWhen,
@@ -201,7 +201,9 @@ final class _StateConsumer<T> extends StateConsumer<T> {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(DiagnosticsProperty<StateSource<T>>('source', source));
+    properties.add(
+      ObjectFlagProperty<StateSourceResolver<T>>.has('source', source),
+    );
   }
 }
 
@@ -218,14 +220,14 @@ final class _SelectStateConsumer<S, T> extends StateConsumer<T> {
     super.child,
   }) : super._();
 
-  final StateSource<S> source;
+  final StateSourceResolver<S> source;
 
   final StateSelector<S, T> selector;
 
   @override
   Widget build(BuildContext context) {
     return StateEngine<T>(
-      source: SelectedStateSource<S, T>(source, selector),
+      source: SelectedStateSource<S, T>(source(context), selector),
       builder: builder,
       listener: listener,
       buildWhen: buildWhen,
@@ -240,13 +242,13 @@ final class _SelectStateConsumer<S, T> extends StateConsumer<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties
-      ..add(DiagnosticsProperty<StateSource<S>>('source', source))
+      ..add(ObjectFlagProperty<StateSourceResolver<S>>.has('source', source))
       ..add(ObjectFlagProperty<StateSelector<S, T>>.has('selector', selector));
   }
 }
 
-final class _MultiStateConsumer<T> extends StateConsumer<T> {
-  const _MultiStateConsumer({
+final class _CombinedStateConsumer<T> extends StateConsumer<T> {
+  const _CombinedStateConsumer({
     super.key,
     required this.source,
     required super.builder,
@@ -257,18 +259,18 @@ final class _MultiStateConsumer<T> extends StateConsumer<T> {
     super.child,
   }) : super._();
 
-  final MultiStateSource<T> source;
+  final CombinedStateSource<T> source;
 
   @override
   Widget build(BuildContext context) {
-    return MultiStateEngine<T>(
+    return CombinedStateEngine<T>(
       source: source,
       builder: builder,
       listener: listener,
       buildWhen: buildWhen,
       listenWhen: listenWhen,
       callListenerOnInit: callListenerOnInit,
-      widgetName: 'StateConsumer<$T>.multi',
+      widgetName: 'StateConsumer<$T>.combine',
       child: child,
     );
   }
@@ -277,7 +279,7 @@ final class _MultiStateConsumer<T> extends StateConsumer<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(
-      ObjectFlagProperty<MultiStateSource<T>>.has('source', source),
+      ObjectFlagProperty<CombinedStateSource<T>>.has('source', source),
     );
   }
 }

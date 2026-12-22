@@ -20,7 +20,7 @@ typedef _WidgetFactory = Widget Function(
 
 final Map<String, _WidgetFactory> _widgets = {
   'AsyncStateBuilder': (source, capture) => AsyncStateBuilder<_Catalog>(
-    source: source,
+    source: (_) => source,
     emptyWhen: _hasNoProducts,
     emptyBuilder: (_, onReload) {
       capture(onReload);
@@ -29,14 +29,14 @@ final Map<String, _WidgetFactory> _widgets = {
     dataBuilder: (_, _, _) => const SizedBox(),
   ),
   'AsyncStateListener': (source, capture) => AsyncStateListener<_Catalog>(
-    source: source,
+    source: (_) => source,
     emptyWhen: _hasNoProducts,
     onEmpty: (_, onReload) => capture(onReload),
     child: const SizedBox(),
   ),
   'AsyncStateConsumer emptyBuilder': (source, capture) =>
       AsyncStateConsumer<_Catalog>(
-        source: source,
+        source: (_) => source,
         emptyWhen: _hasNoProducts,
         emptyBuilder: (_, onReload) {
           capture(onReload);
@@ -46,7 +46,7 @@ final Map<String, _WidgetFactory> _widgets = {
       ),
   'AsyncStateConsumer onEmpty': (source, capture) =>
       AsyncStateConsumer<_Catalog>(
-        source: source,
+        source: (_) => source,
         emptyWhen: _hasNoProducts,
         onEmpty: (_, onReload) => capture(onReload),
         dataBuilder: (_, _, _) => const SizedBox(),
@@ -169,7 +169,7 @@ void main() {
 
       expect(
         () => AsyncStateBuilder<_Catalog>(
-          source: source,
+          source: (_) => source,
           handleEmpty: false,
           emptyWhen: _hasNoProducts,
           dataBuilder: dataBuilder,
@@ -178,7 +178,7 @@ void main() {
       );
       expect(
         () => AsyncStateConsumer<_Catalog>(
-          source: source,
+          source: (_) => source,
           handleEmpty: false,
           emptyWhen: _hasNoProducts,
           dataBuilder: dataBuilder,
@@ -202,7 +202,7 @@ void main() {
       expect(
         _describe(
           AsyncStateBuilder<_Catalog>(
-            source: source,
+            source: (_) => source,
             emptyWhen: _hasNoProducts,
             dataBuilder: (_, _, _) => const SizedBox(),
           ),
@@ -212,7 +212,7 @@ void main() {
       expect(
         _describe(
           AsyncStateListener<_Catalog>(
-            source: source,
+            source: (_) => source,
             emptyWhen: _hasNoProducts,
           ),
         ),
@@ -221,7 +221,7 @@ void main() {
       expect(
         _describe(
           AsyncStateConsumer<_Catalog>(
-            source: source,
+            source: (_) => source,
             emptyWhen: _hasNoProducts,
             dataBuilder: (_, _, _) => const SizedBox(),
           ),

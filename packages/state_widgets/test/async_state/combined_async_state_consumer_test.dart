@@ -20,7 +20,7 @@ const Key _defaultEmptyKey = Key('default_empty');
 const Key _defaultErrorKey = Key('default_error');
 
 void main() {
-  group('AsyncStateConsumer.multi', () {
+  group('AsyncStateConsumer.combine', () {
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
@@ -40,7 +40,7 @@ void main() {
     }
 
     Widget buildConsumer<T>({
-      required MultiStateSource<T> source,
+      required CombinedStateSource<T> source,
       InitialStateBuilder? initialBuilder,
       LoadingStateBuilder? loadingBuilder,
       EmptyStateBuilder? emptyBuilder,
@@ -58,7 +58,7 @@ void main() {
       Widget? child,
     }) {
       Widget widget = wrap(
-        AsyncStateConsumer<T>.multi(
+        AsyncStateConsumer<T>.combine(
           source: source,
           initialBuilder: initialBuilder,
           loadingBuilder: loadingBuilder,
@@ -97,7 +97,7 @@ void main() {
 
       await tester.pumpWidget(
         buildConsumer(
-          source: () => source.watch,
+          source: (_) => source.watch,
           dataBuilder: (_, state, _) {
             builderCalled = true;
 
@@ -141,7 +141,7 @@ void main() {
           buildConsumer<
             ({AsyncState<String> first, AsyncState<String> second})
           >(
-            source: () => (first: source1.watch, second: source2.watch),
+            source: (_) => (first: source1.watch, second: source2.watch),
             child: staticChild,
             dataBuilder: (_, state, child) {
               dataBuilderCallCount++;
@@ -191,7 +191,7 @@ void main() {
 
       await tester.pumpWidget(
         buildConsumer<List<AsyncState<String>>>(
-          source: () => [source1.watch, source2.watch],
+          source: (_) => [source1.watch, source2.watch],
           dataBuilder: (_, state, _) {
             expect(state, hasLength(2));
             expect(state[0], same(source1.state));
@@ -231,7 +231,7 @@ void main() {
           TestLocale(
             locale: 'en',
             child: buildConsumer(
-              source: () => source.watch,
+              source: (_) => source.watch,
               initialBuilder: (context) {
                 expectContext(context);
                 calledBuilders.add('initial');
@@ -366,8 +366,8 @@ void main() {
                     emptyBuilder: testDefaultEmptyBuilder,
                     errorBuilder: testDefaultErrorBuilder,
                     messageResolver: testLocaleMessageResolver,
-                    child: AsyncStateConsumer.multi(
-                      source: () => source.watch,
+                    child: AsyncStateConsumer.combine(
+                      source: (_) => source.watch,
                       loadingBuilder: (context, details) {
                         builderMessages.add(details.message);
                         return Text(details.message ?? '');
@@ -505,7 +505,7 @@ void main() {
 
       await tester.pumpWidget(
         buildConsumer(
-          source: () => source.watch,
+          source: (_) => source.watch,
           errorBuilder: (_, details) {
             capturedBuilderErrorInfo = details.errorInfo;
             capturedBuilderError = details.error;
@@ -577,7 +577,7 @@ void main() {
 
         await tester.pumpWidget(
           buildConsumer(
-            source: () => source.watch,
+            source: (_) => source.watch,
             loadingBuilder: (_, details) {
               capturedBuilderMessage = details.message;
               capturedBuilderProgress = details.progress;
@@ -627,7 +627,7 @@ void main() {
 
       await tester.pumpWidget(
         buildConsumer(
-          source: () => source.watch,
+          source: (_) => source.watch,
           emptyBuilder: (_, _) {
             emptyBuilderCalls++;
             return const SizedBox();
@@ -663,7 +663,7 @@ void main() {
 
         await tester.pumpWidget(
           buildConsumer(
-            source: () => source.watch,
+            source: (_) => source.watch,
             loadingBuilder: (_, _) => const SizedBox(),
             dataBuilder: (_, _, _) => const SizedBox(),
             onLoading: (_, details) {
@@ -692,7 +692,7 @@ void main() {
 
       await tester.pumpWidget(
         buildConsumer(
-          source: () => source.watch,
+          source: (_) => source.watch,
           dataBuilder: (_, _, _) => const SizedBox(),
           withDefaults: true,
         ),
@@ -739,8 +739,8 @@ void main() {
             emptyBuilder: (_, _, _) => const SizedBox(),
             errorBuilder: (_, _, _) => const SizedBox(),
             child: wrap(
-              AsyncStateConsumer.multi(
-                source: () => source.watch,
+              AsyncStateConsumer.combine(
+                source: (_) => source.watch,
                 dataBuilder: (_, _, _) => const SizedBox(),
                 isSliver: true,
               ),
@@ -764,7 +764,7 @@ void main() {
 
       await tester.pumpWidget(
         buildConsumer(
-          source: () => source.watch,
+          source: (_) => source.watch,
           buildWhen: (_, current) =>
               current is AsyncData<String> && current.data == 'builder-only',
           listenWhen: (_, current) =>
@@ -812,7 +812,7 @@ void main() {
 
       Widget buildFrame(TestAsyncSource<String> source) {
         return buildConsumer(
-          source: () => source.watch,
+          source: (_) => source.watch,
           dataBuilder: (_, state, _) => Text(state.data),
           onData: (_, state) => receivedData.add(state.data),
         );
@@ -841,15 +841,15 @@ void main() {
     // -------------------------------------------------------------------------
 
     testWidgets(
-      'debugFillProperties exposes all AsyncStateConsumer.multi properties',
+      'debugFillProperties exposes all AsyncStateConsumer.combine properties',
       (tester) async {
         final DiagnosticPropertiesBuilder diagnostics =
             DiagnosticPropertiesBuilder();
 
         final TestAsyncSource<int> source = TestAsyncSource(const AsyncData(1));
 
-        AsyncStateConsumer.multi(
-          source: () => (value: source.watch),
+        AsyncStateConsumer.combine(
+          source: (_) => (value: source.watch),
           initialBuilder: (_) => const SizedBox(),
           loadingBuilder: (_, _) => const SizedBox(),
           emptyBuilder: (_, _) => const SizedBox(),
@@ -872,7 +872,7 @@ void main() {
             .map((node) => node.toString())
             .toList();
 
-        expect(description.any((value) => value.contains('source')), isTrue);
+        expect(description, contains('has source'));
 
         expect(description.any((value) => value.contains('buildWhen')), isTrue);
 

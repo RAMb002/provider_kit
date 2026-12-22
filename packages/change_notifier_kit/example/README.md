@@ -16,7 +16,7 @@ Pages that load data have a **Simulate** menu with only the network conditions t
 | Search | `debounceRun`, `rebuild`, `ExAsyncStateCacheMixin` |
 | Order tracking | `StreamNotifier` |
 | Top picks | A mixin on `AsyncNotifier`, with `onInitialize` |
-| Write a review | `ResourceNotifier`, `stateField`, `mutation`, `StateBuilder.multi` |
+| Write a review | `ResourceNotifier`, `stateField`, `mutation`, `StateBuilder.combine` |
 | Browse by category | `StateNotifier` with `futureTask` |
 | Store finder | `disposeWith`, a mixin on `AsyncTask`, `debounceRun` in a `State` |
 | Infinite scroll | Pagination with a mutation |

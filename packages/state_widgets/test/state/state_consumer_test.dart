@@ -17,7 +17,7 @@ void main() {
         await tester.pumpWidget(
           TestApp(
             home: StateConsumer<int>(
-              source: counter,
+              source: (_) => counter,
               builder: (context, state, child) {
                 return Text('State: $state');
               },
@@ -42,7 +42,7 @@ void main() {
         await tester.pumpWidget(
           TestApp(
             home: StateConsumer<int>(
-              source: counter,
+              source: (_) => counter,
               callListenerOnInit: true,
               builder: (context, state, child) => const SizedBox(),
               listener: (_, state) {
@@ -69,7 +69,7 @@ void main() {
           Directionality(
             textDirection: TextDirection.ltr,
             child: StateConsumer<int>(
-              source: counter,
+              source: (_) => counter,
               child: StatefulBuilder(
                 builder: (context, setChildState) {
                   childBuildCount++;
@@ -112,7 +112,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: StateConsumer<int>(
-            source: source,
+            source: (_) => source,
             listenWhen: (_, current) => current.isOdd,
             buildWhen: (_, current) => current.isEven,
             builder: (_, state, _) {
@@ -153,7 +153,7 @@ void main() {
         await tester.pumpWidget(
           TestApp(
             home: StateConsumer<int>(
-              source: counter,
+              source: (_) => counter,
               buildWhen: (previous, current) => true,
               listenWhen: (previous, current) => true,
               listener: (context, state) {
@@ -192,7 +192,7 @@ void main() {
         return Directionality(
           textDirection: TextDirection.ltr,
           child: StateConsumer(
-            source: source,
+            source: (_) => source,
             listener: (_, state) => listenerStates.add(state),
             builder: (_, state, _) => Text('State: $state'),
           ),
@@ -221,9 +221,10 @@ void main() {
       tester,
     ) async {
       final DiagnosticPropertiesBuilder builder = DiagnosticPropertiesBuilder();
+      final CounterSource counter = CounterSource();
 
       StateConsumer<int>(
-        source: CounterSource(),
+        source: (_) => counter,
         callListenerOnInit: true,
         listenWhen: (previous, current) => previous != current,
         listener: (context, state) {},
@@ -237,10 +238,7 @@ void main() {
           .map((node) => node.toString())
           .toList();
 
-      expect(
-        description.any((e) => e.startsWith('source: CounterSource')),
-        isTrue,
-      );
+      expect(description, contains('has source'));
 
       expect(description, contains('has builder'));
       expect(description, contains('has listener'));

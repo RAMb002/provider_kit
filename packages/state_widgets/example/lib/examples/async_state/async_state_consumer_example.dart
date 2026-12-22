@@ -24,7 +24,7 @@ class _AsyncStateConsumerExampleState extends State<AsyncStateConsumerExample> {
     return Scaffold(
       appBar: AppBar(title: const Text('AsyncStateConsumer')),
       body: AsyncStateConsumer(
-        source: _fruits,
+        source: (context) => _fruits,
         onData: (context, fruits) =>
             showMessage(context, 'Loaded ${fruits.length} fruits'),
         dataBuilder: (context, fruits, child) => ItemList(fruits),

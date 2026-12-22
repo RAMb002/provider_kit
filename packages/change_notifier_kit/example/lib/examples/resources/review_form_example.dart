@@ -56,7 +56,7 @@ class _ReviewFormExampleState extends State<ReviewFormExample>
   @override
   Widget build(BuildContext context) {
     return StateListener(
-      source: form.submitMutation,
+      source: (context) => form.submitMutation,
       listener: (context, submit) => switch (submit) {
         MutationSuccess() => showMessage(context, 'Thanks for your review!'),
         MutationError(:final ErrorInfo errorInfo) => showMessage(
@@ -71,7 +71,7 @@ class _ReviewFormExampleState extends State<ReviewFormExample>
           ReviewedProductHeader(form.product),
           const SizedBox(height: 24),
           StateBuilder(
-            source: form.rating,
+            source: (context) => form.rating,
             builder: (context, rating, child) => RatingInput(
               rating: rating,
               onChanged: (rating) => form.rating.state = rating,
@@ -81,8 +81,8 @@ class _ReviewFormExampleState extends State<ReviewFormExample>
           CommentField(onChanged: (comment) => form.comment.state = comment),
           const SizedBox(height: 24),
           // Follows both the rating and the mutation.
-          StateBuilder.multi(
-            source: () =>
+          StateBuilder.combine(
+            source: (context) =>
                 (rating: form.rating.watch, submit: form.submitMutation.watch),
             builder: (context, state, child) => SubmitButton(
               label: 'Post review',

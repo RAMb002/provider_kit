@@ -103,10 +103,12 @@ Show a notifier with `StateBuilder`:
 
 ```dart
 StateBuilder(
-  source: counterNotifier,
+  source: (context) => counterNotifier,
   builder: (context, count, child) => Text('$count'),
 );
 ```
+
+`source` returns the notifier. It runs with the widget's own `context`, so it can also [look the notifier up from the widget tree](https://pub.dev/packages/state_widgets#notifiers-from-the-widget-tree).
 
 <!-- #include state_widgets:state-widgets -->
 
@@ -118,7 +120,7 @@ These widgets work with any notifier:
 | [`StateListener`](https://pub.dev/packages/state_widgets#statelistener) | Run side effects, such as navigating, without rebuilding. |
 | [`StateConsumer`](https://pub.dev/packages/state_widgets#stateconsumer) | Build and run side effects together. |
 | [`.select`](https://pub.dev/packages/state_widgets#select-state-widgets) | Do the same with one part of the state. |
-| [`.multi`](https://pub.dev/packages/state_widgets#multi-state-widgets) | Do the same with several notifiers. |
+| [`.combine`](https://pub.dev/packages/state_widgets#combined-state-widgets) | Do the same with several notifiers. |
 | [`WatchBuilder`](https://pub.dev/packages/state_widgets#watchbuilder) | Build from every notifier its builder reads with `.watch`. |
 
 Learn more in [state_widgets › State widgets](https://pub.dev/packages/state_widgets#state-widgets).
@@ -237,7 +239,7 @@ Show an async notifier with `AsyncStateBuilder`:
 
 ```dart
 AsyncStateBuilder(
-  source: productsNotifier,
+  source: (context) => productsNotifier,
   dataBuilder: (context, products, child) => ProductList(products),
 );
 ```
@@ -340,7 +342,7 @@ A mutation works with every state widget:
 
 ```dart
 StateBuilder(
-  source: authNotifier.signIn,
+  source: (context) => authNotifier.signIn,
   builder: (context, state, child) => state.when(
     idle: () => const Text('Sign in'),
     loading: () => const CircularProgressIndicator(),
@@ -459,7 +461,7 @@ Show the async part with `AsyncStateView`. Pass the task as its `operations`, so
 
 ```dart
 StateBuilder(
-  source: productsNotifier,
+  source: (context) => productsNotifier,
   builder: (context, state, child) => AsyncStateView(
     state: state.products,
     operations: productsNotifier.productsTask,

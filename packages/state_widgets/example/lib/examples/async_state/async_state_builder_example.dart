@@ -24,7 +24,7 @@ class _AsyncStateBuilderExampleState extends State<AsyncStateBuilderExample> {
       appBar: AppBar(title: const Text('AsyncStateBuilder')),
       // Only dataBuilder is given: the other states show the app's defaults.
       body: AsyncStateBuilder(
-        source: _fruits,
+        source: (context) => _fruits,
         dataBuilder: (context, fruits, child) => ItemList(fruits),
       ),
       bottomNavigationBar: LoadControls(notifier: _fruits),

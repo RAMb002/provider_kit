@@ -55,7 +55,7 @@ class _CartExampleState extends State<CartExample>
               for (final Product product in featuredProducts)
                 // Rebuilds only when this product's quantity changes.
                 StateBuilder.select(
-                  source: cart,
+                  source: (context) => cart,
                   selector: (state) => state.quantityOf(product),
                   builder: (context, quantity, child) => CartItemTile(
                     product: product,
@@ -69,7 +69,7 @@ class _CartExampleState extends State<CartExample>
         ),
         // Rebuilds only when the item count or the total changes.
         StateBuilder.select(
-          source: cart,
+          source: (context) => cart,
           selector: (state) => (count: state.itemCount, total: state.total),
           builder: (context, summary, child) => CartSummaryBar(
             itemCount: summary.count,

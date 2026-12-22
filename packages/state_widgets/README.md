@@ -9,9 +9,10 @@
 
 - **State Widgets** — Build from state, listen to it, or both.
 - **Select State Widgets** — Build from part of a notifier's state, or listen to it, and react only when that part changes.
-- **Multi State Widgets** — Build from several notifiers at once by reading them with `.watch`.
+- **Combined State Widgets** — Build from several notifiers at once by reading them with `.watch`.
 - **Async State Widgets** — A builder or a listener for each case of `AsyncState`. Only the data builder is required.
-- **Multi Async State Widgets** — Show several async notifiers as one, with one loading state, the first error, and one retry for all of them.
+- **Combined Async State Widgets** — Show several async notifiers as one, with one loading state, the first error, and one retry for all of them.
+- **Notifiers from the Widget Tree** — Look a notifier up from the widget tree, and only the widget that shows it follows a swap.
 - **App-wide Defaults** — Set the initial, loading, error, and empty widgets once, with localized messages, and override them for a screen.
 
 ## 📚 Contents
@@ -60,7 +61,7 @@ These widgets work with any notifier:
 | [`StateListener`](#statelistener) | Run side effects, such as navigating, without rebuilding. |
 | [`StateConsumer`](#stateconsumer) | Build and run side effects together. |
 | [`.select`](#select-state-widgets) | Do the same with one part of the state. |
-| [`.multi`](#multi-state-widgets) | Do the same with several notifiers. |
+| [`.combine`](#combined-state-widgets) | Do the same with several notifiers. |
 | [`WatchBuilder`](#watchbuilder) | Build from every notifier its builder reads with `.watch`. |
 
 <!-- #endregion -->
@@ -71,16 +72,18 @@ These widgets work with any notifier:
 
 ```dart
 StateBuilder(
-  source: counterNotifier,
+  source: (context) => counterNotifier,
   builder: (context, count, child) => Text('$count'),
 );
 ```
+
+`source` returns the notifier. It runs each time the widget builds, with the widget's own `context`, so it can also [look the notifier up from the widget tree](#notifiers-from-the-widget-tree).
 
 `buildWhen` filters the changes that rebuild. By default, any change does:
 
 ```dart
 StateBuilder(
-  source: counterNotifier,
+  source: (context) => counterNotifier,
   buildWhen: (previous, current) => current.isEven,
   builder: (context, count, child) => Text('$count'),
 );
@@ -95,7 +98,7 @@ StateBuilder(
 
 ```dart
 StateListener(
-  source: cartNotifier,
+  source: (context) => cartNotifier,
   listener: (context, items) => showMessage(context, '${items.length} items'),
   child: const CartPage(),
 );
@@ -109,7 +112,7 @@ StateListener(
 
 ```dart
 StateConsumer(
-  source: cartNotifier,
+  source: (context) => cartNotifier,
   listenWhen: (previous, current) => current.length > previous.length,
   listener: (context, items) => showMessage(context, 'Added to your cart'),
   builder: (context, items, child) => CartBadge(count: items.length),
@@ -122,7 +125,7 @@ StateConsumer(
 
 ```dart
 StateBuilder.select(
-  source: productsNotifier,
+  source: (context) => productsNotifier,
   selector: (state) => state.filters,
   builder: (context, filters, child) => FilterBar(filters: filters),
 );
@@ -132,7 +135,7 @@ StateBuilder.select(
 
 ```dart
 StateListener.select(
-  source: checkoutNotifier,
+  source: (context) => checkoutNotifier,
   selector: (state) => state.isPaid,
   listener: (context, isPaid) {
     if (isPaid) Navigator.of(context).pushNamed('/receipt');
@@ -144,24 +147,24 @@ StateListener.select(
 > [!NOTE]
 > The selected values are compared with `==`. Return a field, a record, or a class with value equality: a new list never equals the previous one, so the widget would react to every change.
 
-### Multi state widgets
+### Combined state widgets
 
-`StateBuilder`, `StateListener`, and `StateConsumer` each have a `.multi` version for several notifiers.
+`StateBuilder`, `StateListener`, and `StateConsumer` each have a `.combine` version for several notifiers.
 
 <p>
   <img
     src="https://github.com/user-attachments/assets/f67ebb34-9435-4c43-9ed1-6c2e93df631a"
     width="338"
     height="270"
-    alt="Multi State Widgets Demo"
+    alt="Combined State Widgets Demo"
   />
 </p>
 
 The `source` callback reads the notifiers through `.watch`, and returns them together, for example as a record:
 
 ```dart
-StateBuilder.multi(
-  source: () => (user: userNotifier.watch, cart: cartNotifier.watch),
+StateBuilder.combine(
+  source: (context) => (user: userNotifier.watch, cart: cartNotifier.watch),
   builder: (context, state, child) =>
       Text('${state.user.name}: ${state.cart.length} items'),
 );
@@ -170,7 +173,7 @@ StateBuilder.multi(
 The widget follows every notifier the callback reads, and runs the callback again when one of them changes.
 
 > [!NOTE]
-> Without `buildWhen` or `listenWhen`, a `.multi` widget reacts only when the returned value changes. Return a record or a class with value equality: a new list never equals the previous one, so the widget would react to every change.
+> Without `buildWhen` or `listenWhen`, a `.combine` widget reacts only when the returned value changes. Return a record or a class with value equality: a new list never equals the previous one, so the widget would react to every change.
 
 ### WatchBuilder
 
@@ -188,7 +191,36 @@ WatchBuilder(
 ```
 
 > [!TIP]
-> To rebuild only when a combined value changes, or to listen as well, use the [multi state widgets](#multi-state-widgets).
+> To rebuild only when a combined value changes, or to listen as well, use the [combined state widgets](#combined-state-widgets).
+
+### Notifiers from the widget tree
+
+Because `source` receives the widget's own `context`, it can look the notifier up from the widget tree, for example from an `InheritedWidget` of your own:
+
+```dart
+StateBuilder(
+  source: (context) => CartScope.of(context).cart,
+  builder: (context, items, child) => CartBadge(count: items.length),
+);
+```
+
+Only this widget depends on the lookup. When the tree provides a different notifier, the widget moves to it, and its parent doesn't rebuild. Every widget works this way, including `.select`, `.combine`, and the async widgets.
+
+The `.combine` callback receives the context too. It also runs when a notifier it reads changes, outside the widget's build, so use a lookup that works there, such as the `of` method of an `InheritedWidget`:
+
+```dart
+StateBuilder.combine(
+  source: (context) => (
+    user: userNotifier.watch,
+    cart: CartScope.of(context).cart.watch,
+  ),
+  builder: (context, state, child) =>
+      Text('${state.user.name}: ${state.cart.length} items'),
+);
+```
+
+> [!NOTE]
+> Return a notifier that already exists. One created inside `source` would be a new one on every build.
 
 ## Async state widgets
 
@@ -265,7 +297,7 @@ Their messages go through the `messageResolver`. Their own text, such as the but
 
 ```dart
 AsyncStateBuilder(
-  source: productsNotifier,
+  source: (context) => productsNotifier,
   dataBuilder: (context, products, child) => ProductList(products),
 );
 ```
@@ -274,7 +306,7 @@ A builder of its own replaces the default for that widget:
 
 ```dart
 AsyncStateBuilder(
-  source: productsNotifier,
+  source: (context) => productsNotifier,
   loadingBuilder: (context, details) => const ProductsSkeleton(),
   errorBuilder: (context, details) =>
       ErrorMessage(details.message, onRetry: details.onRetry),
@@ -298,7 +330,7 @@ Messages are resolved first. See [Localized messages](#localized-messages).
 
 ```dart
 AsyncStateListener(
-  source: ordersNotifier,
+  source: (context) => ordersNotifier,
   onError: (context, details) => showMessage(context, details.message),
   onEmpty: (context, onReload) => showMessage(context, 'No orders yet'),
   onData: (context, orders) => showMessage(context, 'Orders loaded'),
@@ -314,7 +346,7 @@ Every listener is optional: `onInitial`, `onLoading`, `onData`, `onError`, and `
 
 ```dart
 AsyncStateConsumer(
-  source: profileNotifier,
+  source: (context) => profileNotifier,
   onError: (context, details) => showMessage(context, details.message),
   dataBuilder: (context, profile, child) => ProfileView(profile),
 );
@@ -326,7 +358,7 @@ AsyncStateConsumer(
 
 ```dart
 StateBuilder(
-  source: searchNotifier,
+  source: (context) => searchNotifier,
   builder: (context, search, child) => Column(
     children: [
       SearchField(query: search.query),
@@ -344,13 +376,13 @@ StateBuilder(
 
 `AsyncStateView` has no notifier of its own, so give it the `operations` that load its state, such as its task or an async notifier. The empty widget then reloads them, and so does the error widget when the error has no `onRetry` of its own. Expose a task as `AsyncOperations` to let the view reload it, but not publish states or dispose it: `AsyncOperations get resultsTask => _resultsTask;`.
 
-### Multi async state widgets
+### Combined async state widgets
 
-`.multi` async widgets show several notifiers as one:
+`.combine` async widgets show several notifiers as one:
 
 ```dart
-AsyncStateBuilder.multi(
-  source: () => (
+AsyncStateBuilder.combine(
+  source: (context) => (
     movies: moviesNotifier.watch,
     profile: profileNotifier.watch,
   ),
@@ -379,17 +411,17 @@ Every notifier read through `.watch` must hold an `AsyncState`, so its loading a
 To select part of the data, map it with `mapData`. The widget rebuilds only when that part changes:
 
 ```dart
-AsyncStateBuilder.multi(
-  source: () => postNotifier.watch.mapData((post) => post.likes),
+AsyncStateBuilder.combine(
+  source: (context) => postNotifier.watch.mapData((post) => post.likes),
   dataBuilder: (context, likes, child) => LikeCount(likes.data),
 );
 ```
 
-To combine an async notifier with other notifiers, such as a filter, read them all with `StateBuilder.multi`, and show the `AsyncState` with `AsyncStateView`:
+To combine an async notifier with other notifiers, such as a filter, read them all with `StateBuilder.combine`, and show the `AsyncState` with `AsyncStateView`:
 
 ```dart
-StateBuilder.multi(
-  source: () => (
+StateBuilder.combine(
+  source: (context) => (
     products: productsNotifier.watch,
     filters: filtersNotifier.watch,
   ),
@@ -410,7 +442,7 @@ An empty `Iterable` or `Map` is empty data. When there is an empty builder, the 
 
 ```dart
 AsyncStateBuilder(
-  source: ordersNotifier,
+  source: (context) => ordersNotifier,
   emptyBuilder: (context, onReload) => NoOrders(onReload: onReload),
   dataBuilder: (context, orders, child) => OrderList(orders),
 );
@@ -420,7 +452,7 @@ AsyncStateBuilder(
 
 It rebuilds rather than refreshes: a refresh keeps the current data on screen, but here that data is the empty data, so the screen wouldn't change. A rebuild shows the loading state, then the new data, the empty widget again, or the error if it fails. A `refresh()` override doesn't run from the empty widget. Pull to refresh still calls `refresh()`.
 
-Set `handleEmpty` to `false` to send empty data to `dataBuilder` and `onData` instead of an empty widget. A `.multi` widget treats its data as empty when any of its notifiers has empty data, and reloads each of those notifiers.
+Set `handleEmpty` to `false` to send empty data to `dataBuilder` and `onData` instead of an empty widget. A `.combine` widget treats its data as empty when any of its notifiers has empty data, and reloads each of those notifiers.
 
 #### Custom empty data
 
@@ -428,7 +460,7 @@ When the data is a type of your own, such as a catalog that holds its products a
 
 ```dart
 AsyncStateBuilder(
-  source: catalogNotifier,
+  source: (context) => catalogNotifier,
   emptyWhen: (catalog) => catalog.products.isEmpty,
   dataBuilder: (context, catalog, child) {
     if (catalog.filtered.isEmpty) return const NoMatchingProducts();
@@ -437,7 +469,7 @@ AsyncStateBuilder(
 );
 ```
 
-It replaces the default rule, so it can also keep an empty list as data: `emptyWhen: (orders) => false`. `AsyncStateBuilder`, `AsyncStateListener`, `AsyncStateConsumer`, and `AsyncStateView` take it. A `.multi` widget keeps the default rule for each of its notifiers.
+It replaces the default rule, so it can also keep an empty list as data: `emptyWhen: (orders) => false`. `AsyncStateBuilder`, `AsyncStateListener`, `AsyncStateConsumer`, and `AsyncStateView` take it. A `.combine` widget keeps the default rule for each of its notifiers.
 
 ### Retry
 
@@ -447,7 +479,7 @@ It replaces the default rule, so it can also keep an empty list as data: `emptyW
 2. Otherwise, it rebuilds the notifier when it implements `AsyncOperations`, such as a notifier that forwards them to its task.
 3. Otherwise, it's `null`, so the UI can hide its retry button.
 
-A `.multi` widget retries every notifier in error. `AsyncStateView` has no notifier, so it rebuilds its `operations` in step 2.
+A `.combine` widget retries every notifier in error. `AsyncStateView` has no notifier, so it rebuilds its `operations` in step 2.
 
 ### Slivers
 
@@ -457,7 +489,7 @@ Set `isSliver` when the widget sits in a `CustomScrollView`. The default builder
 CustomScrollView(
   slivers: [
     AsyncStateBuilder(
-      source: productsNotifier,
+      source: (context) => productsNotifier,
       isSliver: true,
       dataBuilder: (context, products, child) => ProductSliverList(products),
     ),
@@ -467,21 +499,21 @@ CustomScrollView(
 
 ## NestedStateListener
 
-`NestedStateListener` nests several listeners around one child, without the indentation of wrapping each one in the next. It accepts every listener of this package: `StateListener`, `AsyncStateListener`, and their `.multi` versions:
+`NestedStateListener` nests several listeners around one child, without the indentation of wrapping each one in the next. It accepts every listener of this package: `StateListener`, `AsyncStateListener`, and their `.combine` versions:
 
 ```dart
 NestedStateListener(
   listeners: [
     StateListener(
-      source: userNotifier,
+      source: (context) => userNotifier,
       listener: (context, user) => showMessage(context, 'Hi ${user.name}'),
     ),
     AsyncStateListener(
-      source: ordersNotifier,
+      source: (context) => ordersNotifier,
       onError: (context, details) => showMessage(context, details.message),
     ),
-    AsyncStateListener.multi(
-      source: () => (
+    AsyncStateListener.combine(
+      source: (context) => (
         movies: moviesNotifier.watch,
         profile: profileNotifier.watch,
       ),

@@ -32,7 +32,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: StateBuilder<int>(
-            source: source,
+            source: (_) => source,
             builder: (_, value, _) => Text('$value ${other.watch}'),
           ),
         ),
@@ -49,7 +49,7 @@ void main() {
       expect(other.hasSubscribers, isFalse);
     });
 
-    testWidgets('asserts when read inside the builder of a .multi widget', (
+    testWidgets('asserts when read inside the builder of a .combine widget', (
       tester,
     ) async {
       final TestSource<int> source = TestSource(0);
@@ -58,8 +58,8 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: StateBuilder.multi(
-            source: () => source.watch,
+          child: StateBuilder.combine(
+            source: (_) => source.watch,
             builder: (_, value, _) => Text('$value ${other.watch}'),
           ),
         ),

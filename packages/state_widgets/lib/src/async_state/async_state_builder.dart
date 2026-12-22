@@ -6,7 +6,7 @@ import 'package:state_widgets/src/async_state/async_state_widget_callbacks.dart'
 import 'package:state_widgets/src/async_state/async_state_widget_defaults.dart';
 import 'package:state_widgets/src/async_state/internal/async_state_presentation.dart';
 import 'package:state_widgets/src/async_state/internal/async_state_presenter.dart';
-import 'package:state_widgets/src/async_state/internal/multi_async_state_engine.dart';
+import 'package:state_widgets/src/async_state/internal/combined_async_state_engine.dart';
 import 'package:state_widgets/src/engine/state_engine.dart';
 import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 
@@ -19,7 +19,7 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///
 /// ```dart
 /// AsyncStateBuilder(
-///   source: productsNotifier,
+///   source: (context) => productsNotifier,
 ///   dataBuilder: (context, products, child) => ProductList(products),
 /// );
 /// ```
@@ -28,7 +28,7 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///
 /// ```dart
 /// AsyncStateBuilder(
-///   source: productsNotifier,
+///   source: (context) => productsNotifier,
 ///   loadingBuilder: (context, details) => const ProductsSkeleton(),
 ///   errorBuilder: (context, details) =>
 ///       ErrorMessage(details.message, onRetry: details.onRetry),
@@ -46,7 +46,7 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 /// builders and listeners receive them. The state itself isn't changed.
 /// {@endtemplate}
 ///
-/// {@macro state_widgets.async_state_builder.multi}
+/// {@macro state_widgets.async_state_builder.combine}
 abstract class AsyncStateBuilder<T> extends StatelessWidget {
   const AsyncStateBuilder._({
     super.key,
@@ -71,10 +71,10 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
   ///
   /// {@macro state_widgets.async_state.empty_when}
   ///
-  /// {@macro state_widgets.async_state_builder.multi}
+  /// {@macro state_widgets.async_state_builder.combine}
   const factory AsyncStateBuilder({
     Key? key,
-    required StateSource<AsyncState<T>> source,
+    required StateSourceResolver<AsyncState<T>> source,
     required DataStateBuilder<T> dataBuilder,
     InitialStateBuilder? initialBuilder,
     LoadingStateBuilder? loadingBuilder,
@@ -87,17 +87,17 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
     Widget? child,
   }) = _AsyncStateBuilder<T>;
 
-  /// {@template state_widgets.async_state_builder.multi}
+  /// {@template state_widgets.async_state_builder.combine}
   /// ### Building from several sources
   ///
-  /// Use [AsyncStateBuilder.multi] when the UI depends on several sources of
+  /// Use [AsyncStateBuilder.combine] when the UI depends on several sources of
   /// [AsyncState]. The `source` callback reads each one through `.watch` and
   /// returns them in any shape, such as a record, a list or a class of your
   /// own. [dataBuilder] receives that value once every source has data:
   ///
   /// ```dart
-  /// AsyncStateBuilder.multi(
-  ///   source: () => (
+  /// AsyncStateBuilder.combine(
+  ///   source: (context) => (
   ///     movies: moviesNotifier.watch,
   ///     profile: profileNotifier.watch,
   ///   ),
@@ -109,7 +109,7 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
   /// ```
   /// {@endtemplate}
   ///
-  /// {@template state_widgets.async_state.multi_source}
+  /// {@template state_widgets.async_state.combined_source}
   /// ### The `source` callback
   ///
   /// It reads one or more sources through `.watch`, and returns them
@@ -118,12 +118,12 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
   /// the next. Each one must be a [StateSource] of [AsyncState].
   ///
   /// To select part of the data, map it with `mapData`:
-  /// `source: () => postNotifier.watch.mapData((post) => post.likes)`. To
-  /// combine it with other sources, read them all with `StateBuilder.multi`,
-  /// and show the [AsyncState] with `AsyncStateView`.
+  /// `source: (context) => postNotifier.watch.mapData((post) => post.likes)`.
+  /// To combine it with other sources, read them all with
+  /// `StateBuilder.combine`, and show the [AsyncState] with `AsyncStateView`.
   /// {@endtemplate}
   ///
-  /// {@template state_widgets.async_state.multi_aggregation}
+  /// {@template state_widgets.async_state.combined_aggregation}
   /// ### How the states are combined
   ///
   /// The sources are taken in the order they're read through `.watch`, with
@@ -169,9 +169,9 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
   /// the changes that remain, and receive the values the `source` callback
   /// returned.
   /// {@endtemplate}
-  const factory AsyncStateBuilder.multi({
+  const factory AsyncStateBuilder.combine({
     Key? key,
-    required MultiStateSource<T> source,
+    required CombinedStateSource<T> source,
     required DataStateBuilder<T> dataBuilder,
     InitialStateBuilder? initialBuilder,
     LoadingStateBuilder? loadingBuilder,
@@ -181,7 +181,7 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
     bool handleEmpty,
     bool isSliver,
     Widget? child,
-  }) = _MultiAsyncStateBuilder<T>;
+  }) = _CombinedAsyncStateBuilder<T>;
 
   /// {@macro state_widgets.async_state.data_builder}
   final DataStateBuilder<T> dataBuilder;
@@ -284,7 +284,7 @@ final class _AsyncStateBuilder<T> extends AsyncStateBuilder<T> {
        ),
        super._();
 
-  final StateSource<AsyncState<T>> source;
+  final StateSourceResolver<AsyncState<T>> source;
 
   final BuildWhen<AsyncState<T>>? buildWhen;
 
@@ -293,15 +293,16 @@ final class _AsyncStateBuilder<T> extends AsyncStateBuilder<T> {
   @override
   Widget build(BuildContext context) {
     final AsyncStatePresenter<T> presenter = _presenter;
+    final StateSource<AsyncState<T>> resolved = source(context);
 
     return StateEngine<AsyncState<T>>(
-      source: source,
+      source: resolved,
       buildWhen: buildWhen,
       builder: (context, state, child) => presenter.build(
         context,
         AsyncStatePresentation.single(
           state,
-          onReload: reloadCallback(source),
+          onReload: reloadCallback(resolved),
           emptyWhen: emptyWhen,
         ),
         child,
@@ -315,7 +316,12 @@ final class _AsyncStateBuilder<T> extends AsyncStateBuilder<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties
-      ..add(DiagnosticsProperty<StateSource<AsyncState<T>>>('source', source))
+      ..add(
+        ObjectFlagProperty<StateSourceResolver<AsyncState<T>>>.has(
+          'source',
+          source,
+        ),
+      )
       ..add(
         ObjectFlagProperty<BuildWhen<AsyncState<T>>?>.has(
           'buildWhen',
@@ -326,8 +332,8 @@ final class _AsyncStateBuilder<T> extends AsyncStateBuilder<T> {
   }
 }
 
-final class _MultiAsyncStateBuilder<T> extends AsyncStateBuilder<T> {
-  const _MultiAsyncStateBuilder({
+final class _CombinedAsyncStateBuilder<T> extends AsyncStateBuilder<T> {
+  const _CombinedAsyncStateBuilder({
     super.key,
     required this.source,
     required super.dataBuilder,
@@ -341,17 +347,17 @@ final class _MultiAsyncStateBuilder<T> extends AsyncStateBuilder<T> {
     super.child,
   }) : super._();
 
-  final MultiStateSource<T> source;
+  final CombinedStateSource<T> source;
 
   final BuildWhen<T>? buildWhen;
 
   @override
   Widget build(BuildContext context) {
-    return MultiAsyncStateEngine<T>(
+    return CombinedAsyncStateEngine<T>(
       source: source,
       buildWhen: buildWhen,
       builder: _presenter.build,
-      widgetName: 'AsyncStateBuilder<$T>.multi',
+      widgetName: 'AsyncStateBuilder<$T>.combine',
       child: child,
     );
   }
@@ -360,7 +366,7 @@ final class _MultiAsyncStateBuilder<T> extends AsyncStateBuilder<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties
-      ..add(ObjectFlagProperty<MultiStateSource<T>>.has('source', source))
+      ..add(ObjectFlagProperty<CombinedStateSource<T>>.has('source', source))
       ..add(ObjectFlagProperty<BuildWhen<T>?>.has('buildWhen', buildWhen));
   }
 }

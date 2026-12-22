@@ -6,7 +6,7 @@ import 'package:state_core/state_core.dart';
 import 'package:state_widgets/src/async_state/async_state_widget_callbacks.dart';
 import 'package:state_widgets/src/async_state/internal/async_state_listeners.dart';
 import 'package:state_widgets/src/async_state/internal/async_state_presentation.dart';
-import 'package:state_widgets/src/async_state/internal/multi_async_state_engine.dart';
+import 'package:state_widgets/src/async_state/internal/combined_async_state_engine.dart';
 import 'package:state_widgets/src/engine/state_engine.dart';
 import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 
@@ -19,7 +19,7 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///
 /// ```dart
 /// AsyncStateListener(
-///   source: checkoutNotifier,
+///   source: (context) => checkoutNotifier,
 ///   onError: (context, details) =>
 ///       showErrorSnackBar(context, details.message),
 ///   onData: (context, order) => Navigator.of(context).pushNamed('/thanks'),
@@ -33,17 +33,17 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///
 /// {@macro state_widgets.async_state.messages}
 ///
-/// {@template state_widgets.async_state_listener.multi}
+/// {@template state_widgets.async_state_listener.combine}
 /// ### Listening to several sources
 ///
-/// Use [AsyncStateListener.multi] when a side effect depends on several
+/// Use [AsyncStateListener.combine] when a side effect depends on several
 /// sources of [AsyncState]. The `source` callback reads each one through
 /// `.watch` and returns them in any shape. [onData] receives that value once
 /// every source has data:
 ///
 /// ```dart
-/// AsyncStateListener.multi(
-///   source: () => (
+/// AsyncStateListener.combine(
+///   source: (context) => (
 ///     order: orderNotifier.watch,
 ///     payment: paymentNotifier.watch,
 ///   ),
@@ -72,10 +72,10 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
   ///
   /// {@macro state_widgets.async_state.empty_when}
   ///
-  /// {@macro state_widgets.async_state_listener.multi}
+  /// {@macro state_widgets.async_state_listener.combine}
   const factory AsyncStateListener({
     Key? key,
-    required StateSource<AsyncState<T>> source,
+    required StateSourceResolver<AsyncState<T>> source,
     InitialStateListener? onInitial,
     LoadingStateListener? onLoading,
     DataStateListener<T>? onData,
@@ -87,14 +87,14 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
     Widget? child,
   }) = _AsyncStateListener<T>;
 
-  /// {@macro state_widgets.async_state_listener.multi}
+  /// {@macro state_widgets.async_state_listener.combine}
   ///
-  /// {@macro state_widgets.async_state.multi_source}
+  /// {@macro state_widgets.async_state.combined_source}
   ///
-  /// {@macro state_widgets.async_state.multi_aggregation}
-  const factory AsyncStateListener.multi({
+  /// {@macro state_widgets.async_state.combined_aggregation}
+  const factory AsyncStateListener.combine({
     Key? key,
-    required MultiStateSource<T> source,
+    required CombinedStateSource<T> source,
     InitialStateListener? onInitial,
     LoadingStateListener? onLoading,
     DataStateListener<T>? onData,
@@ -103,7 +103,7 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
     ListenWhen<T>? listenWhen,
     bool callListenerOnInit,
     Widget? child,
-  }) = _MultiAsyncStateListener<T>;
+  }) = _CombinedAsyncStateListener<T>;
 
   /// {@template state_widgets.async_state.on_initial}
   /// Called when the state becomes [AsyncInitial].
@@ -194,7 +194,7 @@ final class _AsyncStateListener<T> extends AsyncStateListener<T> {
     super.child,
   }) : super._();
 
-  final StateSource<AsyncState<T>> source;
+  final StateSourceResolver<AsyncState<T>> source;
 
   final ListenWhen<AsyncState<T>>? listenWhen;
 
@@ -203,14 +203,15 @@ final class _AsyncStateListener<T> extends AsyncStateListener<T> {
   @override
   Widget buildWithChild(BuildContext context, Widget? child) {
     final AsyncStateListeners<T> listeners = _listeners;
+    final StateSource<AsyncState<T>> resolved = source(context);
 
     return StateEngine<AsyncState<T>>(
-      source: source,
+      source: resolved,
       listener: (context, state) => listeners.notify(
         context,
         AsyncStatePresentation.single(
           state,
-          onReload: reloadCallback(source),
+          onReload: reloadCallback(resolved),
           emptyWhen: emptyWhen,
         ),
       ),
@@ -225,7 +226,12 @@ final class _AsyncStateListener<T> extends AsyncStateListener<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties
-      ..add(DiagnosticsProperty<StateSource<AsyncState<T>>>('source', source))
+      ..add(
+        ObjectFlagProperty<StateSourceResolver<AsyncState<T>>>.has(
+          'source',
+          source,
+        ),
+      )
       ..add(
         ObjectFlagProperty<ListenWhen<AsyncState<T>>?>.has(
           'listenWhen',
@@ -236,8 +242,8 @@ final class _AsyncStateListener<T> extends AsyncStateListener<T> {
   }
 }
 
-final class _MultiAsyncStateListener<T> extends AsyncStateListener<T> {
-  const _MultiAsyncStateListener({
+final class _CombinedAsyncStateListener<T> extends AsyncStateListener<T> {
+  const _CombinedAsyncStateListener({
     super.key,
     required this.source,
     super.onInitial,
@@ -250,18 +256,18 @@ final class _MultiAsyncStateListener<T> extends AsyncStateListener<T> {
     super.child,
   }) : super._();
 
-  final MultiStateSource<T> source;
+  final CombinedStateSource<T> source;
 
   final ListenWhen<T>? listenWhen;
 
   @override
   Widget buildWithChild(BuildContext context, Widget? child) {
-    return MultiAsyncStateEngine<T>(
+    return CombinedAsyncStateEngine<T>(
       source: source,
       listener: _listeners.notify,
       listenWhen: listenWhen,
       callListenerOnInit: callListenerOnInit,
-      widgetName: 'AsyncStateListener<$T>.multi',
+      widgetName: 'AsyncStateListener<$T>.combine',
       child: child,
     );
   }
@@ -270,7 +276,7 @@ final class _MultiAsyncStateListener<T> extends AsyncStateListener<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties
-      ..add(ObjectFlagProperty<MultiStateSource<T>>.has('source', source))
+      ..add(ObjectFlagProperty<CombinedStateSource<T>>.has('source', source))
       ..add(ObjectFlagProperty<ListenWhen<T>?>.has('listenWhen', listenWhen));
   }
 }

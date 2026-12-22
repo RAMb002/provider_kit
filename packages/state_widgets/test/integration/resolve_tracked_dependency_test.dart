@@ -1,7 +1,9 @@
-import 'package:state_widgets/state_widgets.dart' show WatchBuilder;
-import 'package:state_widgets/src/integration/resolve_multi_state_dependency.dart';
+import 'package:state_widgets/state_widgets.dart';
+import 'package:state_widgets/src/integration/resolve_tracked_dependency.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/test_sources.dart';
 
 Widget _host(Widget child) {
   return Directionality(textDirection: TextDirection.ltr, child: child);
@@ -14,14 +16,14 @@ class _ResolvedValue {
 }
 
 void main() {
-  group('Multi-state dependency integration', () {
+  group('Tracked dependency integration', () {
     // =========================================================================
     // RESOLUTION OUTSIDE COLLECTION
     // =========================================================================
 
     test('throws when resolving outside a dependency collection', () {
       expect(
-        () => resolveMultiStateDependency<_ResolvedValue>(
+        () => resolveTrackedDependency<_ResolvedValue>(
           key: 'outside',
           resolve: (_) => const _ResolvedValue('value'),
           registerDependency: (_, _) {},
@@ -53,7 +55,7 @@ void main() {
             builder: (context, child) {
               builderContext = context;
 
-              resolvedValue = resolveMultiStateDependency<_ResolvedValue>(
+              resolvedValue = resolveTrackedDependency<_ResolvedValue>(
                 key: 'owner',
                 resolve: (context) {
                   resolveContext = context;
@@ -95,7 +97,7 @@ void main() {
                 builderContext = context;
 
                 final _ResolvedValue value =
-                    resolveMultiStateDependency<_ResolvedValue>(
+                    resolveTrackedDependency<_ResolvedValue>(
                       key: 'owner',
                       resolve: (_) => expected,
                       registerDependency: (context, value) {
@@ -135,7 +137,7 @@ void main() {
             WatchBuilder(
               builder: (context, child) {
                 final _ResolvedValue firstValue =
-                    resolveMultiStateDependency<_ResolvedValue>(
+                    resolveTrackedDependency<_ResolvedValue>(
                       key: 'shared',
                       resolve: (_) => first,
                       registerDependency: (_, value) {
@@ -144,7 +146,7 @@ void main() {
                     );
 
                 final _ResolvedValue secondValue =
-                    resolveMultiStateDependency<_ResolvedValue>(
+                    resolveTrackedDependency<_ResolvedValue>(
                       key: 'shared',
                       resolve: (_) => second,
                       registerDependency: (_, value) {
@@ -178,7 +180,7 @@ void main() {
         _host(
           WatchBuilder(
             builder: (context, child) {
-              resolveMultiStateDependency<_ResolvedValue>(
+              resolveTrackedDependency<_ResolvedValue>(
                 key: 'owner',
                 resolve: (_) {
                   throw StateError('Resolution failed');
@@ -203,7 +205,7 @@ void main() {
 
       // The previous collection must not remain active.
       expect(
-        () => resolveMultiStateDependency<_ResolvedValue>(
+        () => resolveTrackedDependency<_ResolvedValue>(
           key: 'outside',
           resolve: (_) => const _ResolvedValue('value'),
           registerDependency: (_, _) {},
@@ -221,7 +223,7 @@ void main() {
           _host(
             WatchBuilder(
               builder: (context, child) {
-                resolveMultiStateDependency<_ResolvedValue>(
+                resolveTrackedDependency<_ResolvedValue>(
                   key: 'owner',
                   resolve: (_) => const _ResolvedValue('resolved'),
                   registerDependency: (_, _) {},
@@ -244,7 +246,7 @@ void main() {
 
         // Collection scope must have been removed despite the exception.
         expect(
-          () => resolveMultiStateDependency<_ResolvedValue>(
+          () => resolveTrackedDependency<_ResolvedValue>(
             key: 'outside',
             resolve: (_) => const _ResolvedValue('value'),
             registerDependency: (_, _) {},
@@ -255,5 +257,71 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       },
     );
+
+    // =========================================================================
+    // TRACKING CHECK
+    // =========================================================================
+
+    testWidgets('tells when a callback that tracks .watch is running', (
+      tester,
+    ) async {
+      final CounterSource counter = CounterSource();
+      final List<String> checks = [];
+
+      await tester.pumpWidget(
+        _host(
+          Column(
+            children: [
+              WatchBuilder(
+                builder: (context, child) {
+                  checks.add('watch builder: $isTrackingDependencies');
+                  return Text('${counter.watch}');
+                },
+              ),
+              StateBuilder.combine(
+                source: (context) {
+                  checks.add('combine source: $isTrackingDependencies');
+                  return counter.watch;
+                },
+                builder: (context, count, child) {
+                  checks.add('combine builder: $isTrackingDependencies');
+                  return Text('$count');
+                },
+              ),
+              StateBuilder(
+                source: (context) {
+                  checks.add('source: $isTrackingDependencies');
+                  return counter;
+                },
+                builder: (context, count, child) => Text('$count'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(checks, [
+        'watch builder: true',
+        'combine source: true',
+        'combine builder: false',
+        'source: false',
+      ]);
+      expect(isTrackingDependencies, isFalse);
+
+      checks.clear();
+      counter.increment();
+      await tester.pump();
+
+      // The combine callback runs as soon as the source changes, the
+      // builders while the frame builds.
+      expect(checks, [
+        'combine source: true',
+        'watch builder: true',
+        'combine builder: false',
+      ]);
+
+      await tester.pumpWidget(const SizedBox());
+      counter.dispose();
+    });
   });
 }

@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:state_widgets/src/engine/dependency_tracker.dart';
 
 /// Resolves a dependency inside a callback that tracks `.watch`, such as the
-/// `builder` of a `WatchBuilder` or the `source` callback of a `.multi`
+/// `builder` of a `WatchBuilder` or the `source` callback of a `.combine`
 /// widget.
 ///
 /// It isn't part of the public API: it's for packages of this project that
@@ -11,7 +11,7 @@ import 'package:state_widgets/src/engine/dependency_tracker.dart';
 ///
 /// ```dart
 /// T of<T extends Object>() {
-///   return resolveMultiStateDependency<T>(
+///   return resolveTrackedDependency<T>(
 ///     key: T,
 ///     resolve: (context) => context.read<T>(),
 ///     registerDependency: (context, value) {
@@ -34,7 +34,7 @@ import 'package:state_widgets/src/engine/dependency_tracker.dart';
 /// `.watch` to react to its changes.
 ///
 /// Throws a [StateError] when called outside such a callback.
-T resolveMultiStateDependency<T extends Object>({
+T resolveTrackedDependency<T extends Object>({
   required Object key,
   required T Function(BuildContext context) resolve,
   required void Function(BuildContext context, T value) registerDependency,
@@ -45,3 +45,12 @@ T resolveMultiStateDependency<T extends Object>({
     registerDependency: registerDependency,
   );
 }
+
+/// Whether a callback that tracks `.watch` is running, such as the `builder`
+/// of a `WatchBuilder` or the `source` callback of a `.combine` widget.
+///
+/// It isn't part of the public API. An integration package uses it to choose
+/// how to look up an object: through [resolveTrackedDependency] inside such
+/// a callback, which can run outside a build, or directly from the context
+/// anywhere else.
+bool get isTrackingDependencies => DependencyTracker.isCollecting;

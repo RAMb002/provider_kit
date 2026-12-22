@@ -5,8 +5,9 @@ import 'package:state_widgets/src/engine/dependency_subscription.dart';
 import 'package:state_widgets/src/engine/dependency_tracker.dart';
 import 'package:state_widgets/src/engine/listener_queue.dart';
 import 'package:state_widgets/src/engine/rebuild_scheduler.dart';
+import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 
-/// The mechanics shared by the engines of the `.multi` widgets.
+/// The mechanics shared by the engines of the `.combine` widgets.
 ///
 /// It collects the combined state, keeps the subscriptions to the sources
 /// read through `.watch`, tracks dependencies resolved by integration
@@ -14,10 +15,10 @@ import 'package:state_widgets/src/engine/rebuild_scheduler.dart';
 ///
 /// It decides nothing about changes or callbacks: each engine does that.
 @internal
-final class MultiStateCore<T> {
+final class CombinedStateCore<T> {
   /// Creates the core, which calls [onDependencyChange] when any watched
   /// source changes.
-  MultiStateCore({required VoidCallback onDependencyChange})
+  CombinedStateCore({required VoidCallback onDependencyChange})
     : _subscription = DependencySubscription(onChange: onDependencyChange);
 
   final DependencySubscription _subscription;
@@ -34,29 +35,19 @@ final class MultiStateCore<T> {
   /// The dependencies resolved by the latest collection.
   Map<Object, ResolvedDependency> _resolvedDependencies = const {};
 
-  bool _hasBuilt = false;
-
-  /// Whether the owning widget has built at least once.
+  /// Runs [callback] with [context] and collects the combined state and its
+  /// dependencies.
   ///
-  /// The first `didChangeDependencies` comes before the first build, so
-  /// resolved dependencies are only checked for replacement after it.
-  bool get hasBuilt => _hasBuilt;
-
-  /// Whether the latest collection resolved any dependency.
-  bool get hasResolvedDependencies => _resolvedDependencies.isNotEmpty;
-
-  /// Runs [callback] and collects the combined state and its dependencies.
-  ///
-  /// [context] resolves dependencies, and [widgetName] names the owning widget
-  /// in diagnostics.
+  /// [context] is the owning widget's context, which also resolves
+  /// dependencies. [widgetName] names the owning widget in diagnostics.
   DependencyCollection<T> collect({
     required BuildContext context,
-    required T Function() callback,
+    required CombinedStateSource<T> callback,
     required String widgetName,
   }) {
     return DependencyTracker.collect<T>(
       context,
-      callback,
+      () => callback(context),
       widgetName: widgetName,
     );
   }
@@ -96,8 +87,6 @@ final class MultiStateCore<T> {
     for (final ResolvedDependency dependency in _resolvedDependencies.values) {
       dependency.registerDependency(context);
     }
-
-    _hasBuilt = true;
   }
 
   /// Cancels every subscription and drops the queued listener calls.

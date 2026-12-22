@@ -19,7 +19,7 @@ class _StateConsumerExampleState extends State<StateConsumerExample> {
     return Scaffold(
       appBar: AppBar(title: const Text('StateConsumer')),
       body: StateConsumer(
-        source: _counter,
+        source: (context) => _counter,
         listenWhen: (previous, current) => current % 5 == 0,
         listener: (context, count) => showMessage(context, 'Count is $count'),
         builder: (context, count, child) => CenteredText('Count: $count'),

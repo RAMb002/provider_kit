@@ -18,7 +18,7 @@ class _StateBuilderExampleState extends State<StateBuilderExample> {
     return Scaffold(
       appBar: AppBar(title: const Text('StateBuilder')),
       body: StateBuilder(
-        source: _counter,
+        source: (context) => _counter,
         builder: (context, count, child) => CenteredText('Count: $count'),
       ),
       floatingActionButton: FloatingActionButton(

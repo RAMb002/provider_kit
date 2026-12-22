@@ -39,7 +39,7 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     return TestApp(
       home: StateListener<int>(
-        source: _currentSource,
+        source: (_) => _currentSource,
         listener: (context, state) {
           widget.onListenerCalled?.call(context, state);
         },
@@ -77,10 +77,11 @@ void main() {
     testWidgets('throws AssertionError when child is not specified', (
       tester,
     ) async {
+      final CounterSource counter = CounterSource();
       const String expectedMessage = 'StateListener<int> requires a child.';
       await tester.pumpWidget(
         StateListener<int>(
-          source: CounterSource(),
+          source: (_) => counter,
           listener: (context, state) {},
         ),
       );
@@ -96,10 +97,11 @@ void main() {
     });
 
     testWidgets('renders child when specified', (tester) async {
+      final CounterSource counter = CounterSource();
       const Key targetKey = Key('listener_container');
       await tester.pumpWidget(
         StateListener<int>(
-          source: CounterSource(),
+          source: (_) => counter,
           listener: (_, _) {},
           child: const SizedBox(key: targetKey),
         ),
@@ -115,7 +117,7 @@ void main() {
 
       await tester.pumpWidget(
         StateListener<int>(
-          source: source,
+          source: (_) => source,
           callListenerOnInit: true,
           listener: (_, state) => states.add(state),
           child: const SizedBox(),
@@ -133,7 +135,7 @@ void main() {
       const List<int> expectedStates = [1];
       await tester.pumpWidget(
         StateListener<int>(
-          source: source,
+          source: (_) => source,
           listener: (_, state) => states.add(state),
           child: const SizedBox(),
         ),
@@ -200,7 +202,7 @@ void main() {
 
         await tester.pumpWidget(
           StateListener<int>(
-            source: field,
+            source: (_) => field,
             callListenerOnInit: true,
             listenWhen: (previous, current) {
               previousStates.add(previous);
@@ -238,7 +240,7 @@ void main() {
         await tester.pumpWidget(
           TestApp(
             home: StateListener<int>(
-              source: counter,
+              source: (_) => counter,
               listenWhen: (previous, current) => true,
               listener: (context, state) {
                 showGeneralDialog<void>(
@@ -260,10 +262,11 @@ void main() {
 
     testWidgets('overrides debugFillProperties', (tester) async {
       final DiagnosticPropertiesBuilder builder = DiagnosticPropertiesBuilder();
+      final CounterSource counter = CounterSource();
 
       StateListener(
         callListenerOnInit: true,
-        source: CounterSource(),
+        source: (_) => counter,
         listener: (context, state) {},
         listenWhen: (previous, current) => previous != current,
         child: const SizedBox(),
@@ -274,10 +277,7 @@ void main() {
           .map((node) => node.toString())
           .toList();
 
-      expect(
-        description.any((e) => e.startsWith('source: CounterSource')),
-        isTrue,
-      );
+      expect(description, contains('has source'));
 
       expect(description, contains('has listener'));
 

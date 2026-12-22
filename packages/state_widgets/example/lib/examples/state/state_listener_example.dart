@@ -19,7 +19,7 @@ class _StateListenerExampleState extends State<StateListenerExample> {
     return Scaffold(
       appBar: AppBar(title: const Text('StateListener')),
       body: StateListener(
-        source: _counter,
+        source: (context) => _counter,
         listenWhen: (previous, current) => current % 5 == 0,
         listener: (context, count) => showMessage(context, 'Count is $count'),
         // The child never rebuilds.

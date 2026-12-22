@@ -41,10 +41,10 @@ void main() {
     expect(find.text('Count is 5'), findsOneWidget);
   });
 
-  testWidgets('StateBuilder.multi rebuilds from both notifiers', (
+  testWidgets('StateBuilder.combine rebuilds from both notifiers', (
     tester,
   ) async {
-    await openExample(tester, 'StateBuilder.multi');
+    await openExample(tester, 'StateBuilder.combine');
 
     await tester.tap(find.text('Add apple'));
     await tester.tap(find.text('Add orange'));

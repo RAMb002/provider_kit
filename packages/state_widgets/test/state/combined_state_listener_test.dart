@@ -6,22 +6,22 @@ import 'package:flutter/widgets.dart';
 import '../helpers/test_sources.dart';
 import '../helpers/test_widgets.dart';
 
-const Key incrementSource0ButtonKey = Key('multi_increment_p0');
-const Key multiResetButtonKey = Key('multi_reset_btn');
-const Key multiNoopButtonKey = Key('multi_noop_btn');
+const Key incrementSource0ButtonKey = Key('combined_increment_p0');
+const Key combinedResetButtonKey = Key('combined_reset_btn');
+const Key combinedNoopButtonKey = Key('combined_noop_btn');
 
 void main() {
-  group('StateListener.multi', () {
+  group('StateListener.combine', () {
     testWidgets('throws AssertionError when child is not specified', (
       tester,
     ) async {
       const String expectedMessage =
-          'StateListener<int>.multi requires a child.';
+          'StateListener<int>.combine requires a child.';
 
       final CounterSource source = CounterSource();
 
       await tester.pumpWidget(
-        StateListener.multi(source: () => source.watch, listener: (_, _) {}),
+        StateListener.combine(source: (_) => source.watch, listener: (_, _) {}),
       );
 
       expect(
@@ -43,8 +43,8 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: StateListener.multi(
-            source: () => source.watch.query,
+          child: StateListener.combine(
+            source: (_) => source.watch.query,
             listener: (_, query) => listenerStates.add(query),
             child: const SizedBox(),
           ),
@@ -66,12 +66,12 @@ void main() {
     });
 
     testWidgets('renders child when specified', (tester) async {
-      const Key targetKey = Key('multi_listener_child');
+      const Key targetKey = Key('combined_listener_child');
       final CounterSource source = CounterSource();
 
       await tester.pumpWidget(
-        StateListener.multi(
-          source: () => source.watch,
+        StateListener.combine(
+          source: (_) => source.watch,
           listener: (_, _) {},
           child: const SizedBox(key: targetKey),
         ),
@@ -89,8 +89,8 @@ void main() {
       final List<int> listenerStates = [];
 
       await tester.pumpWidget(
-        StateListener.multi(
-          source: () => source.watch,
+        StateListener.combine(
+          source: (_) => source.watch,
           listenWhen: (previous, current) {
             transitions.add((previous, current));
             return current.isEven;
@@ -123,8 +123,8 @@ void main() {
 
       await tester.pumpWidget(
         TestApp(
-          home: StateListener.multi(
-            source: () => [source.watch],
+          home: StateListener.combine(
+            source: (_) => [source.watch],
             listener: (context, _) {
               showGeneralDialog<void>(
                 context: context,
@@ -167,8 +167,8 @@ void main() {
                   child: SizedBox(
                     width: 100,
                     height: 100,
-                    child: StateListener.multi(
-                      source: () => [
+                    child: StateListener.combine(
+                      source: (_) => [
                         for (final CounterSource source in currentSources)
                           source.watch,
                       ],
@@ -215,8 +215,8 @@ void main() {
         final List<int> states = [];
 
         await tester.pumpWidget(
-          StateListener.multi(
-            source: () => source.watch,
+          StateListener.combine(
+            source: (_) => source.watch,
             listener: (_, state) => states.add(state),
             child: const SizedBox(),
           ),
@@ -241,8 +241,8 @@ void main() {
     testWidgets('overrides debugFillProperties correctly', (tester) async {
       final CounterSource source = CounterSource();
 
-      final StateListener<List<int>> widget = StateListener.multi(
-        source: () => [source.watch],
+      final StateListener<List<int>> widget = StateListener.combine(
+        source: (_) => [source.watch],
         listener: (_, _) {},
         listenWhen: (previous, current) => previous != current,
         callListenerOnInit: true,
@@ -258,7 +258,7 @@ void main() {
           .map((node) => node.toString())
           .toList();
 
-      expect(description.any((value) => value.contains('source')), isTrue);
+      expect(description, contains('has source'));
 
       expect(description.any((value) => value.contains('listener')), isTrue);
 

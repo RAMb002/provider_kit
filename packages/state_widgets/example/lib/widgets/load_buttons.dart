@@ -20,7 +20,7 @@ class LoadControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StateBuilder(
-      source: notifier,
+      source: (context) => notifier,
       builder: (context, state, child) => LoadButtons(
         state: state,
         emit: (next) => notifier.state = next,

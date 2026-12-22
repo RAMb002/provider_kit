@@ -4,9 +4,9 @@ import 'package:state_widgets_example/examples/async_state/async_state_consumer_
 import 'package:state_widgets_example/examples/async_state/async_state_listener_example.dart';
 import 'package:state_widgets_example/examples/async_state/async_state_view_example.dart';
 import 'package:state_widgets_example/examples/async_state/defaults_override_example.dart';
-import 'package:state_widgets_example/examples/async_state/multi_async_state_builder_example.dart';
+import 'package:state_widgets_example/examples/async_state/combined_async_state_builder_example.dart';
 import 'package:state_widgets_example/examples/nested_state_listener_example.dart';
-import 'package:state_widgets_example/examples/state/multi_state_builder_example.dart';
+import 'package:state_widgets_example/examples/state/combined_state_builder_example.dart';
 import 'package:state_widgets_example/examples/state/state_builder_example.dart';
 import 'package:state_widgets_example/examples/state/state_consumer_example.dart';
 import 'package:state_widgets_example/examples/state/state_listener_example.dart';
@@ -26,7 +26,7 @@ class HomePage extends StatelessWidget {
           _ExampleTile('StateBuilder', StateBuilderExample()),
           _ExampleTile('StateListener', StateListenerExample()),
           _ExampleTile('StateConsumer', StateConsumerExample()),
-          _ExampleTile('StateBuilder.multi', MultiStateBuilderExample()),
+          _ExampleTile('StateBuilder.combine', CombinedStateBuilderExample()),
           _ExampleTile('WatchBuilder', WatchBuilderExample()),
           _Section('Async state widgets'),
           _ExampleTile('AsyncStateBuilder', AsyncStateBuilderExample()),
@@ -34,8 +34,8 @@ class HomePage extends StatelessWidget {
           _ExampleTile('AsyncStateConsumer', AsyncStateConsumerExample()),
           _ExampleTile('AsyncStateView', AsyncStateViewExample()),
           _ExampleTile(
-            'AsyncStateBuilder.multi',
-            MultiAsyncStateBuilderExample(),
+            'AsyncStateBuilder.combine',
+            CombinedAsyncStateBuilderExample(),
           ),
           _ExampleTile(
             'AsyncStateWidgetDefaults.override',

@@ -20,7 +20,7 @@ class _DeliveryOptionsExampleState extends State<DeliveryOptionsExample>
   @override
   Widget build(BuildContext context) {
     return StateBuilder(
-      source: delivery,
+      source: (context) => delivery,
       builder: (context, option, child) => ListView(
         children: [
           DeliveryOptionPicker(

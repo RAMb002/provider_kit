@@ -1073,7 +1073,7 @@ void main() {
 
       // The same widget instance, so only a dependency rebuilds it.
       final Widget child = AsyncStateBuilder<String>(
-        source: source,
+        source: (_) => source,
         dataBuilder: (_, data, _) {
           dataBuilds++;
           return Text(data);

@@ -18,7 +18,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: StateConsumer.select(
-            source: source,
+            source: (_) => source,
             selector: (state) => state.query,
             listener: (_, query) => listenerStates.add(query),
             builder: (_, query, child) {
@@ -59,7 +59,7 @@ void main() {
         Directionality(
           textDirection: TextDirection.ltr,
           child: StateConsumer.select(
-            source: source,
+            source: (_) => source,
             selector: (count) => count.isEven,
             buildWhen: (previous, current) {
               buildWhenCalls.add((previous, current));
@@ -86,9 +86,10 @@ void main() {
 
     testWidgets('overrides debugFillProperties', (tester) async {
       final DiagnosticPropertiesBuilder builder = DiagnosticPropertiesBuilder();
+      final CounterSource counter = CounterSource();
 
       StateConsumer.select(
-        source: CounterSource(),
+        source: (_) => counter,
         selector: (count) => count.isEven,
         listener: (context, isEven) {},
         builder: (context, isEven, child) => const SizedBox(),
@@ -99,10 +100,7 @@ void main() {
           .map((node) => node.toString())
           .toList();
 
-      expect(
-        description.any((e) => e.startsWith('source: CounterSource')),
-        isTrue,
-      );
+      expect(description, contains('has source'));
       expect(
         description,
         containsAll(['has selector', 'has builder', 'has listener']),

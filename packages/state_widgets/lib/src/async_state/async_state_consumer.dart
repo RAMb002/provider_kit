@@ -6,7 +6,7 @@ import 'package:state_widgets/src/async_state/async_state_widget_callbacks.dart'
 import 'package:state_widgets/src/async_state/internal/async_state_listeners.dart';
 import 'package:state_widgets/src/async_state/internal/async_state_presentation.dart';
 import 'package:state_widgets/src/async_state/internal/async_state_presenter.dart';
-import 'package:state_widgets/src/async_state/internal/multi_async_state_engine.dart';
+import 'package:state_widgets/src/async_state/internal/combined_async_state_engine.dart';
 import 'package:state_widgets/src/engine/state_engine.dart';
 import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 
@@ -18,7 +18,7 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///
 /// ```dart
 /// AsyncStateConsumer(
-///   source: profileNotifier,
+///   source: (context) => profileNotifier,
 ///   onError: (context, details) =>
 ///       showErrorSnackBar(context, details.message),
 ///   dataBuilder: (context, profile, child) => ProfileView(profile),
@@ -31,17 +31,17 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///
 /// {@macro state_widgets.async_state.messages}
 ///
-/// {@template state_widgets.async_state_consumer.multi}
+/// {@template state_widgets.async_state_consumer.combine}
 /// ### Using several sources
 ///
-/// Use [AsyncStateConsumer.multi] when the UI depends on several sources of
+/// Use [AsyncStateConsumer.combine] when the UI depends on several sources of
 /// [AsyncState]. The `source` callback reads each one through `.watch` and
 /// returns them in any shape. [dataBuilder] and [onData] receive that value
 /// once every source has data:
 ///
 /// ```dart
-/// AsyncStateConsumer.multi(
-///   source: () => (
+/// AsyncStateConsumer.combine(
+///   source: (context) => (
 ///     movies: moviesNotifier.watch,
 ///     profile: profileNotifier.watch,
 ///   ),
@@ -84,10 +84,10 @@ abstract class AsyncStateConsumer<T> extends StatelessWidget {
   ///
   /// {@macro state_widgets.async_state.empty_when}
   ///
-  /// {@macro state_widgets.async_state_consumer.multi}
+  /// {@macro state_widgets.async_state_consumer.combine}
   const factory AsyncStateConsumer({
     Key? key,
-    required StateSource<AsyncState<T>> source,
+    required StateSourceResolver<AsyncState<T>> source,
     required DataStateBuilder<T> dataBuilder,
     InitialStateBuilder? initialBuilder,
     LoadingStateBuilder? loadingBuilder,
@@ -107,14 +107,14 @@ abstract class AsyncStateConsumer<T> extends StatelessWidget {
     Widget? child,
   }) = _AsyncStateConsumer<T>;
 
-  /// {@macro state_widgets.async_state_consumer.multi}
+  /// {@macro state_widgets.async_state_consumer.combine}
   ///
-  /// {@macro state_widgets.async_state.multi_source}
+  /// {@macro state_widgets.async_state.combined_source}
   ///
-  /// {@macro state_widgets.async_state.multi_aggregation}
-  const factory AsyncStateConsumer.multi({
+  /// {@macro state_widgets.async_state.combined_aggregation}
+  const factory AsyncStateConsumer.combine({
     Key? key,
-    required MultiStateSource<T> source,
+    required CombinedStateSource<T> source,
     required DataStateBuilder<T> dataBuilder,
     InitialStateBuilder? initialBuilder,
     LoadingStateBuilder? loadingBuilder,
@@ -131,7 +131,7 @@ abstract class AsyncStateConsumer<T> extends StatelessWidget {
     bool isSliver,
     bool callListenerOnInit,
     Widget? child,
-  }) = _MultiAsyncStateConsumer<T>;
+  }) = _CombinedAsyncStateConsumer<T>;
 
   /// {@macro state_widgets.async_state.data_builder}
   final DataStateBuilder<T> dataBuilder;
@@ -288,7 +288,7 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
        ),
        super._();
 
-  final StateSource<AsyncState<T>> source;
+  final StateSourceResolver<AsyncState<T>> source;
 
   final BuildWhen<AsyncState<T>>? buildWhen;
 
@@ -300,10 +300,11 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
   Widget build(BuildContext context) {
     final AsyncStatePresenter<T> presenter = _presenter;
     final AsyncStateListeners<T> listeners = _listeners;
-    final VoidCallback? onReload = reloadCallback(source);
+    final StateSource<AsyncState<T>> resolved = source(context);
+    final VoidCallback? onReload = reloadCallback(resolved);
 
     return StateEngine<AsyncState<T>>(
-      source: source,
+      source: resolved,
       listener: (context, state) => listeners.notify(
         context,
         AsyncStatePresentation.single(
@@ -333,7 +334,12 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties
-      ..add(DiagnosticsProperty<StateSource<AsyncState<T>>>('source', source))
+      ..add(
+        ObjectFlagProperty<StateSourceResolver<AsyncState<T>>>.has(
+          'source',
+          source,
+        ),
+      )
       ..add(
         ObjectFlagProperty<BuildWhen<AsyncState<T>>?>.has(
           'buildWhen',
@@ -350,8 +356,8 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
   }
 }
 
-final class _MultiAsyncStateConsumer<T> extends AsyncStateConsumer<T> {
-  const _MultiAsyncStateConsumer({
+final class _CombinedAsyncStateConsumer<T> extends AsyncStateConsumer<T> {
+  const _CombinedAsyncStateConsumer({
     super.key,
     required this.source,
     required super.dataBuilder,
@@ -372,7 +378,7 @@ final class _MultiAsyncStateConsumer<T> extends AsyncStateConsumer<T> {
     super.child,
   }) : super._();
 
-  final MultiStateSource<T> source;
+  final CombinedStateSource<T> source;
 
   final BuildWhen<T>? buildWhen;
 
@@ -380,14 +386,14 @@ final class _MultiAsyncStateConsumer<T> extends AsyncStateConsumer<T> {
 
   @override
   Widget build(BuildContext context) {
-    return MultiAsyncStateEngine<T>(
+    return CombinedAsyncStateEngine<T>(
       source: source,
       listener: _listeners.notify,
       listenWhen: listenWhen,
       buildWhen: buildWhen,
       callListenerOnInit: callListenerOnInit,
       builder: _presenter.build,
-      widgetName: 'AsyncStateConsumer<$T>.multi',
+      widgetName: 'AsyncStateConsumer<$T>.combine',
       child: child,
     );
   }
@@ -396,7 +402,7 @@ final class _MultiAsyncStateConsumer<T> extends AsyncStateConsumer<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties
-      ..add(ObjectFlagProperty<MultiStateSource<T>>.has('source', source))
+      ..add(ObjectFlagProperty<CombinedStateSource<T>>.has('source', source))
       ..add(ObjectFlagProperty<BuildWhen<T>?>.has('buildWhen', buildWhen))
       ..add(ObjectFlagProperty<ListenWhen<T>?>.has('listenWhen', listenWhen));
   }

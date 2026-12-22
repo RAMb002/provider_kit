@@ -50,7 +50,7 @@ class _ProductSearchExampleState extends State<ProductSearchExample>
         SearchField(hintText: 'Search products', onChanged: search.search),
         Expanded(
           child: AsyncStateBuilder(
-            source: search,
+            source: (context) => search,
             loadingBuilder: (context, details) {
               final List<Product>? previous = search.exDataState?.data;
               return previous == null

@@ -49,11 +49,11 @@ The footer follows the mutation:
 
 ```dart
 AsyncStateBuilder(
-  source: productsNotifier,
+  source: (context) => productsNotifier,
   dataBuilder: (context, page, child) => ProductList(
     page.items,
     footer: StateBuilder(
-      source: productsNotifier.loadMoreMutation,
+      source: (context) => productsNotifier.loadMoreMutation,
       builder: (context, loadMore, child) => switch (loadMore) {
         MutationLoading() => const CircularProgressIndicator(),
         MutationError() => TextButton(
@@ -111,7 +111,7 @@ Show the failure with a listener on the mutation:
 
 ```dart
 StateListener(
-  source: productsNotifier.favoriteMutation,
+  source: (context) => productsNotifier.favoriteMutation,
   listener: (context, state) {
     if (state is MutationError) showMessage(context, 'Could not save');
   },
