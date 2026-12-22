@@ -1,5 +1,8 @@
 # mutations
 
+[![pub package](https://img.shields.io/pub/v/mutations.svg)](https://pub.dev/packages/mutations)
+[![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-blue.svg)](https://opensource.org/license/bsd-2-clause/)
+
 **mutations** is a pure Dart package for operations that change data, such as signing in, submitting a form, or deleting an item. A `Mutation` runs your operation, publishes its idle, loading, success, and error states, and returns the outcome of each execution. Mutations are `StateSource`s, so they work with any state holder: a plain Dart class, a Flutter `ChangeNotifier`, or any state-management package.
 
 ## Features
@@ -92,7 +95,7 @@ final class AuthController {
 }
 ```
 
-Calling `run()` doesn't create a new mutation: it updates the state of the same instance, so everything listening to it sees the progress.
+Calling `run()` does not create a new mutation. It updates the state of the same instance, so everything listening to it sees the progress.
 
 ### Listening to the state
 
@@ -227,9 +230,9 @@ Future<List<Product>> search(String query, {Future<void>? cancelled}) async {
 }
 ```
 
-- **Cancelling never publishes an error.** The request throws when it's cancelled, but the execution is already outdated, so it completes with `MutationIgnored`, and the state and callbacks are left alone.
+- **Cancelling never publishes an error.** The request throws when it is cancelled, but the execution is already outdated, so it completes with `MutationIgnored`, and the state and callbacks are left alone.
 - **Nothing is kept afterwards.** `whenOutdated` belongs to the execution that reads it, and is released when that execution ends, together with everything attached to it, such as the `CancelToken`, even when work started by the action outlives the execution. It never completes once the outcome is committed.
-- **It's only available inside the action passed to `run()`**, including after its `await`s and in the functions it calls. Reading it anywhere else throws a `StateError`.
+- **It is only available inside the action passed to `run()`**, including after its `await`s and in the functions it calls. Reading it anywhere else throws a `StateError`.
 
 Passing `cancelled` is optional at every level. Without it, outdated outcomes are still ignored; the request just runs to the end.
 
@@ -241,15 +244,15 @@ Call `reset()` to return the mutation to `MutationIdle`, for example after showi
 signIn.reset();
 ```
 
-Call `dispose()` when the owner of the mutation is disposed. A disposed mutation can't be used again.
+Call `dispose()` when the owner of the mutation is disposed. A disposed mutation cannot be used again.
 
-Both ignore the outcome of active executions that haven't completed, and of queued executions, and complete their [`whenOutdated`](#cancelling-outdated-work). An outcome that is already committed still completes, and its callbacks still finish.
+Both ignore the outcome of active executions that have not completed, and of queued executions, and complete their [`whenOutdated`](#cancelling-outdated-work). An outcome that is already committed still completes, and its callbacks still finish.
 
 ## MutationGroup
 
 <!-- #region mutation-group -->
 
-`MutationGroup<T>` keeps an independent `Mutation` for each key. Use it when the same operation runs for many items, such as a delete button on every todo, so that deleting one todo doesn't show every button as loading.
+`MutationGroup<T>` keeps an independent `Mutation` for each key. Use it when the same operation runs for many items, such as a delete button on every todo, so that deleting one todo does not show every button as loading.
 
 <p>
   <img
@@ -408,3 +411,11 @@ fix bugs, add features, or improve the documentation.
 
 Please make sure your changes are tested and follow the existing project
 conventions.
+
+### Connect with Me
+
+Stay updated and reach out for collaborations!
+
+**Website:** [Ram Prasanth](https://ramprasanth.web.app/)
+
+[![Buy Me a Coffee](https://www.buymeacoffee.com/assets/img/guidelines/download-assets-sm-3.svg)](https://buymeacoffee.com/ramprasanth)

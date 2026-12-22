@@ -16,7 +16,8 @@
 // section, and points its in-page links, such as `(#configuration)`, at the
 // source package on pub.dev. It ends the section with a link to the heading
 // above the region in the source README, such as
-// "Learn more in [mutations › Mutation](https://pub.dev/packages/mutations#mutation).".
+// "See [Mutation](https://pub.dev/packages/mutations#mutation) in the
+// mutations documentation for details.".
 //
 //   dart run tool/sync_readmes.dart          Updates every include.
 //   dart run tool/sync_readmes.dart --check  Fails when an include is stale.
@@ -178,7 +179,8 @@ String _section(
       .trim()
       .replaceAllMapped(_anchorLink, (match) => ']($url#${match.group(1)})');
   return '$text\n\n'
-      'Learn more in [$package › $heading]($url#${_anchor(heading)}).';
+      'See [$heading]($url#${_anchor(heading)}) in the $package documentation '
+      'for details.';
 }
 
 /// The text of the last heading before [line], outside code blocks, without

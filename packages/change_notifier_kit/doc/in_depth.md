@@ -156,7 +156,7 @@ class ProductsNotifier extends FutureNotifier<List<Product>>
 }
 ```
 
-Always call `super`. For the same feature on a task, write the mixin on `AsyncTask`. Learn more in [async_state › Lifecycle mixins](https://pub.dev/packages/async_state#lifecycle-mixins).
+Always call `super`. For the same feature on a task, write the mixin on `AsyncTask`. See [Lifecycle mixins](https://pub.dev/packages/async_state#lifecycle-mixins) in the async_state documentation for details.
 
 ## Hooks and the observer
 

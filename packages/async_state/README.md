@@ -1,6 +1,9 @@
 # async_state
 
-**async_state** is a pure Dart package for loading asynchronous data into your application state. It provides a sealed `AsyncState<T>` model and two tasks, `FutureTask` and `StreamTask`, that run your futures and streams, publish the matching states, and protect you from outdated results. Tasks don't hold or observe state themselves, so they work with any state holder: a plain Dart class, a Flutter `ChangeNotifier`, or any state-management package.
+[![pub package](https://img.shields.io/pub/v/async_state.svg)](https://pub.dev/packages/async_state)
+[![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-blue.svg)](https://opensource.org/license/bsd-2-clause/)
+
+**async_state** is a pure Dart package for loading asynchronous data into your application state. It provides a sealed `AsyncState<T>` model and two tasks, `FutureTask` and `StreamTask`, that run your futures and streams, publish the matching states, and protect you from outdated results. Tasks do not hold or observe state themselves, so they work with any state holder: a plain Dart class, a Flutter `ChangeNotifier`, or any state-management package.
 
 ## Features
 
@@ -327,7 +330,7 @@ Future<void> loadNextPage() async {
 }
 ```
 
-The token becomes outdated after a refresh, rebuild, invalidation, or disposal, so a page loaded for old data is never appended to new data. Check `isOutdated` after each `await`. The request itself isn't cancelled: it runs to the end, and its result is ignored.
+The token becomes outdated after a refresh, rebuild, invalidation, or disposal, so a page loaded for old data is never appended to new data. Check `isOutdated` after each `await`. The request itself is not cancelled. It runs to the end, and its result is ignored.
 
 ### Publishing states
 
@@ -522,3 +525,11 @@ fix bugs, add features, or improve the documentation.
 
 Please make sure your changes are tested and follow the existing project
 conventions.
+
+### Connect with Me
+
+Stay updated and reach out for collaborations!
+
+**Website:** [Ram Prasanth](https://ramprasanth.web.app/)
+
+[![Buy Me a Coffee](https://www.buymeacoffee.com/assets/img/guidelines/download-assets-sm-3.svg)](https://buymeacoffee.com/ramprasanth)

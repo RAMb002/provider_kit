@@ -3,29 +3,35 @@
 [![pub package](https://img.shields.io/pub/v/state_widgets.svg)](https://pub.dev/packages/state_widgets)
 [![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-blue.svg)](https://opensource.org/license/bsd-2-clause/)
 
-**state_widgets** provides Flutter widgets for working with application state. Build UI from state, respond to state changes, and combine multiple state sources. It also makes handling asynchronous content straightforward, with dedicated loading, error, empty, and data presentations that can be configured once for your entire application.
+**state_widgets** is a Flutter package of widgets for building UI from application state and responding to its changes. It provides builders, listeners, and consumers for plain state, dedicated widgets for asynchronous data with loading, error, empty, and data presentations, and app-wide default widgets that are configured once. The widgets work with any state source, including notifiers, mutations, and classes of your own.
 
-## ✨ Features
+## Features
 
-- **State Widgets** — Build from state, listen to it, or both.
-- **Select State Widgets** — Build from part of a notifier's state, or listen to it, and react only when that part changes.
-- **Combined State Widgets** — Build from several notifiers at once by reading them with `.watch`.
-- **Async State Widgets** — A builder or a listener for each case of `AsyncState`. Only the data builder is required.
-- **Combined Async State Widgets** — Show several async notifiers as one, with one loading state, the first error, and one retry for all of them.
-- **Notifiers from the Widget Tree** — Look a notifier up from the widget tree, and only the widget that shows it follows a swap.
-- **App-wide Defaults** — Set the initial, loading, error, and empty widgets once, with localized messages, and override them for a screen.
+- **State Widgets** — Build UI from state, perform side effects when it changes, or both.
+- **Select State Widgets** — React only when a selected part of the state changes.
+- **Combined State Widgets** — Combine several notifiers into a single, typed state.
+- **Async State Widgets** — Show the initial, loading, error, empty, and data states of asynchronous data. Only the data builder is required.
+- **Combined Async State Widgets** — Show several async notifiers as one, with a single loading state, the first error, and one retry for all of them.
+- **Widget Tree Lookups** — Resolve a notifier from the widget tree, and follow it when it is replaced.
+- **App-wide Defaults** — Configure the loading, error, and empty widgets once, with localized messages and scoped overrides.
 
-## 📚 Contents
+## Contents
 
-- [Getting started](#-getting-started)
+- [Getting started](#getting-started)
 - [State widgets](#state-widgets)
+  - [Select state widgets](#select-state-widgets)
+  - [Combined state widgets](#combined-state-widgets)
+  - [WatchBuilder](#watchbuilder)
 - [Async state widgets](#async-state-widgets)
+  - [Default widgets](#default-widgets)
+  - [Combined async state widgets](#combined-async-state-widgets)
+  - [Empty data](#empty-data)
 - [NestedStateListener](#nestedstatelistener)
 - [AsyncStateWidgetDefaults](#asyncstatewidgetdefaults)
 
 ---
 
-## 🚀 Getting started
+## Getting started
 
 Add it to your `pubspec.yaml`:
 
@@ -38,77 +44,79 @@ dependencies:
 import 'package:state_widgets/state_widgets.dart';
 ```
 
-These packages work with the widgets:
+### State sources
 
-- [mutations](https://pub.dev/packages/mutations) — show the state of a `Mutation` with the state widgets, or react to it with `StateListener`.
-- [change_notifier_kit](https://pub.dev/packages/change_notifier_kit) — use its notifiers with every widget.
+The widgets work with any `StateSource`: an object that holds a current `state` and notifies its subscribers when it changes. `StateSource` is exported by this package, so any class of your own can implement it.
 
-Both implement `StateSource`, the interface the widgets work with: it holds the current `state` and reports each change to its subscribers. Any package or class of your own that implements `StateSource`, which this package exports, works with every state widget, and with every async widget when its state is an `AsyncState`.
+The following packages provide state sources that work with every widget:
 
-`AsyncState`, the model the async widgets show, comes from [async_state](https://pub.dev/packages/async_state). Add it when your code uses `AsyncState` or its cases.
+- [change_notifier_kit](https://pub.dev/packages/change_notifier_kit) — notifiers built on Flutter's `ChangeNotifier`.
+- [mutations](https://pub.dev/packages/mutations) — `Mutation`, for operations such as signing in or submitting a form.
+
+The async widgets show an `AsyncState` from [async_state](https://pub.dev/packages/async_state). Add it to your dependencies when your code uses `AsyncState` directly.
 
 The examples below use notifiers such as `counterNotifier`, which holds an `int`, and `productsNotifier`, which holds an `AsyncState<List<Product>>`.
 
 ## State widgets
 
+<p>
+  <img
+    src="https://github.com/user-attachments/assets/e5a1b3d2-6e95-4bcf-aa31-b88a5dd10046"
+    width="354"
+    height="240"
+    alt="State Widgets Demo"
+  />
+</p>
+
 <!-- #region state-widgets -->
 
-These widgets work with any notifier:
+State widgets build UI from the state of a notifier and respond to its changes. There are three state widgets:
 
-| Widget | Use it to |
-| --- | --- |
-| [`StateBuilder`](#statebuilder) | Build from the state, and rebuild when it changes. |
-| [`StateListener`](#statelistener) | Run side effects, such as navigating, without rebuilding. |
-| [`StateConsumer`](#stateconsumer) | Build and run side effects together. |
-| [`.select`](#select-state-widgets) | Do the same with one part of the state. |
-| [`.combine`](#combined-state-widgets) | Do the same with several notifiers. |
-| [`WatchBuilder`](#watchbuilder) | Build from every notifier its builder reads with `.watch`. |
+- [`StateBuilder`](#statebuilder) — rebuilds the UI when the state changes.
+- [`StateListener`](#statelistener) — listens for state changes and performs side effects.
+- [`StateConsumer`](#stateconsumer) — combines listening and rebuilding in one widget.
+
+Each widget also has a [`.select`](#select-state-widgets) constructor for observing part of the state, and a [`.combine`](#combined-state-widgets) constructor for combining several notifiers. [`WatchBuilder`](#watchbuilder) rebuilds from every notifier read inside its builder.
 
 <!-- #endregion -->
 
 ### StateBuilder
 
-`StateBuilder` builds from the state of a notifier, and rebuilds when it changes:
+`StateBuilder` rebuilds the UI when the state of a notifier changes.
 
 ```dart
 StateBuilder(
   source: (context) => counterNotifier,
+  buildWhen: (previous, current) => current.isEven, // Optional
   builder: (context, count, child) => Text('$count'),
 );
 ```
 
-`source` returns the notifier. It runs each time the widget builds, with the widget's own `context`, so it can also [look the notifier up from the widget tree](#notifiers-from-the-widget-tree).
+`source` returns the notifier. It runs each time the widget builds, with the widget's own `context`, so it can also [resolve the notifier from the widget tree](#notifiers-from-the-widget-tree).
 
-`buildWhen` filters the changes that rebuild. By default, any change does:
+`buildWhen` decides which changes rebuild the widget. When it is omitted, the widget rebuilds whenever the new state differs from the previous one.
 
-```dart
-StateBuilder(
-  source: (context) => counterNotifier,
-  buildWhen: (previous, current) => current.isEven,
-  builder: (context, count, child) => Text('$count'),
-);
-```
-
-> [!TIP]
-> Pass a subtree that doesn't depend on the state as `child`. `builder` receives it, and it isn't rebuilt.
+> **Tip:** Pass a subtree that does not depend on the state as `child`. It is passed to `builder` and is not rebuilt.
 
 ### StateListener
 
-`StateListener` calls a listener when the state changes, for side effects such as navigating, or showing a snack bar or a dialog. Its `child` is never rebuilt:
+`StateListener` listens for state changes and performs side effects, such as navigating or showing a dialog, without rebuilding its child.
 
 ```dart
 StateListener(
   source: (context) => cartNotifier,
-  listener: (context, items) => showMessage(context, '${items.length} items'),
+  listenWhen: (previous, current) => current.length > previous.length, // Optional
+  callListenerOnInit: false, // Default, optional
+  listener: (context, items) => showMessage(context, 'Added to your cart'),
   child: const CartPage(),
 );
 ```
 
-`listenWhen` filters the changes that call the listener. Set `callListenerOnInit` to also call it once with the initial state, after the first frame.
+`listenWhen` decides which changes call the listener, with the same default. Set `callListenerOnInit` to `true` to also call the listener once with the initial state, after the first frame.
 
 ### StateConsumer
 
-`StateConsumer` builds and listens at once. `buildWhen` and `listenWhen` filter each side independently:
+`StateConsumer` combines `StateListener` and `StateBuilder`, so you can perform side effects and rebuild the UI from the same notifier. `buildWhen` and `listenWhen` filter each side independently.
 
 ```dart
 StateConsumer(
@@ -121,7 +129,7 @@ StateConsumer(
 
 ### Select state widgets
 
-`StateBuilder`, `StateListener`, and `StateConsumer` each have a `.select` version for part of a notifier's state. `selector` returns that part, and the widget reacts only when it changes:
+The `.select` constructors observe a single part of the state. `selector` returns that part, and the widget reacts only when it changes.
 
 ```dart
 StateBuilder.select(
@@ -144,12 +152,11 @@ StateListener.select(
 );
 ```
 
-> [!NOTE]
-> The selected values are compared with `==`. Return a field, a record, or a class with value equality: a new list never equals the previous one, so the widget would react to every change.
+> **Note:** Selected values are compared with `==`. Return a field, a record, or a class with value equality. A new list never equals the previous one, so the widget would react to every change.
 
 ### Combined state widgets
 
-`StateBuilder`, `StateListener`, and `StateConsumer` each have a `.combine` version for several notifiers.
+The `.combine` constructors combine several notifiers into a single, typed state. They are available on `StateBuilder`, `StateListener`, and `StateConsumer`.
 
 <p>
   <img
@@ -160,7 +167,7 @@ StateListener.select(
   />
 </p>
 
-The `source` callback reads the notifiers through `.watch`, and returns them together, for example as a record:
+The `source` callback reads each notifier through `.watch` and returns them together. It can return any Dart type, including records, lists, and classes of your own.
 
 ```dart
 StateBuilder.combine(
@@ -170,14 +177,13 @@ StateBuilder.combine(
 );
 ```
 
-The widget follows every notifier the callback reads, and runs the callback again when one of them changes.
+The widget subscribes to every notifier read through `.watch`, and runs the callback again when one of them changes. Without `buildWhen` or `listenWhen`, it reacts only when the returned value changes.
 
-> [!NOTE]
-> Without `buildWhen` or `listenWhen`, a `.combine` widget reacts only when the returned value changes. Return a record or a class with value equality: a new list never equals the previous one, so the widget would react to every change.
+> **Note:** Return a record or a class with value equality. A new list never equals the previous one, so the widget would react to every change.
 
 ### WatchBuilder
 
-`WatchBuilder` rebuilds whenever any notifier read through `.watch` in its builder changes:
+`WatchBuilder` rebuilds the UI whenever a notifier read through `.watch` inside its builder changes.
 
 ```dart
 WatchBuilder(
@@ -190,12 +196,11 @@ WatchBuilder(
 );
 ```
 
-> [!TIP]
-> To rebuild only when a combined value changes, or to listen as well, use the [combined state widgets](#combined-state-widgets).
+> **Tip:** To rebuild only when a combined value changes, or to listen for changes as well, use the [combined state widgets](#combined-state-widgets).
 
 ### Notifiers from the widget tree
 
-Because `source` receives the widget's own `context`, it can look the notifier up from the widget tree, for example from an `InheritedWidget` of your own:
+The `source` callback receives the widget's own `context`, so it can resolve the notifier from the widget tree, for example through an `InheritedWidget` of your own:
 
 ```dart
 StateBuilder(
@@ -204,9 +209,9 @@ StateBuilder(
 );
 ```
 
-Only this widget depends on the lookup. When the tree provides a different notifier, the widget moves to it, and its parent doesn't rebuild. Every widget works this way, including `.select`, `.combine`, and the async widgets.
+Only this widget depends on the lookup. When the widget tree provides a different notifier, the widget follows it without rebuilding its parent. This applies to every widget, including `.select`, `.combine`, and the async widgets.
 
-The `.combine` callback receives the context too. It also runs when a notifier it reads changes, outside the widget's build, so use a lookup that works there, such as the `of` method of an `InheritedWidget`:
+The `.combine` callback also runs outside the widget's build, when a notifier it reads changes. Use a lookup that works there, such as the `of` method of an `InheritedWidget`:
 
 ```dart
 StateBuilder.combine(
@@ -219,14 +224,15 @@ StateBuilder.combine(
 );
 ```
 
-> [!NOTE]
-> Return a notifier that already exists. One created inside `source` would be a new one on every build.
+> **Important:** Return a notifier that already exists. A notifier created inside `source` would be recreated on every build.
+
+---
 
 ## Async state widgets
 
 <!-- #region async-state-widgets -->
 
-The async widgets take a notifier that holds an `AsyncState`, and show each of its states.
+Async state widgets work with notifiers that hold an `AsyncState`, and show a dedicated UI for each of its states.
 
 <p>
   <img
@@ -237,17 +243,13 @@ The async widgets take a notifier that holds an `AsyncState`, and show each of i
   />
 </p>
 
-Each state has a builder and a listener:
+There are three async state widgets:
 
-| State | Builder | Listener | App-wide default |
-| --- | --- | --- | :---: |
-| `AsyncInitial` | `initialBuilder` | `onInitial` | ✅ |
-| `AsyncLoading` | `loadingBuilder` | `onLoading` | ✅ |
-| `AsyncError` | `errorBuilder` | `onError` | ✅ |
-| `AsyncData` | `dataBuilder` | `onData` | — |
-| [Empty data](#empty-data) | `emptyBuilder` | `onEmpty` | ✅ |
+- `AsyncStateBuilder` — builds the UI for the current state.
+- `AsyncStateListener` — performs side effects when a state is reached.
+- `AsyncStateConsumer` — combines listening and building in one widget.
 
-Only `dataBuilder` is required. A state without a builder of its own shows the app's default widget.
+Each state has its own builder, and only `dataBuilder` is required. States without a builder of their own show the app's default widgets.
 
 <!-- #endregion -->
 
@@ -255,7 +257,7 @@ Only `dataBuilder` is required. A state without a builder of its own shows the a
 
 <!-- #region default-widgets -->
 
-Most screens show the same loading indicator, error message, and empty view. Set them once with `AsyncStateWidgetDefaults`, above your app:
+Most screens show the same loading indicator, error message, and empty view. `AsyncStateWidgetDefaults` configures these widgets once for the whole app. Place it above your app:
 
 ```dart
 AsyncStateWidgetDefaults(
@@ -271,29 +273,26 @@ AsyncStateWidgetDefaults(
 
 <!-- #endregion -->
 
-Every builder is optional. `isSliver` is `true` when the async widget is a [sliver](#slivers). For every state but data, an async widget shows:
+Every builder is optional. `isSliver` is `true` when the async widget is a [sliver](#slivers). For every state except data, an async widget shows:
 
 1. Its own builder, when it has one.
 2. Otherwise, the default builder of the nearest `AsyncStateWidgetDefaults`.
 3. Otherwise, a built-in widget.
 
-The built-in widgets are centered and use the app's theme:
+The built-in widgets are centered and follow the app's theme:
 
 | State | Built-in widget |
 | --- | --- |
 | Initial | Nothing |
 | Loading | A `CircularProgressIndicator`, with the loading message below it when there is one |
-| Error | An error icon, the error's message ("Something went wrong" when it's blank), and a **Retry** button when the error can be retried |
+| Error | An error icon, the error's message ("Something went wrong" when it is blank), and a **Retry** button when the error can be retried |
 | Empty data | An empty icon, "No data found", and a **Reload** button when the notifier can be reloaded |
 
-Their messages go through the `messageResolver`. Their own text, such as the button labels, is in English: to translate it, set your own builders.
-
-> [!TIP]
-> To change the defaults for one screen, translate their messages, or show them in a widget of your own, see [AsyncStateWidgetDefaults](#asyncstatewidgetdefaults).
+Their messages are resolved through the [`messageResolver`](#localized-messages). Their own text, such as the button labels, is in English. To translate it, provide your own builders.
 
 ### AsyncStateBuilder
 
-`AsyncStateBuilder` builds the current state. With only `dataBuilder`, the other states show the default widgets:
+`AsyncStateBuilder` builds the UI for the current state of an async notifier. When only `dataBuilder` is provided, the other states show the default widgets.
 
 ```dart
 AsyncStateBuilder(
@@ -302,7 +301,7 @@ AsyncStateBuilder(
 );
 ```
 
-A builder of its own replaces the default for that widget:
+Provide a builder for a state to replace its default widget:
 
 ```dart
 AsyncStateBuilder(
@@ -317,16 +316,14 @@ AsyncStateBuilder(
 
 The loading and error builders receive details about the state:
 
-| Details | Holds |
-| --- | --- |
-| `LoadingStateDetails` | The `message` and `progress` of the loading state. |
-| `ErrorStateDetails` | The `message` and `code` to show, the full `errorInfo`, the original `error` and `stackTrace`, and `onRetry`. |
+- `LoadingStateDetails` — the `message` and `progress` of the loading state.
+- `ErrorStateDetails` — the `message` and `code` to show, the full `errorInfo`, the original `error` and `stackTrace`, and the `onRetry` callback.
 
-Messages are resolved first. See [Localized messages](#localized-messages).
+Messages are resolved before the builders receive them. See [Localized messages](#localized-messages).
 
 ### AsyncStateListener
 
-`AsyncStateListener` calls the listener of each state, for side effects:
+`AsyncStateListener` performs side effects when the notifier reaches a specific state.
 
 ```dart
 AsyncStateListener(
@@ -338,11 +335,11 @@ AsyncStateListener(
 );
 ```
 
-Every listener is optional: `onInitial`, `onLoading`, `onData`, `onError`, and `onEmpty`. Without `onEmpty`, `onData` receives empty data.
+Every listener is optional: `onInitial`, `onLoading`, `onData`, `onError`, and `onEmpty`. Without `onEmpty`, empty data is passed to `onData`.
 
 ### AsyncStateConsumer
 
-`AsyncStateConsumer` takes the builders and the listeners together:
+`AsyncStateConsumer` combines `AsyncStateListener` and `AsyncStateBuilder`, and accepts both their builders and their listeners.
 
 ```dart
 AsyncStateConsumer(
@@ -354,7 +351,7 @@ AsyncStateConsumer(
 
 ### AsyncStateView
 
-`AsyncStateView` builds an `AsyncState` you already have, and subscribes to nothing. Use it for an `AsyncState` that's part of a larger state:
+`AsyncStateView` builds an `AsyncState` value directly, without subscribing to a notifier. Use it for an `AsyncState` that is part of a larger state:
 
 ```dart
 StateBuilder(
@@ -374,11 +371,26 @@ StateBuilder(
 );
 ```
 
-`AsyncStateView` has no notifier of its own, so give it the `operations` that load its state, such as its task or an async notifier. The empty widget then reloads them, and so does the error widget when the error has no `onRetry` of its own. Expose a task as `AsyncOperations` to let the view reload it, but not publish states or dispose it: `AsyncOperations get resultsTask => _resultsTask;`.
+Because `AsyncStateView` has no notifier, pass it the `operations` that load its state, such as its task or an async notifier. The empty widget reloads them, and so does the error widget when the error has no `onRetry` of its own.
+
+To let a view reload a task without being able to publish states or dispose it, expose the task as `AsyncOperations`:
+
+```dart
+AsyncOperations get resultsTask => _resultsTask;
+```
 
 ### Combined async state widgets
 
-`.combine` async widgets show several notifiers as one:
+The `.combine` constructors combine the `AsyncState` of several notifiers and treat them as a single state. They are available on `AsyncStateBuilder`, `AsyncStateListener`, and `AsyncStateConsumer`.
+
+<p>
+  <img
+    src="https://github.com/user-attachments/assets/2cdc892c-190c-4c7d-b61f-2d181ee63b63"
+    width="630"
+    height="240"
+    alt="Combined Async State Widgets Demo"
+  />
+</p>
 
 ```dart
 AsyncStateBuilder.combine(
@@ -393,22 +405,24 @@ AsyncStateBuilder.combine(
 );
 ```
 
-The notifiers are taken in the order they're read, and combined with the priority of async_state's `combine`:
+#### Combined state priority
+
+The notifiers are taken in the order they are read, and combined with the following priority:
 
 **`AsyncError` → `AsyncInitial` → `AsyncLoading` → `AsyncData`**
 
-1. **Error**, when any notifier is in error. The first one supplies the details, and the retry callback retries every notifier in error.
-2. **Initial**, when any notifier is initial.
-3. **Loading**, when any notifier is loading. The first one supplies the message, and the progress is the average of the progress values given.
-4. **Data**, when every notifier has data. `dataBuilder` and `onData` receive the value the `source` callback returned, so `.data` is safe to read on each of its states.
+- **AsyncError:** Used when any notifier is in an error state. The first error provides the details, and its retry callback retries every notifier in error.
+- **AsyncInitial:** Used when there are no errors and at least one notifier is in its initial state.
+- **AsyncLoading:** Used when no higher-priority state exists and at least one notifier is loading. The first loading state provides the message, and the progress is the average of the available progress values.
+- **AsyncData:** Used only when every notifier has data. `dataBuilder` and `onData` receive the value returned by `source`, so reading `.data` on each of its states is safe.
 
-The widget reacts only when what it shows changes. For example, while two notifiers are loading, a new message from the second one changes nothing.
+The widget reacts only when the combined state changes. For example, while two notifiers are loading, a new loading message from the second one has no effect.
 
 #### Selecting and combining
 
-Every notifier read through `.watch` must hold an `AsyncState`, so its loading and errors are never missed. Otherwise, the widget throws on its first build.
+Every notifier read through `.watch` must hold an `AsyncState`, so that its loading and error states are never missed. Otherwise, the widget throws on its first build.
 
-To select part of the data, map it with `mapData`. The widget rebuilds only when that part changes:
+To observe part of the data, map it with `mapData`. The widget rebuilds only when that part changes:
 
 ```dart
 AsyncStateBuilder.combine(
@@ -417,7 +431,7 @@ AsyncStateBuilder.combine(
 );
 ```
 
-To combine an async notifier with other notifiers, such as a filter, read them all with `StateBuilder.combine`, and show the `AsyncState` with `AsyncStateView`:
+To combine an async notifier with other notifiers, such as a filter, read them with `StateBuilder.combine` and show the `AsyncState` with `AsyncStateView`:
 
 ```dart
 StateBuilder.combine(
@@ -434,11 +448,11 @@ StateBuilder.combine(
 );
 ```
 
-`AsyncStateView` checks the state it's given, so `dataBuilder` runs only once the products have data. To wait for several `AsyncState` values, such as one inside a larger state, combine them with async_state's `combine` first: `AsyncStateView(state: (userState, productsState).combine(), ...)`.
+`AsyncStateView` checks the state it receives, so `dataBuilder` runs only after the products have data. To wait for several `AsyncState` values, such as those inside a larger state, combine them first with the `combine` method of async_state: `AsyncStateView(state: (userState, productsState).combine(), ...)`.
 
 ### Empty data
 
-An empty `Iterable` or `Map` is empty data. When there is an empty builder, the widget's or the default one, it shows instead of `dataBuilder`. Likewise, `onEmpty` is called instead of `onData`:
+An empty `Iterable` or `Map` is treated as empty data. When an empty builder is available, either the widget's own or the default one, it is shown instead of `dataBuilder`. Likewise, `onEmpty` is called instead of `onData`.
 
 ```dart
 AsyncStateBuilder(
@@ -448,15 +462,15 @@ AsyncStateBuilder(
 );
 ```
 
-`onReload` rebuilds the notifier when it implements `AsyncOperations`, or `AsyncStateView.operations`. Otherwise, it's `null`, so the UI can hide its button.
+`onReload` rebuilds the notifier when it implements `AsyncOperations`, or the `operations` of an `AsyncStateView`. Otherwise, it is `null`, so the UI can hide its reload button.
 
-It rebuilds rather than refreshes: a refresh keeps the current data on screen, but here that data is the empty data, so the screen wouldn't change. A rebuild shows the loading state, then the new data, the empty widget again, or the error if it fails. A `refresh()` override doesn't run from the empty widget. Pull to refresh still calls `refresh()`.
+The empty widget rebuilds rather than refreshes. A refresh keeps the current data visible while loading, and here that data is empty, so the screen would not change. A rebuild shows the loading state, followed by the new data, the empty widget, or an error. For this reason, an override of `refresh()` does not run from the empty widget, while pull to refresh still calls `refresh()`.
 
-Set `handleEmpty` to `false` to send empty data to `dataBuilder` and `onData` instead of an empty widget. A `.combine` widget treats its data as empty when any of its notifiers has empty data, and reloads each of those notifiers.
+Set `handleEmpty` to `false` to pass empty data to `dataBuilder` and `onData`. A `.combine` widget treats its data as empty when any of its notifiers has empty data, and reloads each of those notifiers.
 
 #### Custom empty data
 
-When the data is a type of your own, such as a catalog that holds its products and filters, give `emptyWhen` to decide when it's empty:
+When the data is a type of your own, such as a catalog that holds its products and filters, use `emptyWhen` to decide when it is empty:
 
 ```dart
 AsyncStateBuilder(
@@ -469,21 +483,21 @@ AsyncStateBuilder(
 );
 ```
 
-It replaces the default rule, so it can also keep an empty list as data: `emptyWhen: (orders) => false`. `AsyncStateBuilder`, `AsyncStateListener`, `AsyncStateConsumer`, and `AsyncStateView` take it. A `.combine` widget keeps the default rule for each of its notifiers.
+`emptyWhen` replaces the default rule, so it can also keep an empty list as data: `emptyWhen: (orders) => false`. It is available on `AsyncStateBuilder`, `AsyncStateListener`, `AsyncStateConsumer`, and `AsyncStateView`. The `.combine` constructors keep the default rule for each notifier.
 
 ### Retry
 
-`ErrorStateDetails.onRetry` reloads the data:
+`ErrorStateDetails.onRetry` reloads the data, in this order of precedence:
 
-1. An error's own `onRetry` comes first. Errors published by async_state's tasks always carry one.
-2. Otherwise, it rebuilds the notifier when it implements `AsyncOperations`, such as a notifier that forwards them to its task.
-3. Otherwise, it's `null`, so the UI can hide its retry button.
+1. The error's own `onRetry`. Errors published by the tasks of async_state always provide one.
+2. Otherwise, a rebuild of the notifier when it implements `AsyncOperations`, such as a notifier that forwards them to its task.
+3. Otherwise, `null`, so the UI can hide its retry button.
 
-A `.combine` widget retries every notifier in error. `AsyncStateView` has no notifier, so it rebuilds its `operations` in step 2.
+A `.combine` widget retries every notifier in error. `AsyncStateView` has no notifier, so step 2 rebuilds its `operations`.
 
 ### Slivers
 
-Set `isSliver` when the widget sits in a `CustomScrollView`. The default builders receive it, and the built-in widgets fill the remaining space of the scroll view:
+Set `isSliver` to `true` when the widget is placed in a `CustomScrollView`. The default builders receive this value, and the built-in widgets fill the remaining space of the scroll view:
 
 ```dart
 CustomScrollView(
@@ -497,9 +511,11 @@ CustomScrollView(
 );
 ```
 
+---
+
 ## NestedStateListener
 
-`NestedStateListener` nests several listeners around one child, without the indentation of wrapping each one in the next. It accepts every listener of this package: `StateListener`, `AsyncStateListener`, and their `.combine` versions:
+`NestedStateListener` combines multiple state listeners under a single widget, without manually nesting them. It accepts every listener of this package, including the `.select` and `.combine` constructors.
 
 ```dart
 NestedStateListener(
@@ -528,11 +544,11 @@ The first listener in `listeners` is the outermost.
 
 ## AsyncStateWidgetDefaults
 
-Beyond setting the app's [default widgets](#default-widgets), `AsyncStateWidgetDefaults` can change them for part of the app, resolve the messages they show, and let your own widgets show them.
+In addition to configuring the app's [default widgets](#default-widgets), `AsyncStateWidgetDefaults` can override them for part of the app, resolve the messages they show, and make them available to your own widgets.
 
-### Overriding the defaults
+### Scoped overrides
 
-`AsyncStateWidgetDefaults.override` changes some defaults for a screen or a route, and keeps the others:
+Use `AsyncStateWidgetDefaults.override` to customize specific default widgets for a subtree, such as a screen or a route. Unspecified builders inherit their parent's configuration.
 
 ```dart
 AsyncStateWidgetDefaults.override(
@@ -544,7 +560,7 @@ AsyncStateWidgetDefaults.override(
 
 ### Localized messages
 
-Loading and error messages can be text or localization keys. `messageResolver` turns them into display text before any builder or listener receives them:
+Loading and error messages can be plain text or localization keys. `messageResolver` converts them into display text before any builder or listener receives them:
 
 ```dart
 AsyncStateWidgetDefaults(
@@ -553,13 +569,13 @@ AsyncStateWidgetDefaults(
 );
 ```
 
-A resolver returns `null` for a message it doesn't handle. The resolver of an override is tried first, then those of its ancestors. A message that no resolver handles is used as it is. The state itself is never changed.
+A resolver returns `null` for a message it does not handle. The resolver of an override is tried first, followed by those of its ancestors. A message that no resolver handles is used as it is, and the state itself is never changed.
 
-Builders and listeners receive resolved messages. To resolve a message elsewhere, use `context.resolveMessage(message)`.
+Builders and listeners always receive resolved messages. To resolve a message elsewhere, use `context.resolveMessage(message)`.
 
 ### Default widgets anywhere
 
-The `BuildContext` getters return the app's default builders, to show a default widget in a screen of your own:
+The `BuildContext` getters return the app's default builders, so your own screens can show a default widget:
 
 ```dart
 if (isSaving) {
@@ -587,3 +603,11 @@ fix bugs, add features, or improve the documentation.
 
 Please make sure your changes are tested and follow the existing project
 conventions.
+
+### Connect with Me
+
+Stay updated and reach out for collaborations!
+
+**Website:** [Ram Prasanth](https://ramprasanth.web.app/)
+
+[![Buy Me a Coffee](https://www.buymeacoffee.com/assets/img/guidelines/download-assets-sm-3.svg)](https://buymeacoffee.com/ramprasanth)
