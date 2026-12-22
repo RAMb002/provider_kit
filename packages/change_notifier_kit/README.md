@@ -95,7 +95,7 @@ final StateField<String> query = StateField<String>('');
 query.state = 'shoes';
 ```
 
-Create it with [`stateField`](#resources) to have it disposed with its owner.
+Dispose it when you no longer need it: `query.dispose()`. Created as a [resource](#resources), shown later, it's disposed for you.
 
 ### State widgets
 
@@ -326,17 +326,25 @@ Learn more in [mutations › Mutation](https://pub.dev/packages/mutations#mutati
 
 <!-- #endinclude -->
 
-In a notifier, create it with `mutation()`, so it's disposed with the notifier:
+Keep a mutation in a notifier, and dispose it with the notifier:
 
 ```dart
-class AuthNotifier extends ResourceNotifier {
-  late final Mutation<User> signIn = mutation();
+class AuthNotifier extends ChangeNotifier {
+  final Mutation<User> signIn = Mutation();
 
   Future<MutationResult<User>> signInWith(String email, String password) {
     return signIn.run(() => api.signIn(email, password));
   }
+
+  @override
+  void dispose() {
+    signIn.dispose();
+    super.dispose();
+  }
 }
 ```
+
+Created as a [resource](#resources), shown later, it's disposed for you.
 
 A mutation works with every state widget:
 
@@ -372,25 +380,35 @@ Learn more in [mutations › MutationGroup](https://pub.dev/packages/mutations#m
 
 <!-- #endinclude -->
 
-In a notifier, create it with `mutationGroup()`:
+Call the group with a key, and run the mutation it returns:
 
 ```dart
-late final MutationGroup<void> deleteTodo = mutationGroup();
+final MutationGroup<void> deleteTodo = MutationGroup();
 
 deleteTodo(todo.id).run(() => api.deleteTodo(todo.id));
 ```
 
+Dispose the group with its owner, like a mutation: `deleteTodo.dispose()`.
+
 ## Resources
 
-`NotifierResourcesMixin` creates resources that are disposed with their `ChangeNotifier`, so you never dispose them yourself. Declare them with `late final`:
+So far, each notifier disposed what it created. Resources are disposed with their owner instead, so you never dispose them yourself. `NotifierResourcesMixin` creates them in a `ChangeNotifier`. Declare them with `late final`:
 
 ```dart
 class SearchNotifier extends ChangeNotifier with NotifierResourcesMixin {
   late final StateField<String> query = stateField('');
   late final Mutation<void> save = mutation();
   late final MutationGroup<void> deletes = mutationGroup();
+  late final Debounce typing = debounce(
+    duration: const Duration(milliseconds: 500),
+  );
+  late final Throttle refreshes = throttle();
 }
 ```
+
+Every resource: `stateField()` · `mutation()` · `mutationGroup()` · `futureTask()` · `streamTask()` · `debounce()` · `throttle()`.
+
+`futureTask()` and `streamTask()` load an `AsyncState` that's part of a larger state. They start loading when they're created, so create them in the constructor rather than with `late final`, as in [One state with an async part](#one-state-with-an-async-part).
 
 `ResourceNotifier` is a `ChangeNotifier` with the mixin already applied. Use `StateResourcesMixin` for the `State` of a `StatefulWidget`:
 
