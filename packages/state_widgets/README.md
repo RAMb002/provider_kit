@@ -17,10 +17,10 @@
 ## 📚 Contents
 
 - [Getting started](#-getting-started)
-- [State widgets](#-state-widgets)
-- [Async state widgets](#-async-state-widgets)
-- [NestedStateListener](#-nestedstatelistener)
-- [AsyncStateWidgetDefaults](#-asyncstatewidgetdefaults)
+- [State widgets](#state-widgets)
+- [Async state widgets](#async-state-widgets)
+- [NestedStateListener](#nestedstatelistener)
+- [AsyncStateWidgetDefaults](#asyncstatewidgetdefaults)
 
 ---
 
@@ -50,6 +50,8 @@ The examples below use notifiers such as `counterNotifier`, which holds an `int`
 
 ## State widgets
 
+<!-- #region state-widgets -->
+
 These widgets work with any notifier:
 
 | Widget | Use it to |
@@ -57,8 +59,11 @@ These widgets work with any notifier:
 | [`StateBuilder`](#statebuilder) | Build from the state, and rebuild when it changes. |
 | [`StateListener`](#statelistener) | Run side effects, such as navigating, without rebuilding. |
 | [`StateConsumer`](#stateconsumer) | Build and run side effects together. |
+| [`.select`](#select-state-widgets) | Do the same with one part of the state. |
 | [`.multi`](#multi-state-widgets) | Do the same with several notifiers. |
 | [`WatchBuilder`](#watchbuilder) | Build from every notifier its builder reads with `.watch`. |
+
+<!-- #endregion -->
 
 ### StateBuilder
 
@@ -141,7 +146,18 @@ StateListener.select(
 
 ### Multi state widgets
 
-`StateBuilder`, `StateListener`, and `StateConsumer` each have a `.multi` version for several notifiers. Its `source` callback reads them through `.watch` and returns them together, for example as a record:
+`StateBuilder`, `StateListener`, and `StateConsumer` each have a `.multi` version for several notifiers.
+
+<p>
+  <img
+    src="https://github.com/user-attachments/assets/f67ebb34-9435-4c43-9ed1-6c2e93df631a"
+    width="338"
+    height="270"
+    alt="Multi State Widgets Demo"
+  />
+</p>
+
+The `source` callback reads the notifiers through `.watch`, and returns them together, for example as a record:
 
 ```dart
 StateBuilder.multi(
@@ -176,7 +192,20 @@ WatchBuilder(
 
 ## Async state widgets
 
-The async widgets take a notifier that holds an `AsyncState`, and show each of its states:
+<!-- #region async-state-widgets -->
+
+The async widgets take a notifier that holds an `AsyncState`, and show each of its states.
+
+<p>
+  <img
+    src="https://github.com/user-attachments/assets/0a8736e6-56c3-4c8d-9774-5a67a9954396"
+    width="325.5"
+    height="262.5"
+    alt="Async State Widgets Demo"
+  />
+</p>
+
+Each state has a builder and a listener:
 
 | State | Builder | Listener | App-wide default |
 | --- | --- | --- | :---: |
@@ -188,7 +217,11 @@ The async widgets take a notifier that holds an `AsyncState`, and show each of i
 
 Only `dataBuilder` is required. A state without a builder of its own shows the app's default widget.
 
+<!-- #endregion -->
+
 ### Default widgets
+
+<!-- #region default-widgets -->
 
 Most screens show the same loading indicator, error message, and empty view. Set them once with `AsyncStateWidgetDefaults`, above your app:
 
@@ -203,6 +236,8 @@ AsyncStateWidgetDefaults(
   child: const MyApp(),
 );
 ```
+
+<!-- #endregion -->
 
 Every builder is optional. `isSliver` is `true` when the async widget is a [sliver](#slivers). For every state but data, an async widget shows:
 
@@ -222,7 +257,7 @@ The built-in widgets are centered and use the app's theme:
 Their messages go through the `messageResolver`. Their own text, such as the button labels, is in English: to translate it, set your own builders.
 
 > [!TIP]
-> To change the defaults for one screen, translate their messages, or show them in a widget of your own, see [AsyncStateWidgetDefaults](#-asyncstatewidgetdefaults).
+> To change the defaults for one screen, translate their messages, or show them in a widget of your own, see [AsyncStateWidgetDefaults](#asyncstatewidgetdefaults).
 
 ### AsyncStateBuilder
 

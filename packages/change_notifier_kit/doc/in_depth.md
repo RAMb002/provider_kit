@@ -1,0 +1,173 @@
+# change_notifier_kit in depth
+
+The [README](../README.md) gets you started. This guide follows an async notifier through its life, from its first build to its last error, for when you need the exact behavior.
+
+- [Starting](#starting)
+- [Reloading](#reloading)
+- [Setting the state](#setting-the-state)
+- [Outdated work](#outdated-work)
+- [Error handling](#error-handling)
+- [Showing the previous data](#showing-the-previous-data)
+- [Reusable mixins](#reusable-mixins)
+- [Hooks and the observer](#hooks-and-the-observer)
+- [Custom notifiers](#custom-notifiers)
+
+## Starting
+
+A `FutureNotifier` or `StreamNotifier` starts in `AsyncLoading`, and runs its first build in a microtask, right after it's created.
+
+To show something before the first result, such as cached data, pass it as `initialState`. Data and a custom loading state stay on screen while the first build runs. To wait instead, set `startInitialBuild` to `false`: the notifier starts in `AsyncInitial`, and loads on the first `refresh()` or `rebuild()`. `loadingMessage` sets the message of every loading state the builds show.
+
+For setup that needs the finished notifier, override `onInitialize`. It runs once, right before the first build:
+
+```dart
+@override
+void onInitialize() {
+  super.onInitialize();
+  analytics.log('Products opened');
+}
+```
+
+A `StreamNotifier` cancels its previous subscription before each build. When its stream ends, the state stays as it is.
+
+## Reloading
+
+`refresh()` runs the build again with the same inputs, such as on pull to refresh. The current data stays on screen until the new result replaces it, and a refresh during a running build joins that build instead of starting another.
+
+`rebuild()` is for when an input of the build changed, such as a search query. It shows loading right away, and replaces the running build, whose result is then ignored.
+
+`invalidate()` stops the running build without starting another one. Its result is ignored, and the state stays as it is.
+
+`refresh()` and `rebuild()` return a future that completes with the latest build, and fails with its error, so you can await them:
+
+```dart
+RefreshIndicator(
+  onRefresh: productsNotifier.refresh,
+  child: ProductList(products),
+);
+```
+
+Every async notifier implements `AsyncOperations`, so code that only reloads it can depend on that interface.
+
+## Setting the state
+
+Inside the notifier, set the state with `state =`, or with a helper:
+
+- `setInitial()` and `setData(data)` set those states.
+- `setLoading()` sets a loading state, with `loadingMessage` unless you pass a `message`, and an optional `progress`.
+- `setError(error, stackTrace)` sets an error that retries with `refresh()`, and reports it to `onError` and the observer.
+
+While a build runs, a state it sets is applied only if the build is still current. Once a newer build replaces it, its states are ignored, so a slow response never overwrites a newer one.
+
+## Outdated work
+
+A build is outdated once `refresh()`, `rebuild()`, or `invalidate()` replaces it, or the notifier is disposed. Its result is ignored, but its request still runs to the end. To stop it, listen to `whenOutdated` inside `build`:
+
+```dart
+@override
+Future<List<Product>> build() async {
+  final CancelToken cancelToken = CancelToken();
+  whenOutdated.then((_) => cancelToken.cancel());
+  return repository.search(_query, cancelToken: cancelToken);
+}
+```
+
+Work outside `build`, such as loading the next page, can be outdated too. Capture a `token()` before it starts, and check it after each await:
+
+```dart
+Future<void> loadMore() async {
+  final AsyncTaskToken token = this.token();
+  final List<Product> next = await repository.fetchNextPage();
+  if (token.isOutdated) return;
+  setData([...data, ...next]);
+}
+```
+
+## Error handling
+
+When a build fails with nothing on screen yet, the notifier shows an `AsyncError` with a retry. When it already has data or an error, it keeps it, so a failed refresh doesn't take the data away.
+
+Either way, the failure is reported. The observer receives every failure, including those that kept the data. The `onError` hook runs only for failures that became the error state, and for `setError`, so you can react to what the user sees:
+
+```dart
+@override
+void onError(Object error, StackTrace stackTrace) {
+  super.onError(error, stackTrace);
+  analytics.logError(error);
+}
+```
+
+An `AsyncError` you set yourself with `state =` reaches neither, since it isn't a failure of the notifier.
+
+## Showing the previous data
+
+`rebuild()` shows loading, which clears the screen while a new search runs. To keep showing the previous results instead, add `ExAsyncStateCacheMixin`. It remembers the last state of each kind the notifier left:
+
+```dart
+class SearchNotifier extends FutureNotifier<List<Product>>
+    with ExAsyncStateCacheMixin<List<Product>> {
+  // ...
+}
+```
+
+Then show the remembered data while loading:
+
+```dart
+AsyncStateBuilder(
+  source: searchNotifier,
+  loadingBuilder: (context, details) {
+    final List<Product>? previous = searchNotifier.exDataStateObject;
+    return previous == null
+        ? const Center(child: CircularProgressIndicator())
+        : ProductList(previous, isUpdating: true);
+  },
+  dataBuilder: (context, products, child) => ProductList(products),
+);
+```
+
+`exInitialState`, `exLoadingState`, `exDataState`, and `exErrorState` hold the last state of each kind. `clearCache()` forgets them, and so does disposal.
+
+## Reusable mixins
+
+`AsyncNotifier` is the shared base of `FutureNotifier` and `StreamNotifier`, so a mixin on it works with both. For example, to refresh a failed notifier when the device is back online:
+
+```dart
+mixin RefreshWhenOnline<T> on AsyncNotifier<T> {
+  StreamSubscription<bool>? _subscription;
+
+  @override
+  void onInitialize() {
+    super.onInitialize();
+    _subscription = connectivity.onlineChanges.listen((isOnline) {
+      if (isOnline && state.isError) refresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+}
+
+class ProductsNotifier extends FutureNotifier<List<Product>>
+    with RefreshWhenOnline<List<Product>> {
+  // ...
+}
+```
+
+Always call `super`. For the same feature on a task, write the mixin on `AsyncTask`. Learn more in [async_state › Lifecycle mixins](https://pub.dev/packages/async_state#lifecycle-mixins).
+
+## Hooks and the observer
+
+Every notifier can override two hooks: `onChange`, which runs before its state changes, and `onError`. The observer you set with `ChangeNotifierKit.configure` receives the same events from every notifier and mutation, plus their creation and disposal.
+
+An exception thrown by a hook or the observer is reported to `FlutterError.onError`. It never stops the state update.
+
+## Custom notifiers
+
+To build a notifier of your own with the same hooks and observer reporting, extend `NotifierBase` from the base library:
+
+```dart
+import 'package:change_notifier_kit/change_notifier_kit_base.dart';
+```

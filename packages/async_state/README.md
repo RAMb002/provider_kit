@@ -60,6 +60,8 @@ Runnable examples for every feature are in the [example](example/) folder.
 
 ## AsyncState
 
+<!-- #region async-state -->
+
 `AsyncState<T>` represents the different states of asynchronous data:
 
 - `AsyncInitial` — no work has been requested yet.
@@ -68,6 +70,8 @@ Runnable examples for every feature are in the [example](example/) folder.
 - `AsyncError` — the latest failure, with the original `error`, its `stackTrace`, user-facing `errorInfo`, and an optional `onRetry` callback.
 
 States are immutable and compare by value. `AsyncState<T>` also provides `data` and `dataOrNull` getters, and `isInitial`, `isLoading`, `isData`, and `isError` checks.
+
+<!-- #endregion -->
 
 ### Handling AsyncState
 

@@ -1,6 +1,6 @@
 # mutations
 
-**mutations** is a pure Dart package for operations that change data, such as signing in, submitting a form, or deleting an item. A `Mutation` runs your operation, publishes its idle, loading, success, and error states, and returns the outcome of each execution. Mutations are `StateSource`s from `state_core`, so they work with any state holder: a plain Dart class, a Flutter `ChangeNotifier`, or any state-management package.
+**mutations** is a pure Dart package for operations that change data, such as signing in, submitting a form, or deleting an item. A `Mutation` runs your operation, publishes its idle, loading, success, and error states, and returns the outcome of each execution. Mutations are `StateSource`s, so they work with any state holder: a plain Dart class, a Flutter `ChangeNotifier`, or any state-management package.
 
 ## Features
 
@@ -51,6 +51,8 @@ Runnable examples for every feature are in the [example](example/) folder.
 
 ## Mutation
 
+<!-- #region mutation -->
+
 `Mutation<T>` manages the state of asynchronous operations such as signing in, submitting forms, or updating data. It exposes idle, loading, success, and error states so the UI can react to each operation.
 
 <p>
@@ -73,6 +75,8 @@ Its state is a `MutationState<T>`:
 Idle → Loading
            └──→ Error
 ```
+
+<!-- #endregion -->
 
 Create a mutation once, in the class that owns the operation, and call `run()` each time the operation is performed:
 
@@ -243,6 +247,8 @@ Both ignore the outcome of active executions that haven't completed, and of queu
 
 ## MutationGroup
 
+<!-- #region mutation-group -->
+
 `MutationGroup<T>` keeps an independent `Mutation` for each key. Use it when the same operation runs for many items, such as a delete button on every todo, so that deleting one todo doesn't show every button as loading.
 
 <p>
@@ -252,6 +258,8 @@ Both ignore the outcome of active executions that haven't completed, and of queu
     alt="MutationGroup demo"
   />
 </p>
+
+<!-- #endregion -->
 
 Call the group with a key, and run the mutation it returns:
 

@@ -42,6 +42,8 @@ When changing or adding public APIs, please update the relevant documentation an
 
 Documentation and examples should remain consistent with the current API.
 
+Some README sections are shared: a package marks them with `<!-- #region name -->`, and the kit READMEs reuse them with `<!-- #include package:name -->`. After changing a shared section, run `dart run tool/sync_readmes.dart` to update every copy. `dart run tool/sync_readmes.dart --check` fails when a copy is out of date.
+
 ## Tests
 
 ProviderKit aims to maintain **100% test coverage**.

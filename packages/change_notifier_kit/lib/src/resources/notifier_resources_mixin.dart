@@ -250,7 +250,7 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   }
 
   /// {@template change_notifier_kit.resources_mixin.debounce_run_usage}
-  /// Runs [operation] using a shared [Debounce] managed by this mixin..
+  /// Runs [operation] using a shared [Debounce] managed by this mixin.
   ///
   /// Use this for simple debounce operations when you do not need direct
   /// access to a [Debounce] instance.
@@ -304,7 +304,7 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   }
 
   /// {@template change_notifier_kit.resources_mixin.throttle_run_usage}
-  /// Runs [operation] using a shared [Throttle] managed by this mixin..
+  /// Runs [operation] using a shared [Throttle] managed by this mixin.
   ///
   /// Use this for simple throttle operations when you do not need direct
   /// access to a [Throttle] instance.
