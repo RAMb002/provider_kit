@@ -1,0 +1,80 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers.dart';
+
+void main() {
+  configureForTests();
+
+  testWidgets('the cart summary follows the items', (tester) async {
+    await startApp(tester);
+    await openExample(tester, 'Cart');
+
+    await tester.tap(find.byTooltip('Add Studio Headphones'));
+    await tester.tap(find.byTooltip('Add Studio Headphones'));
+    await tester.tap(find.byTooltip('Add Desk Lamp'));
+    await tester.pump();
+    expect(find.text('3 items'), findsOneWidget);
+    expect(find.text(r'$126.00'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Remove Studio Headphones'));
+    await tester.pump();
+    expect(find.text('2 items'), findsOneWidget);
+    expect(find.text(r'$114.00'), findsOneWidget);
+
+    await tester.tap(find.text('Checkout'));
+    await tester.pump();
+    expect(find.text(r'Order placed for $114.00.'), findsOneWidget);
+    expect(find.text('0 items'), findsOneWidget);
+  });
+
+  testWidgets('pages without network conditions have no Simulate menu', (
+    tester,
+  ) async {
+    await startApp(tester);
+    expect(find.byTooltip('Simulate'), findsNothing);
+
+    await openExample(tester, 'Cart');
+    expect(find.byTooltip('Simulate'), findsNothing);
+  });
+
+  testWidgets('the delivery option changes the total', (tester) async {
+    await startApp(tester);
+    await openExample(tester, 'Delivery options');
+    expect(find.text(r'$84.50'), findsNWidgets(2));
+
+    await tester.tap(find.text('Express'));
+    await tester.pump();
+
+    expect(find.text(r'$94.49'), findsOneWidget);
+  });
+
+  testWidgets('the Simulate menu offers only what the page needs', (
+    tester,
+  ) async {
+    await startApp(tester);
+    await openExample(tester, 'Write a review');
+
+    await tester.tap(find.byTooltip('Simulate'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fail next request'), findsOneWidget);
+    expect(find.text('Slow network'), findsOneWidget);
+    expect(find.text('Offline'), findsNothing);
+    expect(find.text('Return no results'), findsNothing);
+  });
+
+  testWidgets('a condition set on one page never reaches another', (
+    tester,
+  ) async {
+    await startApp(tester);
+    await openExample(tester, 'Top picks');
+    await simulate(tester, 'Offline');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await openExample(tester, 'Catalog');
+    await finishRequest(tester);
+
+    expect(findProduct('Studio Headphones'), findsOneWidget);
+  });
+}
