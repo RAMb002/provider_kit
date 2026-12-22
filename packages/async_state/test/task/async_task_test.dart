@@ -1569,6 +1569,12 @@ final class _FakeTask<T> implements AsyncTask<T> {
   bool isDisposed = false;
 
   @override
+  AsyncState<T> get state => AsyncInitial<T>();
+
+  @override
+  void onInitialize() {}
+
+  @override
   Future<void> refresh() async => refreshCount++;
 
   @override

@@ -14,7 +14,7 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   }) {
     _buildManager.bindOperationInvalidator(_tokenGuard.invalidate);
 
-    if (startInitialBuild) scheduleMicrotask(_activate);
+    scheduleMicrotask(() => _initialize(startInitialBuild));
   }
 
   final AsyncState<T> Function() _getState;
@@ -34,6 +34,14 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
 
   @override
   bool get isDisposed => _isDisposed;
+
+  @override
+  AsyncState<T> get state => _getState();
+
+  @override
+  @protected
+  @mustCallSuper
+  void onInitialize() {}
 
   @override
   @mustCallSuper
@@ -112,11 +120,21 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
     _releaseBuildResources();
   }
 
-  /// Starts the initial build unless the task was disposed first.
-  void _activate() {
+  /// Calls [onInitialize], then starts the initial build when
+  /// [startInitialBuild] is `true`, unless the task was disposed first.
+  ///
+  /// The initial build starts even when [onInitialize] throws, and the error
+  /// is left uncaught.
+  void _initialize(bool startInitialBuild) {
     if (_isDisposed) return;
 
-    _buildManager.startInitial(_execute).ignore();
+    try {
+      onInitialize();
+    } finally {
+      if (startInitialBuild && !_isDisposed) {
+        _buildManager.startInitial(_execute).ignore();
+      }
+    }
   }
 
   /// Implements the lifecycle specific to a Future- or Stream-based task.

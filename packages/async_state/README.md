@@ -34,6 +34,7 @@
   - [Outdated work](#outdated-work)
   - [Publishing states](#publishing-states)
   - [Reusable tasks](#reusable-tasks)
+  - [Lifecycle mixins](#lifecycle-mixins)
   - [Error handling](#error-handling)
   - [Disposal](#disposal)
 - [AsyncTask](#asynctask)
@@ -380,6 +381,34 @@ Future<void> refresh() {
   return super.refresh();
 }
 ```
+
+### Lifecycle mixins
+
+To add a feature to any task, write a mixin on `AsyncTask`. `onInitialize()` runs once, right before the first build, and `dispose()` runs when the task is disposed. `state` reads the owner's state:
+
+```dart
+mixin RefreshWhenOnline<T> on AsyncTask<T> {
+  StreamSubscription<bool>? _subscription;
+
+  @override
+  void onInitialize() {
+    super.onInitialize();
+    _subscription = connectivity.onlineChanges.listen((isOnline) {
+      if (isOnline && state.isError) refresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+}
+
+class OnlineFutureTask<T> = FutureTask<T> with RefreshWhenOnline<T>;
+```
+
+Always call `super`. A task disposed before its first microtask never runs `onInitialize()`, so `dispose()` must also work without it.
 
 ### Error handling
 

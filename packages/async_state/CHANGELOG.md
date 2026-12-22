@@ -10,6 +10,9 @@
   request, once the build becomes outdated.
 - Add `AsyncTask.token` and `AsyncTaskToken` to detect outdated work outside
   `build`.
+- Add `AsyncTask.onInitialize`, which runs once before the first build, and
+  `AsyncTask.state`, which reads the owner's state, for lifecycle mixins on
+  tasks.
 - Add `combine` and `combineInto` to combine a record of two to ten
   `AsyncState`s, or a list of them, into one.
 - Add `AsyncOperations`, the `refresh`, `rebuild`, and `invalidate`

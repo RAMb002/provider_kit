@@ -122,6 +122,32 @@ part 'stream_task.dart';
 /// only when the field is first read.
 ///
 /// Call [dispose] when the owner is disposed.
+///
+/// To attach behavior to a task, such as refreshing it when the device is
+/// back online, write a mixin on [AsyncTask] that sets it up in
+/// [onInitialize] and undoes it in [dispose]:
+///
+/// ```dart
+/// mixin RefreshWhenOnline<T> on AsyncTask<T> {
+///   StreamSubscription<bool>? _subscription;
+///
+///   @override
+///   void onInitialize() {
+///     super.onInitialize();
+///     _subscription = connectivity.onlineChanges.listen((isOnline) {
+///       if (isOnline && state.isError) refresh();
+///     });
+///   }
+///
+///   @override
+///   void dispose() {
+///     _subscription?.cancel();
+///     super.dispose();
+///   }
+/// }
+///
+/// class OnlineFutureTask<T> = FutureTask<T> with RefreshWhenOnline<T>;
+/// ```
 /// {@endtemplate}
 ///
 /// {@template async_state.async_task.state_handling}
@@ -234,6 +260,28 @@ part 'stream_task.dart';
 abstract interface class AsyncTask<T> implements AsyncOperations {
   /// Whether [dispose] has been called.
   bool get isDisposed;
+
+  /// The owner's current state, read through `getState`.
+  ///
+  /// The task isn't observable: to follow the state, listen to the owner.
+  AsyncState<T> get state;
+
+  /// Called once, in a microtask after construction, right before the
+  /// initial build starts.
+  ///
+  /// Override it in a subclass or a mixin for setup that needs the finished
+  /// task, such as registering it with a service, and undo that setup in
+  /// [dispose]. Always call `super.onInitialize()`.
+  ///
+  /// It runs even when `startInitialBuild` is `false`. It doesn't run when
+  /// the task is disposed first, so [dispose] must also work when it never
+  /// ran.
+  ///
+  /// An error it throws isn't caught: it's reported as an uncaught error,
+  /// and the initial build still starts.
+  @protected
+  @mustCallSuper
+  void onInitialize();
 
   /// Refreshes data using the current inputs.
   ///
