@@ -32,6 +32,25 @@ class _ProductsNotifier extends StateNotifier<_ProductsState>
   }
 }
 
+/// Records the lifecycle calls of the task it's mixed into.
+mixin _RecordsLifecycle<T> on AsyncTask<T> {
+  final List<String> calls = [];
+
+  @override
+  void onInitialize() {
+    super.onInitialize();
+    calls.add('initialize');
+  }
+
+  @override
+  void dispose() {
+    calls.add('dispose');
+    super.dispose();
+  }
+}
+
+class _RecordingFutureTask<T> = FutureTask<T> with _RecordsLifecycle<T>;
+
 /// A notifier that holds an async state in a plain field.
 class _Host extends ChangeNotifier with NotifierResourcesMixin {
   AsyncState<int> value = const AsyncInitial();
@@ -60,6 +79,7 @@ class _TaskWidgetState extends State<_TaskWidget>
 
   late final StreamTask<int> countTask;
   late final FutureTask<String> labelTask;
+  late final _RecordingFutureTask<int> ownedTask;
 
   @override
   void initState() {
@@ -74,6 +94,12 @@ class _TaskWidgetState extends State<_TaskWidget>
       getState: () => _label,
       setState: (next) => setState(() => _label = next),
     );
+    ownedTask = _RecordingFutureTask<int>(
+      build: () async => 1,
+      getState: () => const AsyncInitial(),
+      setState: (_) {},
+      startInitialBuild: false,
+    ).disposeWith(this);
   }
 
   @override
@@ -172,6 +198,30 @@ void main() {
       expect(events.hasListener, isFalse);
     });
 
+    test(
+      'disposeWith returns the task and disposes it with the notifier',
+      () async {
+        final _Host host = _Host();
+        final _RecordingFutureTask<int> task = _RecordingFutureTask<int>(
+          build: () async => 1,
+          getState: () => host.value,
+          setState: host.write,
+        );
+
+        expect(task.disposeWith(host), same(task));
+
+        await pumpEventQueue();
+
+        expect(task.calls, ['initialize']);
+        expect(host.value, const AsyncData<int>(1));
+
+        host.dispose();
+
+        expect(task.isDisposed, isTrue);
+        expect(task.calls, ['initialize', 'dispose']);
+      },
+    );
+
     test('rejects tasks after disposal, and never builds them', () async {
       final _Host host = _Host();
       host.dispose();
@@ -196,6 +246,13 @@ void main() {
         ),
         throwsStateError,
       );
+      final _RecordingFutureTask<int> owned = _RecordingFutureTask<int>(
+        build: () async => builds++,
+        getState: () => host.value,
+        setState: host.write,
+      );
+      expect(() => owned.disposeWith(host), throwsStateError);
+      expect(owned.isDisposed, isTrue);
       await pumpEventQueue();
 
       expect(builds, 0);
@@ -235,6 +292,7 @@ void main() {
 
       expect(state.countTask.isDisposed, isTrue);
       expect(state.labelTask.isDisposed, isTrue);
+      expect(state.ownedTask.calls, ['initialize', 'dispose']);
       expect(events.hasListener, isFalse);
     });
 
@@ -262,6 +320,14 @@ void main() {
           getState: () => const AsyncInitial(),
           setState: (_) {},
         ),
+        throwsStateError,
+      );
+      expect(
+        () => _RecordingFutureTask<int>(
+          build: () async => 1,
+          getState: () => const AsyncInitial(),
+          setState: (_) {},
+        ).disposeWith(state),
         throwsStateError,
       );
     });

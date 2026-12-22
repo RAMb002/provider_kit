@@ -64,9 +64,7 @@ abstract class AsyncNotifier<T> extends AsyncStateNotifier<T>
                  ? AsyncLoading<T>(loadingMessage)
                  : AsyncInitial<T>()),
        ) {
-    // Scheduled before the task schedules its initial build, so that
-    // onInitialize runs first.
-    scheduleMicrotask(_initialize);
+    // The task calls onInitialize right before its initial build.
     _task = _createTask(startInitialBuild);
   }
 
@@ -186,10 +184,6 @@ abstract class AsyncNotifier<T> extends AsyncStateNotifier<T>
     _task.dispose();
     _taskError = null;
     super.dispose();
-  }
-
-  void _initialize() {
-    if (mounted) onInitialize();
   }
 
   void _retry() => refresh().ignore();

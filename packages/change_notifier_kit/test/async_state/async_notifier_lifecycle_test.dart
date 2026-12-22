@@ -8,7 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers/test_async_notifiers.dart';
 
 class _OrderedNotifier extends FutureNotifier<int> {
-  _OrderedNotifier(this.log, {this.failToInitialize = false}) {
+  _OrderedNotifier(
+    this.log, {
+    this.failToInitialize = false,
+    super.startInitialBuild,
+  }) {
     log.add('constructor body');
   }
 
@@ -156,6 +160,20 @@ void main() {
         expect(log, <String>['constructor body', 'onInitialize', 'build']);
       },
     );
+
+    test('runs without an initial build', () async {
+      final List<String> log = <String>[];
+      final _OrderedNotifier notifier = _OrderedNotifier(
+        log,
+        startInitialBuild: false,
+      );
+      addTearDown(notifier.dispose);
+
+      await pumpEventQueue();
+
+      expect(log, <String>['constructor body', 'onInitialize']);
+      expect(notifier.state, const AsyncInitial<int>());
+    });
 
     test('does not run after disposal', () async {
       final List<String> log = <String>[];

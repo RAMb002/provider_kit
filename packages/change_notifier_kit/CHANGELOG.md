@@ -20,6 +20,9 @@
   `futureTask`, `streamTask`, `debounce`, and `throttle` create resources
   that are disposed with their owner. `futureTask` and `streamTask` load
   one part of a larger state.
+- Add `disposeWith`, which disposes a task, a `ChangeNotifier`, a
+  `StreamSubscription`, or a `Timer` with a `ResourceScope`: a notifier
+  with `NotifierResourcesMixin` or a `State` with `StateResourcesMixin`.
 - Add `ChangeNotifierKit.configure`, which sets the `StateObserver`, the
   error mapping, and the default mutation concurrency for every notifier,
   async state, and mutation, and `DebugNotifierObserver`.

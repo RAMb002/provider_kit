@@ -29,6 +29,7 @@
   - [Showing the previous data](#showing-the-previous-data)
 - [Resources](#resources)
   - [One state with an async part](#one-state-with-an-async-part)
+- [Recipes](#recipes)
 - [Configuration](#configuration)
 - [Observing notifiers](#observing-notifiers)
 - [Custom notifiers](#custom-notifiers)
@@ -307,6 +308,17 @@ class SearchNotifier extends ChangeNotifier with NotifierResourcesMixin {
 
 `debounceRun` and `throttleRun` use a shared debouncer and throttler, for when you don't need your own.
 
+To dispose something you create yourself with its owner, call `disposeWith(this)` on it. It works on tasks, such as a `FutureTask` with [lifecycle mixins](https://pub.dev/packages/async_state#lifecycle-mixins), on every `ChangeNotifier`, including Flutter's controllers, and on stream subscriptions and timers:
+
+```dart
+class SearchPageState extends State<SearchPage>
+    with StateResourcesMixin<SearchPage> {
+  late final TextEditingController query =
+      TextEditingController().disposeWith(this);
+  late final ScrollController scroll = ScrollController().disposeWith(this);
+}
+```
+
 - `ResourceNotifier` is a `ChangeNotifier` with the mixin already applied.
 - `StateResourcesMixin` does the same for a `State` of a `StatefulWidget`, and disposes the resources with it.
 
@@ -350,26 +362,35 @@ class ProductsNotifier extends StateNotifier<ProductsState>
 
 The task takes the same options as the `FutureTask` and `StreamTask` constructors, and is disposed with the notifier. It starts its first build when it's created, so create it in the constructor, or in `initState` with `StateResourcesMixin`, rather than in a `late final` initializer, which runs only on first use.
 
-Build the state with `StateBuilder`, and its async part with `AsyncStateView`:
+Show the async part with `AsyncStateView`. Parts that only need one field can select it with `StateBuilder.select`, so the filter bar doesn't rebuild while the products load:
 
 ```dart
-StateBuilder(
-  source: productsNotifier,
-  builder: (context, state, child) => Column(
-    children: [
-      FilterBar(filters: state.filters, onChanged: productsNotifier.setFilters),
-      Expanded(
-        child: AsyncStateView(
+Column(
+  children: [
+    StateBuilder.select(
+      source: productsNotifier,
+      selector: (state) => state.filters,
+      builder: (context, filters, child) =>
+          FilterBar(filters: filters, onChanged: productsNotifier.setFilters),
+    ),
+    Expanded(
+      child: StateBuilder(
+        source: productsNotifier,
+        builder: (context, state, child) => AsyncStateView(
           state: state.products,
           onRefresh: productsNotifier.refresh,
           dataBuilder: (context, products, child) =>
               ProductList(filterProducts(products, state.filters)),
         ),
       ),
-    ],
-  ),
+    ),
+  ],
 );
 ```
+
+## Recipes
+
+Patterns for common screens, such as pagination and optimistic updates, are in [Recipes](doc/recipes.md).
 
 ## Configuration
 

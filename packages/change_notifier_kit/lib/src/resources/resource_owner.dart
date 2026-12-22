@@ -20,7 +20,7 @@ final class ResourceOwner {
       onDispose(resource);
 
       throw StateError(
-        'Cannot create a ChangeNotifierKit resource after its owner has '
+        'Cannot add a resource to a ChangeNotifierKit owner after it has '
         'been disposed.',
       );
     }

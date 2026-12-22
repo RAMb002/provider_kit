@@ -1,5 +1,6 @@
 import 'package:async_state/async_state.dart';
 import 'package:change_notifier_kit/src/resources/resource_owner.dart';
+import 'package:change_notifier_kit/src/resources/resource_scope.dart';
 import 'package:change_notifier_kit/src/state/state_field.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mutations/mutations.dart';
@@ -25,6 +26,8 @@ import 'package:rate_kit/rate_kit.dart';
 /// - [Debounce]
 /// - [Throttle]
 ///
+/// To dispose a resource you create yourself, such as your own [AsyncTask]
+/// or a `TextEditingController`, call `disposeWith(this)` on it.
 /// For [Debounce] and [Throttle], use [debounce] and [throttle] when you need
 /// a dedicated resource, or [debounceRun] and [throttleRun] for simpler usage
 /// with an internally managed shared resource.
@@ -71,8 +74,17 @@ import 'package:rate_kit/rate_kit.dart';
 ///   child: const SearchPage(),
 /// );
 /// ```
-mixin NotifierResourcesMixin on ChangeNotifier {
+mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   final ResourceOwner _resourceOwner = ResourceOwner();
+
+  /// Disposes [dispose]'s resource with this notifier.
+  ///
+  /// Used by `disposeWith`; call `disposeWith` instead.
+  @internal
+  @override
+  void ownResource(VoidCallback dispose) {
+    _resourceOwner.own(dispose, onDispose: (callback) => callback());
+  }
 
   late final Debounce _defaultDebounce = debounce();
   late final Throttle _defaultThrottle = throttle();

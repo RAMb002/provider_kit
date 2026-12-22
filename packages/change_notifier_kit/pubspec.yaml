@@ -1,6 +1,7 @@
 name: change_notifier_kit
 description: A Flutter toolkit built on ChangeNotifier, providing reusable notifiers, async state handling, mutations, caching, resource management, and state widgets.
 version: 0.1.0
+repository: https://github.com/RAMb002/provider_kit/tree/main/packages/change_notifier_kit
 
 topics:
   - flutter

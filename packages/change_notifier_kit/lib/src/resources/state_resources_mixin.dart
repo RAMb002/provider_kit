@@ -1,6 +1,8 @@
 import 'package:async_state/async_state.dart';
 import 'package:change_notifier_kit/src/resources/resource_owner.dart';
+import 'package:change_notifier_kit/src/resources/resource_scope.dart';
 import 'package:change_notifier_kit/src/state/state_field.dart';
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/widgets.dart';
 import 'package:mutations/mutations.dart';
 import 'package:rate_kit/rate_kit.dart';
@@ -30,8 +32,18 @@ import 'package:rate_kit/rate_kit.dart';
 ///
 /// When the [State] is disposed, all resources owned by this mixin are
 /// disposed automatically as part of the state's lifecycle.
-mixin StateResourcesMixin<T extends StatefulWidget> on State<T> {
+mixin StateResourcesMixin<T extends StatefulWidget> on State<T>
+    implements ResourceScope {
   final ResourceOwner _resourceOwner = ResourceOwner();
+
+  /// Disposes [dispose]'s resource with this state.
+  ///
+  /// Used by `disposeWith`; call `disposeWith` instead.
+  @internal
+  @override
+  void ownResource(VoidCallback dispose) {
+    _resourceOwner.own(dispose, onDispose: (callback) => callback());
+  }
 
   late final Debounce _defaultDebounce = debounce();
   late final Throttle _defaultThrottle = throttle();
