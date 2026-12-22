@@ -64,20 +64,20 @@ Widget builtInErrorWidget(
   );
 }
 
-/// Shows that there's no data, with a refresh button when the source can be
-/// refreshed.
+/// Shows that there's no data, with a reload button when the source can be
+/// reloaded.
 @internal
 Widget builtInEmptyWidget(
   BuildContext context,
-  VoidCallback? onRefresh,
+  VoidCallback? onReload,
   bool isSliver,
 ) {
   return _centered(
     _StateMessage(
       icon: Icons.inbox_outlined,
       text: 'No data found',
-      actionLabel: 'Refresh',
-      onAction: onRefresh,
+      actionLabel: 'Reload',
+      onAction: onReload,
     ),
     isSliver: isSliver,
   );

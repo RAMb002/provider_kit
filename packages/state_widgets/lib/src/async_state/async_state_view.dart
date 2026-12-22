@@ -27,13 +27,14 @@ import 'package:state_widgets/src/async_state/internal/async_state_presenter.dar
 /// Only [dataBuilder] is required. The other states use the builders given
 /// here, or else the app's [AsyncStateWidgetDefaults].
 ///
-/// Give [onRefresh] to reload the state from the empty widget, and from the
-/// error widget when the error has no `onRetry` of its own:
+/// Give the [operations] that load the state, such as its task, to reload
+/// it from the empty widget, and from the error widget when the error has no
+/// `onRetry` of its own:
 ///
 /// ```dart
 /// AsyncStateView(
 ///   state: state.products,
-///   onRefresh: productsNotifier.refresh,
+///   operations: productsTask,
 ///   dataBuilder: (context, products, child) => ProductList(products),
 /// );
 /// ```
@@ -48,7 +49,7 @@ class AsyncStateView<T> extends StatelessWidget {
     this.loadingBuilder,
     this.errorBuilder,
     this.emptyBuilder,
-    this.onRefresh,
+    this.operations,
     this.emptyWhen,
     this.handleEmpty = true,
     this.isSliver = false,
@@ -65,12 +66,12 @@ class AsyncStateView<T> extends StatelessWidget {
   /// The state to show.
   final AsyncState<T> state;
 
-  /// Reloads the state.
+  /// The operations that load [state], such as its task or async notifier.
   ///
-  /// The empty widget receives it as its refresh callback, and the error
-  /// widget as its retry callback when the error has no `onRetry` of its
-  /// own. Without it, they receive `null`.
-  final VoidCallback? onRefresh;
+  /// The empty widget receives a callback that rebuilds them, showing the
+  /// loading state, and so does the error widget when the error has no
+  /// `onRetry` of its own. Without them, the callbacks are `null`.
+  final AsyncOperations? operations;
 
   /// {@template state_widgets.async_state.empty_when}
   /// Decides whether the data counts as empty.
@@ -125,9 +126,9 @@ class AsyncStateView<T> extends StatelessWidget {
   /// Builds the widget for empty data: an empty [Iterable] or [Map], or what
   /// `emptyWhen` decides.
   ///
-  /// Receives a refresh callback: one that refreshes the source when it
-  /// implements [AsyncOperations], or [AsyncStateView.onRefresh]. It's
-  /// `null` when there's neither. Without it, the widget uses
+  /// Receives a reload callback, which rebuilds the source, or
+  /// [AsyncStateView.operations], when it implements [AsyncOperations]. It's
+  /// `null` when nothing can be reloaded. Without it, the widget uses
   /// [AsyncStateWidgetDefaults.emptyBuilder], or else a built-in "No data
   /// found" message.
   /// {@endtemplate}
@@ -174,7 +175,7 @@ class AsyncStateView<T> extends StatelessWidget {
       context,
       AsyncStatePresentation.single(
         state,
-        onRefresh: onRefresh,
+        onReload: reloadCallback(operations),
         emptyWhen: emptyWhen,
       ),
       child,
@@ -213,7 +214,13 @@ class AsyncStateView<T> extends StatelessWidget {
           emptyBuilder,
         ),
       )
-      ..add(ObjectFlagProperty<VoidCallback?>.has('onRefresh', onRefresh))
+      ..add(
+        DiagnosticsProperty<AsyncOperations?>(
+          'operations',
+          operations,
+          defaultValue: null,
+        ),
+      )
       ..add(ObjectFlagProperty<EmptyWhen<T>?>.has('emptyWhen', emptyWhen))
       ..add(
         DiagnosticsProperty<bool>(

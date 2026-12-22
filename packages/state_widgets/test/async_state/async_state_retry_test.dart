@@ -143,7 +143,7 @@ void main() {
         });
 
         if (variant.hasSource) {
-          testWidgets('refreshes a source that implements AsyncOperations '
+          testWidgets('rebuilds a source that implements AsyncOperations '
               'when the error has no onRetry', (tester) async {
             int loads = 0;
             final TaskSource<_Items> source = TaskSource(
@@ -165,10 +165,11 @@ void main() {
             expect(source.state.dataOrNull, ['data2']);
           });
 
-          testWidgets('prefers the onRetry of AsyncError over refreshing the '
+          testWidgets('prefers the onRetry of AsyncError over rebuilding the '
               'source', (tester) async {
-            final RefreshableAsyncSource<_Items> source =
-                RefreshableAsyncSource(const AsyncData(['data']));
+            final ReloadableAsyncSource<_Items> source = ReloadableAsyncSource(
+              const AsyncData(['data']),
+            );
             int retries = 0;
 
             final VoidCallback? onRetry = await _pumpError(
@@ -181,14 +182,15 @@ void main() {
             onRetry!();
 
             expect(retries, 1);
-            expect(source.refreshCount, 0);
+            expect(source.rebuildCount, 0);
           });
         } else {
-          testWidgets('does not refresh a source it does not read', (
+          testWidgets('does not rebuild a source it does not read', (
             tester,
           ) async {
-            final RefreshableAsyncSource<_Items> source =
-                RefreshableAsyncSource(const AsyncData(['data']));
+            final ReloadableAsyncSource<_Items> source = ReloadableAsyncSource(
+              const AsyncData(['data']),
+            );
 
             expect(await _pumpError(tester, variant, source), isNull);
           });

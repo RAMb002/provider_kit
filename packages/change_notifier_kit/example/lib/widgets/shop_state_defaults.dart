@@ -29,14 +29,14 @@ class ShopStateDefaults extends StatelessWidget {
           onAction: details.onRetry,
         ),
       ),
-      emptyBuilder: (context, onRefresh, isSliver) => _fill(
+      emptyBuilder: (context, onReload, isSliver) => _fill(
         isSliver,
         StatusView(
           icon: Icons.inventory_2_outlined,
           title: 'Nothing here',
           message: 'Try another search, or check again later.',
-          actionLabel: 'Refresh',
-          onAction: onRefresh,
+          actionLabel: 'Reload',
+          onAction: onReload,
         ),
       ),
       child: child,

@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:state_widgets/state_widgets.dart';
 
+import '../helpers/test_sources.dart';
+
 Widget _host(Widget child) {
   return Directionality(textDirection: TextDirection.ltr, child: child);
 }
@@ -119,18 +121,21 @@ void main() {
       expect(find.text('loading'), findsOneWidget);
     });
 
-    group('onRefresh', () {
-      testWidgets('is the refresh callback of empty data', (tester) async {
-        int refreshCount = 0;
+    group('operations', () {
+      testWidgets('are rebuilt by the reload callback of empty data', (
+        tester,
+      ) async {
+        final ReloadableAsyncSource<List<String>> operations =
+            ReloadableAsyncSource();
         VoidCallback? captured;
 
         await tester.pumpWidget(
           _host(
             AsyncStateView<List<String>>(
               state: const AsyncData([]),
-              onRefresh: () => refreshCount++,
-              emptyBuilder: (_, onRefresh) {
-                captured = onRefresh;
+              operations: operations,
+              emptyBuilder: (_, onReload) {
+                captured = onReload;
                 return const SizedBox();
               },
               dataBuilder: (_, _, _) => const SizedBox(),
@@ -140,18 +145,44 @@ void main() {
 
         captured!();
 
-        expect(refreshCount, 1);
+        expect(operations.rebuildCount, 1);
+        expect(operations.refreshCount, 0);
       });
 
-      testWidgets('retries an error without its own onRetry', (tester) async {
-        int refreshCount = 0;
+      testWidgets('give empty data no reload callback without them', (
+        tester,
+      ) async {
+        bool isCaptured = false;
+        VoidCallback? captured;
+
+        await tester.pumpWidget(
+          _host(
+            AsyncStateView<List<String>>(
+              state: const AsyncData([]),
+              emptyBuilder: (_, onReload) {
+                isCaptured = true;
+                captured = onReload;
+                return const SizedBox();
+              },
+              dataBuilder: (_, _, _) => const SizedBox(),
+            ),
+          ),
+        );
+
+        expect(isCaptured, isTrue);
+        expect(captured, isNull);
+      });
+
+      testWidgets('retry an error without its own onRetry', (tester) async {
+        final ReloadableAsyncSource<List<String>> operations =
+            ReloadableAsyncSource();
         ErrorStateDetails? captured;
 
         await tester.pumpWidget(
           _host(
             AsyncStateView<List<String>>(
               state: AsyncError(StateError('failed'), StackTrace.empty),
-              onRefresh: () => refreshCount++,
+              operations: operations,
               errorBuilder: (_, details) {
                 captured = details;
                 return const SizedBox();
@@ -163,11 +194,12 @@ void main() {
 
         captured!.onRetry!();
 
-        expect(refreshCount, 1);
+        expect(operations.rebuildCount, 1);
       });
 
-      testWidgets('gives way to the onRetry of the error', (tester) async {
-        int refreshCount = 0;
+      testWidgets('give way to the onRetry of the error', (tester) async {
+        final ReloadableAsyncSource<List<String>> operations =
+            ReloadableAsyncSource();
         int retryCount = 0;
         ErrorStateDetails? captured;
 
@@ -179,7 +211,7 @@ void main() {
                 StackTrace.empty,
                 onRetry: () => retryCount++,
               ),
-              onRefresh: () => refreshCount++,
+              operations: operations,
               errorBuilder: (_, details) {
                 captured = details;
                 return const SizedBox();
@@ -192,7 +224,7 @@ void main() {
         captured!.onRetry!();
 
         expect(retryCount, 1);
-        expect(refreshCount, 0);
+        expect(operations.rebuildCount, 0);
       });
     });
 
@@ -223,7 +255,7 @@ void main() {
         loadingBuilder: (_, _) => const SizedBox(),
         errorBuilder: (_, _) => const SizedBox(),
         emptyBuilder: (_, _) => const SizedBox(),
-        onRefresh: () {},
+        operations: _NamedOperations(),
         emptyWhen: (_) => false,
         dataBuilder: (_, _, _) => const SizedBox(),
         isSliver: true,
@@ -242,7 +274,7 @@ void main() {
         'has loadingBuilder',
         'has errorBuilder',
         'has emptyBuilder',
-        'has onRefresh',
+        'operations: operations',
         'has emptyWhen',
         'isSliver: true',
         'child: SizedBox',
@@ -270,4 +302,19 @@ void main() {
       ]);
     });
   });
+}
+
+/// Operations that describe themselves by name, for diagnostics.
+class _NamedOperations implements AsyncOperations {
+  @override
+  Future<void> refresh() async {}
+
+  @override
+  Future<void> rebuild() async {}
+
+  @override
+  void invalidate() {}
+
+  @override
+  String toString() => 'operations';
 }

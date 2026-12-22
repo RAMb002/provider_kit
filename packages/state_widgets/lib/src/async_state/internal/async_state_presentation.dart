@@ -4,7 +4,7 @@ import 'package:state_widgets/src/async_state/async_state_widget_callbacks.dart'
 
 /// An [AsyncState] the way an async widget presents it: with the retry
 /// callback its error details carry, whether its data counts as empty, and
-/// the refresh callback of empty data.
+/// the reload callback of empty data.
 ///
 /// A single source and the sources of a `.multi` widget both turn into a
 /// presentation, so the two are built and listened to the same way.
@@ -16,28 +16,28 @@ final class AsyncStatePresentation<T> {
     this.state, {
     this.onRetry,
     this.isEmpty = false,
-    this.onRefresh,
+    this.onReload,
   });
 
   /// Presents a single [state].
   ///
   /// An error retries through its own `onRetry`, or else through
-  /// [onRefresh]. Data is empty when [emptyWhen] says so, or without it,
-  /// when it's an empty [Iterable] or [Map]. Empty data refreshes through
-  /// [onRefresh].
+  /// [onReload]. Data is empty when [emptyWhen] says so, or without it,
+  /// when it's an empty [Iterable] or [Map]. Empty data reloads through
+  /// [onReload].
   factory AsyncStatePresentation.single(
     AsyncState<T> state, {
-    VoidCallback? onRefresh,
+    VoidCallback? onReload,
     EmptyWhen<T>? emptyWhen,
   }) {
     return switch (state) {
       AsyncError<T>(:final RetryCallback? onRetry) => AsyncStatePresentation(
         state,
-        onRetry: onRetry ?? onRefresh,
+        onRetry: onRetry ?? onReload,
       ),
       AsyncData<T>(:final T data)
           when emptyWhen?.call(data) ?? isEmptyData(data) =>
-        AsyncStatePresentation(state, isEmpty: true, onRefresh: onRefresh),
+        AsyncStatePresentation(state, isEmpty: true, onReload: onReload),
       _ => AsyncStatePresentation(state),
     };
   }
@@ -51,8 +51,8 @@ final class AsyncStatePresentation<T> {
   /// Whether [state] is data that counts as empty.
   final bool isEmpty;
 
-  /// Refreshes when [state] is empty data, or `null` when nothing can.
-  final VoidCallback? onRefresh;
+  /// Reloads when [state] is empty data, or `null` when nothing can.
+  final VoidCallback? onReload;
 }
 
 /// Whether [data] is an empty [Iterable] or [Map].
@@ -65,14 +65,17 @@ bool isEmptyData(Object? data) {
   };
 }
 
-/// A callback that refreshes [source] when it implements [AsyncOperations],
+/// A callback that reloads [source] when it implements [AsyncOperations],
 /// or `null` otherwise.
 ///
-/// The refresh isn't awaited, and its errors are ignored: the source reports
-/// them through its state.
+/// It rebuilds rather than refreshes: a refresh keeps the current data on
+/// screen, and the data it reloads from is empty or an error, so a rebuild
+/// shows the loading state until the result arrives. The rebuild isn't
+/// awaited, and its errors are ignored: the source reports them through its
+/// state.
 @internal
-VoidCallback? refreshCallback(Object? source) {
+VoidCallback? reloadCallback(Object? source) {
   if (source is! AsyncOperations) return null;
 
-  return () => source.refresh().ignore();
+  return () => source.rebuild().ignore();
 }

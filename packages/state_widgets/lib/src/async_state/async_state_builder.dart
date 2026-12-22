@@ -32,7 +32,7 @@ import 'package:state_widgets/src/state/state_widget_callbacks.dart';
 ///   loadingBuilder: (context, details) => const ProductsSkeleton(),
 ///   errorBuilder: (context, details) =>
 ///       ErrorMessage(details.message, onRetry: details.onRetry),
-///   emptyBuilder: (context, onRefresh) => NoProducts(onRefresh: onRefresh),
+///   emptyBuilder: (context, onReload) => NoProducts(onReload: onReload),
 ///   dataBuilder: (context, products, child) => ProductList(products),
 /// );
 /// ```
@@ -138,7 +138,7 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
   ///
   /// The first source in error supplies the error details. Their retry
   /// callback retries every source in error: through the error's own
-  /// `onRetry`, or else by refreshing the source when it implements
+  /// `onRetry`, or else by rebuilding the source when it implements
   /// [AsyncOperations].
   ///
   /// The first loading source supplies the loading message. The progress is
@@ -150,7 +150,7 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
   ///
   /// When any source holds empty data, an empty [Iterable] or [Map], the
   /// empty widget and `onEmpty` take it, as for a single source. Their
-  /// refresh callback refreshes each empty source that implements
+  /// reload callback rebuilds each empty source that implements
   /// [AsyncOperations].
   ///
   /// ### Change detection
@@ -301,7 +301,7 @@ final class _AsyncStateBuilder<T> extends AsyncStateBuilder<T> {
         context,
         AsyncStatePresentation.single(
           state,
-          onRefresh: refreshCallback(source),
+          onReload: reloadCallback(source),
           emptyWhen: emptyWhen,
         ),
         child,

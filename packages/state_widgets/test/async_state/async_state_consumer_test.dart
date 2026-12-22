@@ -371,9 +371,9 @@ void main() {
     // onRetry resolution (for builder)
     // -----------------------------------------------------------------------
     testWidgets(
-      'errorBuilder receives an onRetry that refreshes a source implementing AsyncOperations',
+      'errorBuilder receives an onRetry that rebuilds a source implementing AsyncOperations',
       (tester) async {
-        final RefreshableAsyncSource<String> source = RefreshableAsyncSource(
+        final ReloadableAsyncSource<String> source = ReloadableAsyncSource(
           AsyncError(Exception('Test'), StackTrace.empty),
         );
 
@@ -395,14 +395,14 @@ void main() {
 
         expect(capturedOnRetry, isNotNull);
         capturedOnRetry!();
-        expect(source.refreshCount, 1);
+        expect(source.rebuildCount, 1);
       },
     );
 
     testWidgets(
-      'errorBuilder receives the explicit onRetry of AsyncError, over the source refresh',
+      'errorBuilder receives the explicit onRetry of AsyncError, over the source rebuild',
       (tester) async {
-        final RefreshableAsyncSource<String> source = RefreshableAsyncSource();
+        final ReloadableAsyncSource<String> source = ReloadableAsyncSource();
 
         VoidCallback? capturedOnRetry;
         void explicitOnRetry() {}
@@ -434,7 +434,7 @@ void main() {
     );
 
     testWidgets(
-      'errorBuilder receives null onRetry when the source can\'t refresh',
+      'errorBuilder receives null onRetry when the source can\'t reload',
       (tester) async {
         final TestAsyncSource<String> source = TestAsyncSource(
           AsyncError(StateError('Error'), StackTrace.current),
@@ -908,7 +908,7 @@ void main() {
                 calledBuilders.add('data');
                 return const SizedBox();
               },
-              emptyBuilder: (context, onRefresh) {
+              emptyBuilder: (context, onReload) {
                 expectContext(context);
                 calledBuilders.add('empty');
                 return const SizedBox();

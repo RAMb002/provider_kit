@@ -116,15 +116,15 @@ void main() {
       expect(find.text('Something went wrong'), findsOneWidget);
     });
 
-    testWidgets('empty data shows a message and a refresh button that '
-        'refreshes', (tester) async {
-      int refreshes = 0;
+    testWidgets('empty data shows a message and a reload button that '
+        'reloads', (tester) async {
+      int reloads = 0;
 
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(
             builder: (context) =>
-                context.emptyStateWidget(context, () => refreshes++, false),
+                context.emptyStateWidget(context, () => reloads++, false),
           ),
         ),
       );
@@ -132,12 +132,12 @@ void main() {
       expect(_centered(find.byIcon(Icons.inbox_outlined)), findsOne);
       expect(_centered(find.text('No data found')), findsOne);
 
-      await tester.tap(find.text('Refresh'));
+      await tester.tap(find.text('Reload'));
 
-      expect(refreshes, 1);
+      expect(reloads, 1);
     });
 
-    testWidgets('empty data shows no button when it cannot be refreshed', (
+    testWidgets('empty data shows no button when it cannot be reloaded', (
       tester,
     ) async {
       await _pumpState(tester, const AsyncData([]));

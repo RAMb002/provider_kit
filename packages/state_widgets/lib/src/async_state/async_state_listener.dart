@@ -136,8 +136,9 @@ abstract class AsyncStateListener<T> extends SingleChildStatelessWidget {
   /// Called when the state becomes empty data: an empty [Iterable] or [Map],
   /// or what `emptyWhen` decides.
   ///
-  /// Receives a callback that refreshes the source when it implements
-  /// [AsyncOperations]. Without it, `onData` receives empty data.
+  /// Receives a callback that rebuilds the source when it implements
+  /// [AsyncOperations], showing the loading state. Without it, `onData`
+  /// receives empty data.
   /// {@endtemplate}
   final EmptyStateListener? onEmpty;
 
@@ -209,7 +210,7 @@ final class _AsyncStateListener<T> extends AsyncStateListener<T> {
         context,
         AsyncStatePresentation.single(
           state,
-          onRefresh: refreshCallback(source),
+          onReload: reloadCallback(source),
           emptyWhen: emptyWhen,
         ),
       ),

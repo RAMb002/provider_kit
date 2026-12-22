@@ -106,20 +106,23 @@ class TestAsyncSource<T> extends TestSource<AsyncState<T>> {
 }
 
 /// A source of [AsyncState] that implements [AsyncOperations], and counts
-/// the calls to [refresh].
-class RefreshableAsyncSource<T> extends TestAsyncSource<T>
+/// the calls to [refresh] and [rebuild].
+class ReloadableAsyncSource<T> extends TestAsyncSource<T>
     implements AsyncOperations {
   /// Creates a source holding [initial], or [AsyncInitial] without it.
-  RefreshableAsyncSource([super.initial]);
+  ReloadableAsyncSource([super.initial]);
 
   /// The number of calls to [refresh].
   int refreshCount = 0;
+
+  /// The number of calls to [rebuild].
+  int rebuildCount = 0;
 
   @override
   Future<void> refresh() async => refreshCount++;
 
   @override
-  Future<void> rebuild() async {}
+  Future<void> rebuild() async => rebuildCount++;
 
   @override
   void invalidate() {}

@@ -229,7 +229,7 @@ void main() {
                 );
                 return const SizedBox();
               },
-              emptyBuilder: (context, onRefresh) {
+              emptyBuilder: (context, onReload) {
                 expectContext(context);
                 renderedStates.add('empty');
                 return const SizedBox();

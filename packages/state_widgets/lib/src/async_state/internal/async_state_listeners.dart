@@ -62,7 +62,7 @@ final class AsyncStateListeners<T> {
         final EmptyStateListener? onEmpty = this.onEmpty;
 
         if (handleEmpty && presentation.isEmpty && onEmpty != null) {
-          onEmpty(context, presentation.onRefresh);
+          onEmpty(context, presentation.onReload);
         } else {
           onData?.call(context, data);
         }

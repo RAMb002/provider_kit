@@ -14,16 +14,16 @@ const _Catalog _fullCatalog = (products: <String>['apple'], query: 'zzz');
 bool _hasNoProducts(_Catalog catalog) => catalog.products.isEmpty;
 
 typedef _WidgetFactory = Widget Function(
-  RefreshableAsyncSource<_Catalog> source,
-  void Function(VoidCallback? onRefresh) capture,
+  ReloadableAsyncSource<_Catalog> source,
+  void Function(VoidCallback? onReload) capture,
 );
 
 final Map<String, _WidgetFactory> _widgets = {
   'AsyncStateBuilder': (source, capture) => AsyncStateBuilder<_Catalog>(
     source: source,
     emptyWhen: _hasNoProducts,
-    emptyBuilder: (_, onRefresh) {
-      capture(onRefresh);
+    emptyBuilder: (_, onReload) {
+      capture(onReload);
       return const SizedBox();
     },
     dataBuilder: (_, _, _) => const SizedBox(),
@@ -31,15 +31,15 @@ final Map<String, _WidgetFactory> _widgets = {
   'AsyncStateListener': (source, capture) => AsyncStateListener<_Catalog>(
     source: source,
     emptyWhen: _hasNoProducts,
-    onEmpty: (_, onRefresh) => capture(onRefresh),
+    onEmpty: (_, onReload) => capture(onReload),
     child: const SizedBox(),
   ),
   'AsyncStateConsumer emptyBuilder': (source, capture) =>
       AsyncStateConsumer<_Catalog>(
         source: source,
         emptyWhen: _hasNoProducts,
-        emptyBuilder: (_, onRefresh) {
-          capture(onRefresh);
+        emptyBuilder: (_, onReload) {
+          capture(onReload);
           return const SizedBox();
         },
         dataBuilder: (_, _, _) => const SizedBox(),
@@ -48,7 +48,7 @@ final Map<String, _WidgetFactory> _widgets = {
       AsyncStateConsumer<_Catalog>(
         source: source,
         emptyWhen: _hasNoProducts,
-        onEmpty: (_, onRefresh) => capture(onRefresh),
+        onEmpty: (_, onReload) => capture(onReload),
         dataBuilder: (_, _, _) => const SizedBox(),
       ),
 };
@@ -136,8 +136,8 @@ void main() {
 
     for (final MapEntry<String, _WidgetFactory> widget in _widgets.entries) {
       testWidgets('${widget.key} sends what it decides to the empty '
-          'callback, with a refresh', (tester) async {
-        final RefreshableAsyncSource<_Catalog> source = RefreshableAsyncSource(
+          'callback, with a reload', (tester) async {
+        final ReloadableAsyncSource<_Catalog> source = ReloadableAsyncSource(
           const AsyncData(_fullCatalog),
         );
         final List<VoidCallback?> captured = [];
@@ -153,7 +153,7 @@ void main() {
 
         captured.single!();
 
-        expect(source.refreshCount, 1);
+        expect(source.rebuildCount, 1);
 
         await tester.pumpWidget(const SizedBox());
         source.dispose();

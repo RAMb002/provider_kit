@@ -86,7 +86,7 @@ class _StoreFinderExampleState extends State<StoreFinderExample>
         Expanded(
           child: AsyncStateView(
             state: _stores,
-            onRefresh: stores.refresh,
+            operations: stores,
             dataBuilder: (context, stores, child) => StoreListView(stores),
           ),
         ),

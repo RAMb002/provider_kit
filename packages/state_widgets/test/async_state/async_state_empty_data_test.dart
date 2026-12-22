@@ -161,7 +161,7 @@ void main() {
         const AsyncData([]),
       );
 
-      Widget emptyBuilder(BuildContext context, VoidCallback? onRefresh) {
+      Widget emptyBuilder(BuildContext context, VoidCallback? onReload) {
         return const SizedBox();
       }
 

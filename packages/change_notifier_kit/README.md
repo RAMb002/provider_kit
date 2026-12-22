@@ -352,7 +352,8 @@ class ProductsNotifier extends StateNotifier<ProductsState>
 
   late final FutureTask<List<Product>> _products;
 
-  Future<void> refresh() => _products.refresh();
+  /// Lets views reload the products, without publishing or disposing.
+  AsyncOperations get productsTask => _products;
 
   void setFilters(ProductFilters filters) {
     state = (filters: filters, products: state.products);
@@ -378,7 +379,7 @@ Column(
         source: productsNotifier,
         builder: (context, state, child) => AsyncStateView(
           state: state.products,
-          onRefresh: productsNotifier.refresh,
+          operations: productsNotifier.productsTask,
           dataBuilder: (context, products, child) =>
               ProductList(filterProducts(products, state.filters)),
         ),

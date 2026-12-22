@@ -218,7 +218,7 @@ void main() {
       await tester.pumpWidget(
         buildConsumer(
           source: source,
-          emptyBuilder: (context, onRefresh) {
+          emptyBuilder: (context, onReload) {
             capturedContext = context;
             emptyBuilderCalls++;
             return const SizedBox();

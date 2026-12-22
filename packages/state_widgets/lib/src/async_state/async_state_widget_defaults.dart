@@ -15,8 +15,8 @@ import 'package:state_widgets/src/async_state/internal/built_in_state_widgets.da
 ///       AppLoader(message: details.message, progress: details.progress),
 ///   errorBuilder: (context, details, isSliver) =>
 ///       AppError(message: details.message, onRetry: details.onRetry),
-///   emptyBuilder: (context, onRefresh, isSliver) =>
-///       AppEmpty(onRefresh: onRefresh),
+///   emptyBuilder: (context, onReload, isSliver) =>
+///       AppEmpty(onReload: onReload),
 ///   messageResolver: (context, message) => message.tr(),
 ///   child: const MyApp(),
 /// );
@@ -29,8 +29,8 @@ import 'package:state_widgets/src/async_state/internal/built_in_state_widgets.da
 /// - **Loading**: a `CircularProgressIndicator`, with the message below it.
 /// - **Error**: an icon, the error's message, and a retry button when the
 ///   error can be retried.
-/// - **Empty data**: an icon, "No data found", and a refresh button when the
-///   source can be refreshed.
+/// - **Empty data**: an icon, "No data found", and a reload button when the
+///   source can be reloaded.
 ///
 /// Builders receive `isSliver`, which is `true` when the widget sits where a
 /// sliver is expected, such as in a [CustomScrollView].
@@ -135,7 +135,7 @@ class AsyncStateWidgetDefaults extends InheritedWidget {
   /// Builds the default widget for empty data: an empty `Iterable` or `Map`.
   ///
   /// Without it, the widgets show a centered "No data found" message, with a
-  /// refresh button when the source can be refreshed.
+  /// reload button when the source can be reloaded.
   final DefaultEmptyStateBuilder? emptyBuilder;
 
   /// Turns loading and error messages into display text.

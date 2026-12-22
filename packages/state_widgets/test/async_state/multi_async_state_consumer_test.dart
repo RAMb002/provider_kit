@@ -242,7 +242,7 @@ void main() {
                 calledBuilders.add('loading');
                 return const SizedBox();
               },
-              emptyBuilder: (context, onRefresh) {
+              emptyBuilder: (context, onReload) {
                 expectContext(context);
                 calledBuilders.add('empty');
                 return const SizedBox();

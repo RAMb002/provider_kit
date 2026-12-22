@@ -29,7 +29,14 @@ void main() {
     await simulate(tester, 'Return no results');
     await simulate(tester, 'Reopen page');
     await finishRequest(tester);
+    expect(find.text('Nothing here'), findsOneWidget);
 
+    // Reloading from the empty view shows loading, then the result.
+    await tester.tap(find.text('Reload'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    await finishRequest(tester);
     expect(find.text('Nothing here'), findsOneWidget);
   });
 

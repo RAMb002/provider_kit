@@ -15,13 +15,14 @@
   `.multi` versions, which combine several sources of `AsyncState` into one.
 - Add `AsyncStateView`, which builds an `AsyncState` value.
 - Show empty data, an empty `Iterable` or `Map`, with `emptyBuilder` and
-  `onEmpty`, unless `handleEmpty` is `false`. Their refresh callback
-  refreshes a source that implements `AsyncOperations`. `emptyWhen`
-  decides what counts as empty, for data of any type.
-- Add `onRefresh` to `AsyncStateView`, for its empty widget's refresh and
-  as the retry of an error without its own `onRetry`.
+  `onEmpty`, unless `handleEmpty` is `false`. Their `onReload` callback
+  rebuilds a source that implements `AsyncOperations`, so the loading state
+  shows while it reloads. `emptyWhen` decides what counts as empty, for data
+  of any type.
+- Add `operations` to `AsyncStateView`, which its empty widget reloads, and
+  which retry an error without its own `onRetry`.
 - Add `LoadingStateDetails` and `ErrorStateDetails`. The retry callback uses
-  the error's own `onRetry`, or refreshes a source that implements
+  the error's own `onRetry`, or rebuilds a source that implements
   `AsyncOperations`.
 - Add `AsyncStateWidgetDefaults` for the app's default widgets and message
   resolvers, `AsyncStateWidgetDefaults.override` to change them in a

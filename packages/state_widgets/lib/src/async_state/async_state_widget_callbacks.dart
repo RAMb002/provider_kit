@@ -39,11 +39,12 @@ typedef ErrorStateBuilder = Widget Function(
 /// Builds the widget for empty data: an empty [Iterable] or [Map], or what
 /// `emptyWhen` decides.
 ///
-/// [onRefresh] refreshes the source when it implements [AsyncOperations], or
-/// is `AsyncStateView.onRefresh`. It's `null` when there's neither.
+/// [onReload] rebuilds the source when it implements [AsyncOperations], so
+/// the loading state shows until the result arrives. It's `null` when the
+/// source can't be reloaded.
 typedef EmptyStateBuilder = Widget Function(
   BuildContext context,
-  VoidCallback? onRefresh,
+  VoidCallback? onReload,
 );
 
 /// Decides whether [data] counts as empty, in place of the default rule:
@@ -80,11 +81,12 @@ typedef ErrorStateListener = void Function(
 /// Called when the state becomes empty data: an empty [Iterable] or [Map],
 /// or what `emptyWhen` decides.
 ///
-/// [onRefresh] refreshes the source when it implements [AsyncOperations], or
-/// is `AsyncStateView.onRefresh`. It's `null` when there's neither.
+/// [onReload] rebuilds the source when it implements [AsyncOperations], so
+/// the loading state shows until the result arrives. It's `null` when the
+/// source can't be reloaded.
 typedef EmptyStateListener = void Function(
   BuildContext context,
-  VoidCallback? onRefresh,
+  VoidCallback? onReload,
 );
 
 // -----------------------------------------------------------------------------
@@ -119,13 +121,13 @@ typedef DefaultErrorStateBuilder = Widget Function(
 
 /// Builds the app's default widget for empty data.
 ///
-/// [onRefresh] refreshes the source when it implements [AsyncOperations], or
-/// is `AsyncStateView.onRefresh`. It's `null` when there's neither.
-/// [isSliver] is whether the widget is placed where a
-/// sliver is expected.
+/// [onReload] rebuilds the source when it implements [AsyncOperations], so
+/// the loading state shows until the result arrives. It's `null` when the
+/// source can't be reloaded.
+/// [isSliver] is whether the widget is placed where a sliver is expected.
 typedef DefaultEmptyStateBuilder = Widget Function(
   BuildContext context,
-  VoidCallback? onRefresh,
+  VoidCallback? onReload,
   bool isSliver,
 );
 

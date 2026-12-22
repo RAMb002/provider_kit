@@ -56,7 +56,7 @@ void main() {
     expect(find.text('a'), findsOneWidget);
   });
 
-  testWidgets('the refresh button of empty data refreshes the notifier', (
+  testWidgets('the reload button of empty data reloads the notifier', (
     tester,
   ) async {
     final TestFutureNotifier<List<String>> notifier =
@@ -67,10 +67,15 @@ void main() {
 
     expect(find.text('No data found'), findsOneWidget);
 
+    final List<AsyncState<List<String>>> states = [];
+    notifier.addListener(() => states.add(notifier.state));
+
     notifier.load = () async => <String>['a'];
-    await tester.tap(find.text('Refresh'));
+    await tester.tap(find.text('Reload'));
     await tester.pump();
     await tester.pump();
+
+    expect(states.first.isLoading, isTrue);
 
     expect(notifier.builds, 2);
     expect(find.text('a'), findsOneWidget);

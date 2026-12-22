@@ -9,10 +9,10 @@ typedef _Items = List<String>;
 
 typedef _WidgetFactory = Widget Function(
   TestAsyncSource<_Items> source,
-  void Function(VoidCallback? onRefresh) capture,
+  void Function(VoidCallback? onReload) capture,
 );
 
-/// A widget under test, and whether it reads the source it refreshes.
+/// A widget under test, and whether it reads the source it reloads.
 class _Variant {
   const _Variant(this.name, this.createWidget, {this.hasSource = true});
 
@@ -25,8 +25,8 @@ final List<_Variant> _variants = [
   _Variant('AsyncStateBuilder', (source, capture) {
     return AsyncStateBuilder<_Items>(
       source: source,
-      emptyBuilder: (_, onRefresh) {
-        capture(onRefresh);
+      emptyBuilder: (_, onReload) {
+        capture(onReload);
         return const SizedBox();
       },
       dataBuilder: (_, _, _) => const SizedBox(),
@@ -37,8 +37,8 @@ final List<_Variant> _variants = [
     capture,
   ) {
     return AsyncStateWidgetDefaults(
-      emptyBuilder: (_, onRefresh, _) {
-        capture(onRefresh);
+      emptyBuilder: (_, onReload, _) {
+        capture(onReload);
         return const SizedBox();
       },
       child: AsyncStateBuilder<_Items>(
@@ -50,15 +50,15 @@ final List<_Variant> _variants = [
   _Variant('AsyncStateListener', (source, capture) {
     return AsyncStateListener<_Items>(
       source: source,
-      onEmpty: (_, onRefresh) => capture(onRefresh),
+      onEmpty: (_, onReload) => capture(onReload),
       child: const SizedBox(),
     );
   }),
   _Variant('AsyncStateConsumer emptyBuilder', (source, capture) {
     return AsyncStateConsumer<_Items>(
       source: source,
-      emptyBuilder: (_, onRefresh) {
-        capture(onRefresh);
+      emptyBuilder: (_, onReload) {
+        capture(onReload);
         return const SizedBox();
       },
       dataBuilder: (_, _, _) => const SizedBox(),
@@ -67,7 +67,7 @@ final List<_Variant> _variants = [
   _Variant('AsyncStateConsumer onEmpty', (source, capture) {
     return AsyncStateConsumer<_Items>(
       source: source,
-      onEmpty: (_, onRefresh) => capture(onRefresh),
+      onEmpty: (_, onReload) => capture(onReload),
       dataBuilder: (_, _, _) => const SizedBox(),
     );
   }),
@@ -76,8 +76,8 @@ final List<_Variant> _variants = [
       source: source,
       builder: (_, state, _) => AsyncStateView<_Items>(
         state: state,
-        emptyBuilder: (_, onRefresh) {
-          capture(onRefresh);
+        emptyBuilder: (_, onReload) {
+          capture(onReload);
           return const SizedBox();
         },
         dataBuilder: (_, _, _) => const SizedBox(),
@@ -87,8 +87,8 @@ final List<_Variant> _variants = [
   _Variant('AsyncStateBuilder.multi', (source, capture) {
     return AsyncStateBuilder.multi(
       source: () => source.watch,
-      emptyBuilder: (_, onRefresh) {
-        capture(onRefresh);
+      emptyBuilder: (_, onReload) {
+        capture(onReload);
         return const SizedBox();
       },
       dataBuilder: (_, _, _) => const SizedBox(),
@@ -97,21 +97,21 @@ final List<_Variant> _variants = [
   _Variant('AsyncStateListener.multi', (source, capture) {
     return AsyncStateListener.multi(
       source: () => source.watch,
-      onEmpty: (_, onRefresh) => capture(onRefresh),
+      onEmpty: (_, onReload) => capture(onReload),
       child: const SizedBox(),
     );
   }),
   _Variant('AsyncStateConsumer.multi', (source, capture) {
     return AsyncStateConsumer.multi(
       source: () => source.watch,
-      onEmpty: (_, onRefresh) => capture(onRefresh),
+      onEmpty: (_, onReload) => capture(onReload),
       dataBuilder: (_, _, _) => const SizedBox(),
     );
   }),
 ];
 
 /// Shows [variant] for [source], moves [source] to empty data, and returns
-/// the refresh callback the widget delivered.
+/// the reload callback the widget delivered.
 Future<VoidCallback?> _pumpEmpty(
   WidgetTester tester,
   _Variant variant,
@@ -123,9 +123,9 @@ Future<VoidCallback?> _pumpEmpty(
   await tester.pumpWidget(
     Directionality(
       textDirection: TextDirection.ltr,
-      child: variant.createWidget(source, (onRefresh) {
+      child: variant.createWidget(source, (onReload) {
         isCaptured = true;
-        captured = onRefresh;
+        captured = onReload;
       }),
     ),
   );
@@ -143,10 +143,10 @@ Widget _host(Widget child) {
 }
 
 void main() {
-  group('Async state widgets refresh empty data', () {
+  group('Async state widgets reload empty data', () {
     for (final _Variant variant in _variants) {
       group(variant.name, () {
-        testWidgets('provides no refresh when the source cannot refresh', (
+        testWidgets('provides no reload when the source cannot reload', (
           tester,
         ) async {
           final TestAsyncSource<_Items> source = TestAsyncSource(
@@ -157,34 +157,100 @@ void main() {
         });
 
         if (variant.hasSource) {
-          testWidgets('refreshes a source that implements AsyncOperations', (
+          testWidgets('rebuilds a source that implements AsyncOperations', (
             tester,
           ) async {
-            final RefreshableAsyncSource<_Items> source =
-                RefreshableAsyncSource(const AsyncData(['data']));
+            final ReloadableAsyncSource<_Items> source = ReloadableAsyncSource(
+              const AsyncData(['data']),
+            );
 
-            final VoidCallback? onRefresh = await _pumpEmpty(
+            final VoidCallback? onReload = await _pumpEmpty(
               tester,
               variant,
               source,
             );
 
-            onRefresh!();
+            onReload!();
 
-            expect(source.refreshCount, 1);
+            expect(source.rebuildCount, 1);
+            expect(source.refreshCount, 0);
           });
         } else {
-          testWidgets('does not refresh a source it does not read', (
+          testWidgets('does not reload a source it does not read', (
             tester,
           ) async {
-            final RefreshableAsyncSource<_Items> source =
-                RefreshableAsyncSource(const AsyncData(['data']));
+            final ReloadableAsyncSource<_Items> source = ReloadableAsyncSource(
+              const AsyncData(['data']),
+            );
 
             expect(await _pumpEmpty(tester, variant, source), isNull);
           });
         }
       });
     }
+  });
+
+  group('Reloading empty data from a task', () {
+    testWidgets('shows loading, then the new result', (tester) async {
+      List<String> next = [];
+      final TaskSource<_Items> source = TaskSource(() async {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        return next;
+      });
+      addTearDown(source.dispose);
+
+      await tester.pumpWidget(
+        _host(
+          AsyncStateBuilder<_Items>(
+            source: source,
+            loadingBuilder: (_, _) => const Text('loading'),
+            emptyBuilder: (_, onReload) =>
+                GestureDetector(onTap: onReload, child: const Text('empty')),
+            dataBuilder: (_, items, _) => Text(items.join()),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('empty'), findsOneWidget);
+
+      next = ['apple'];
+      await tester.tap(find.text('empty'));
+      await tester.pump();
+      expect(find.text('loading'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('apple'), findsOneWidget);
+    });
+
+    testWidgets('shows the error when the reload fails', (tester) async {
+      bool fails = false;
+      final TaskSource<_Items> source = TaskSource(() async {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        if (fails) throw StateError('failed');
+        return <String>[];
+      });
+      addTearDown(source.dispose);
+
+      await tester.pumpWidget(
+        _host(
+          AsyncStateBuilder<_Items>(
+            source: source,
+            loadingBuilder: (_, _) => const Text('loading'),
+            errorBuilder: (_, details) => const Text('error'),
+            emptyBuilder: (_, onReload) =>
+                GestureDetector(onTap: onReload, child: const Text('empty')),
+            dataBuilder: (_, _, _) => const SizedBox(),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      fails = true;
+      await tester.tap(find.text('empty'));
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text('error'), findsOneWidget);
+    });
   });
 
   group('onEmpty', () {
@@ -291,31 +357,31 @@ void main() {
     });
   });
 
-  group('.multi refresh', () {
-    testWidgets('refreshes each source that still has empty data', (
+  group('.multi reload', () {
+    testWidgets('rebuilds each source that still has empty data', (
       tester,
     ) async {
-      final RefreshableAsyncSource<_Items> fruits = RefreshableAsyncSource(
+      final ReloadableAsyncSource<_Items> fruits = ReloadableAsyncSource(
         const AsyncData([]),
       );
-      final RefreshableAsyncSource<_Items> vegetables = RefreshableAsyncSource(
+      final ReloadableAsyncSource<_Items> vegetables = ReloadableAsyncSource(
         const AsyncData([]),
       );
-      final RefreshableAsyncSource<_Items> nuts = RefreshableAsyncSource(
+      final ReloadableAsyncSource<_Items> nuts = ReloadableAsyncSource(
         const AsyncData(['almond']),
       );
       final TestAsyncSource<_Items> grains = TestAsyncSource(
         const AsyncData([]),
       );
-      VoidCallback? onRefresh;
+      VoidCallback? onReload;
 
       await tester.pumpWidget(
         _host(
           AsyncStateBuilder.multi(
             source: () =>
                 (fruits.watch, vegetables.watch, nuts.watch, grains.watch),
-            emptyBuilder: (_, refresh) {
-              onRefresh = refresh;
+            emptyBuilder: (_, reload) {
+              onReload = reload;
               return const SizedBox();
             },
             dataBuilder: (_, _, _) => const SizedBox(),
@@ -323,22 +389,22 @@ void main() {
         ),
       );
 
-      // Refreshing reads the states again: vegetables has data by then.
+      // Reloading reads the states again: vegetables has data by then.
       vegetables.state = const AsyncData(['carrot']);
-      onRefresh!();
+      onReload!();
 
-      expect(fruits.refreshCount, 1);
-      expect(vegetables.refreshCount, 0);
-      expect(nuts.refreshCount, 0);
+      expect(fruits.rebuildCount, 1);
+      expect(vegetables.rebuildCount, 0);
+      expect(nuts.rebuildCount, 0);
     });
 
-    testWidgets('provides a new refresh when another source can refresh', (
+    testWidgets('provides a new reload when another source can reload', (
       tester,
     ) async {
-      final RefreshableAsyncSource<_Items> fruits = RefreshableAsyncSource(
+      final ReloadableAsyncSource<_Items> fruits = ReloadableAsyncSource(
         const AsyncData([]),
       );
-      final RefreshableAsyncSource<_Items> vegetables = RefreshableAsyncSource(
+      final ReloadableAsyncSource<_Items> vegetables = ReloadableAsyncSource(
         const AsyncData(['carrot']),
       );
       final List<VoidCallback?> received = [];
@@ -347,7 +413,7 @@ void main() {
         _host(
           AsyncStateListener.multi(
             source: () => (fruits.watch, vegetables.watch),
-            onEmpty: (_, onRefresh) => received.add(onRefresh),
+            onEmpty: (_, onReload) => received.add(onReload),
             callListenerOnInit: true,
             child: const SizedBox(),
           ),
@@ -362,8 +428,8 @@ void main() {
 
       received.last!();
 
-      expect(fruits.refreshCount, 1);
-      expect(vegetables.refreshCount, 1);
+      expect(fruits.rebuildCount, 1);
+      expect(vegetables.rebuildCount, 1);
     });
   });
 }

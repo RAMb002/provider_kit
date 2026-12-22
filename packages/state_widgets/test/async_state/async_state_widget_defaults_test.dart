@@ -22,7 +22,7 @@ Widget dummyLoadingBuilder(
 
 Widget dummyEmptyBuilder(
   BuildContext context,
-  VoidCallback? onRefresh,
+  VoidCallback? onReload,
   bool isSliver,
 ) => const SizedBox(key: Key('empty'));
 
@@ -47,7 +47,7 @@ Widget customLoadingBuilder(
 
 Widget customEmptyBuilder(
   BuildContext context,
-  VoidCallback? onRefresh,
+  VoidCallback? onReload,
   bool isSliver,
 ) => const SizedBox(key: Key('custom_empty'));
 

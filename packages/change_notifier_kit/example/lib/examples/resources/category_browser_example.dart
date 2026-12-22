@@ -33,7 +33,8 @@ class CategoryBrowserNotifier extends StateNotifier<CategoryBrowserState>
     _products.rebuild();
   }
 
-  Future<void> refresh() => _products.refresh();
+  /// Lets views reload the products, without publishing or disposing.
+  AsyncOperations get productsTask => _products;
 }
 
 /// `StateNotifier` with `futureTask`: the chips stay usable while the
@@ -71,9 +72,11 @@ class _CategoryBrowserExampleState extends State<CategoryBrowserExample>
             selector: (state) => state.products,
             builder: (context, products, child) => AsyncStateView(
               state: products,
-              onRefresh: browser.refresh,
-              dataBuilder: (context, products, child) =>
-                  ProductListView(products, onRefresh: browser.refresh),
+              operations: browser.productsTask,
+              dataBuilder: (context, products, child) => ProductListView(
+                products,
+                onRefresh: browser.productsTask.refresh,
+              ),
             ),
           ),
         ),

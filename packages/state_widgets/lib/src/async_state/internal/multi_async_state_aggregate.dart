@@ -28,7 +28,7 @@ sealed class MultiAsyncStateAggregate {
     bool isEmpty = false;
 
     final List<AsyncStateSource> retrySources = [];
-    final List<AsyncStateSource> refreshSources = [];
+    final List<AsyncStateSource> reloadSources = [];
 
     double progressTotal = 0;
     int progressCount = 0;
@@ -58,7 +58,7 @@ sealed class MultiAsyncStateAggregate {
 
           isEmpty = true;
 
-          if (source is AsyncOperations) refreshSources.add(source);
+          if (source is AsyncOperations) reloadSources.add(source);
       }
     }
 
@@ -80,7 +80,7 @@ sealed class MultiAsyncStateAggregate {
 
     return _DataAggregate(
       isEmpty: isEmpty,
-      refreshSources: List.unmodifiable(refreshSources),
+      reloadSources: List.unmodifiable(reloadSources),
     );
   }
 
@@ -91,7 +91,7 @@ sealed class MultiAsyncStateAggregate {
   ///
   /// Only what reaches the builders and listeners is compared: the details
   /// of the first error or loading state, which sources the retry and
-  /// refresh callbacks reload, and whether the data is empty.
+  /// reload callbacks reload, and whether the data is empty.
   bool isSameAs(MultiAsyncStateAggregate other);
 
   /// Presents [value], the value of the widget's `source` callback.
@@ -125,7 +125,7 @@ final class _ErrorAggregate extends MultiAsyncStateAggregate {
   }
 
   /// Retries every source in [retrySources] that is still in error: through
-  /// the error's own `onRetry`, or else by refreshing the source.
+  /// the error's own `onRetry`, or else by rebuilding the source.
   void _retry() {
     for (final AsyncStateSource source in retrySources) {
       final AsyncState<Object?> state = source.state;
@@ -141,8 +141,8 @@ final class _ErrorAggregate extends MultiAsyncStateAggregate {
         );
       } else if (source case final AsyncOperations operations) {
         _guard(
-          () => operations.refresh().ignore(),
-          'while calling AsyncOperations.refresh for '
+          () => operations.rebuild().ignore(),
+          'while calling AsyncOperations.rebuild for '
           '${describeIdentity(source)}',
         );
       }
@@ -185,19 +185,19 @@ final class _LoadingAggregate extends MultiAsyncStateAggregate {
 }
 
 final class _DataAggregate extends MultiAsyncStateAggregate {
-  const _DataAggregate({required this.isEmpty, required this.refreshSources});
+  const _DataAggregate({required this.isEmpty, required this.reloadSources});
 
   /// Whether any source has empty data.
   final bool isEmpty;
 
-  /// The sources with empty data that can be refreshed, in `.watch` order.
-  final List<AsyncStateSource> refreshSources;
+  /// The sources with empty data that can be reloaded, in `.watch` order.
+  final List<AsyncStateSource> reloadSources;
 
   @override
   bool isSameAs(MultiAsyncStateAggregate other) {
     return other is _DataAggregate &&
         other.isEmpty == isEmpty &&
-        _isSameSources(other.refreshSources, refreshSources);
+        _isSameSources(other.reloadSources, reloadSources);
   }
 
   @override
@@ -205,18 +205,18 @@ final class _DataAggregate extends MultiAsyncStateAggregate {
     return AsyncStatePresentation<T>(
       AsyncData<T>(value),
       isEmpty: isEmpty,
-      onRefresh: refreshSources.isEmpty ? null : _refresh,
+      onReload: reloadSources.isEmpty ? null : _reload,
     );
   }
 
-  /// Refreshes every source in [refreshSources] that still has empty data.
-  void _refresh() {
-    for (final AsyncStateSource source in refreshSources) {
+  /// Rebuilds every source in [reloadSources] that still has empty data.
+  void _reload() {
+    for (final AsyncStateSource source in reloadSources) {
       if (source.state case AsyncData<Object?>(:final Object? data)
           when isEmptyData(data)) {
         _guard(
-          () => (source as AsyncOperations).refresh().ignore(),
-          'while calling AsyncOperations.refresh for '
+          () => (source as AsyncOperations).rebuild().ignore(),
+          'while calling AsyncOperations.rebuild for '
           '${describeIdentity(source)}',
         );
       }

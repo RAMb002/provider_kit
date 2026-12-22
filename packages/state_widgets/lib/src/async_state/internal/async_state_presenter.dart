@@ -102,8 +102,8 @@ final class AsyncStatePresenter<T> {
 
     final EmptyStateBuilder? builder = emptyBuilder;
 
-    if (builder != null) return builder(context, presentation.onRefresh);
+    if (builder != null) return builder(context, presentation.onReload);
 
-    return context.emptyStateWidget(context, presentation.onRefresh, isSliver);
+    return context.emptyStateWidget(context, presentation.onReload, isSliver);
   }
 }

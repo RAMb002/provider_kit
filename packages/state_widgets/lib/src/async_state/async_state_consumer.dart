@@ -300,7 +300,7 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
   Widget build(BuildContext context) {
     final AsyncStatePresenter<T> presenter = _presenter;
     final AsyncStateListeners<T> listeners = _listeners;
-    final VoidCallback? onRefresh = refreshCallback(source);
+    final VoidCallback? onReload = reloadCallback(source);
 
     return StateEngine<AsyncState<T>>(
       source: source,
@@ -308,7 +308,7 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
         context,
         AsyncStatePresentation.single(
           state,
-          onRefresh: onRefresh,
+          onReload: onReload,
           emptyWhen: emptyWhen,
         ),
       ),
@@ -319,7 +319,7 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
         context,
         AsyncStatePresentation.single(
           state,
-          onRefresh: onRefresh,
+          onReload: onReload,
           emptyWhen: emptyWhen,
         ),
         child,

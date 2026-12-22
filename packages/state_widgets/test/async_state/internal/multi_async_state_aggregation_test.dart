@@ -48,7 +48,7 @@ void main() {
             builtStates.add('loading:${details.message}:${details.progress}');
             return const SizedBox();
           },
-          onEmptyBuilder: (context, onRefresh) {
+          onEmptyBuilder: (context, onReload) {
             builtStates.add('empty');
             return const SizedBox();
           },
@@ -286,7 +286,7 @@ void main() {
       expect(builtStates, ['empty', 'empty', 'data']);
     });
 
-    testWidgets('reports refresh errors and continues retrying other sources', (
+    testWidgets('reports rebuild errors and continues retrying other sources', (
       tester,
     ) async {
       final List<FlutterErrorDetails> reportedErrors = [];
@@ -296,8 +296,8 @@ void main() {
       addTearDown(() => FlutterError.onError = previousOnError);
 
       final _ThrowingSource throwingSource = _ThrowingSource();
-      final RefreshableAsyncSource<List<String>> secondSource =
-          RefreshableAsyncSource(
+      final ReloadableAsyncSource<List<String>> secondSource =
+          ReloadableAsyncSource(
             AsyncError(StateError('second'), StackTrace.empty),
           );
 
@@ -323,18 +323,18 @@ void main() {
         isA<StateError>().having(
           (error) => error.message,
           'message',
-          'Refresh failed',
+          'Rebuild failed',
         ),
       );
       expect(reportedErrors.single.library, 'state_widgets');
 
       final String context = reportedErrors.single.context.toString();
 
-      expect(context, contains('AsyncOperations.refresh'));
+      expect(context, contains('AsyncOperations.rebuild'));
       expect(context, contains(describeIdentity(throwingSource)));
 
-      // The second refresh runs despite the first one failing.
-      expect(secondSource.refreshCount, 1);
+      // The second rebuild runs despite the first one failing.
+      expect(secondSource.rebuildCount, 1);
     });
 
     testWidgets(
@@ -754,9 +754,9 @@ void main() {
     );
 
     testWidgets(
-      'refreshes a source in error that can refresh when the error has no onRetry',
+      'rebuilds a source in error that can rebuild when the error has no onRetry',
       (tester) async {
-        final RefreshableAsyncSource<String> source = RefreshableAsyncSource(
+        final ReloadableAsyncSource<String> source = ReloadableAsyncSource(
           AsyncError(
             StateError('async error'),
             StackTrace.current,
@@ -795,20 +795,20 @@ void main() {
 
         builderRetry!();
 
-        expect(source.refreshCount, 1);
+        expect(source.rebuildCount, 1);
 
         listenerRetry!();
 
-        expect(source.refreshCount, 2);
+        expect(source.rebuildCount, 2);
       },
     );
 
-    testWidgets('prefers the onRetry of AsyncError over a refresh', (
+    testWidgets('prefers the onRetry of AsyncError over a rebuild', (
       tester,
     ) async {
       int customRetryCalls = 0;
 
-      final RefreshableAsyncSource<String> source = RefreshableAsyncSource(
+      final ReloadableAsyncSource<String> source = ReloadableAsyncSource(
         AsyncError(
           StateError('async error'),
           StackTrace.current,
@@ -841,12 +841,12 @@ void main() {
       builderRetry!();
 
       expect(customRetryCalls, 1);
-      expect(source.refreshCount, 0);
+      expect(source.rebuildCount, 0);
 
       listenerRetry!();
 
       expect(customRetryCalls, 2);
-      expect(source.refreshCount, 0);
+      expect(source.rebuildCount, 0);
     });
 
     testWidgets('a retry obtained earlier retries only the sources still in '
@@ -964,9 +964,9 @@ Widget _buildConsumer<T>({
         onBuild();
         return onLoadingBuilder?.call(context, details) ?? const SizedBox();
       },
-      emptyBuilder: (context, onRefresh) {
+      emptyBuilder: (context, onReload) {
         onBuild();
-        return onEmptyBuilder?.call(context, onRefresh) ?? const SizedBox();
+        return onEmptyBuilder?.call(context, onReload) ?? const SizedBox();
       },
       errorBuilder: (context, details) {
         onBuild();
@@ -996,16 +996,16 @@ Widget _buildConsumer<T>({
   );
 }
 
-/// A source with empty data whose refresh throws.
+/// A source in error whose rebuild throws.
 class _ThrowingSource extends TestAsyncSource<List<String>>
     implements AsyncOperations {
   _ThrowingSource() : super(AsyncError(StateError('first'), StackTrace.empty));
 
   @override
-  Future<void> refresh() => throw StateError('Refresh failed');
+  Future<void> refresh() async {}
 
   @override
-  Future<void> rebuild() async {}
+  Future<void> rebuild() => throw StateError('Rebuild failed');
 
   @override
   void invalidate() {}

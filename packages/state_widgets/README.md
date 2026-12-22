@@ -198,8 +198,8 @@ AsyncStateWidgetDefaults(
       AppLoader(message: details.message, progress: details.progress),
   errorBuilder: (context, details, isSliver) =>
       AppError(message: details.message, onRetry: details.onRetry),
-  emptyBuilder: (context, onRefresh, isSliver) =>
-      AppEmpty(onRefresh: onRefresh),
+  emptyBuilder: (context, onReload, isSliver) =>
+      AppEmpty(onReload: onReload),
   child: const MyApp(),
 );
 ```
@@ -217,7 +217,7 @@ The built-in widgets are centered and use the app's theme:
 | Initial | Nothing |
 | Loading | A `CircularProgressIndicator`, with the loading message below it when there is one |
 | Error | An error icon, the error's message ("Something went wrong" when it's blank), and a **Retry** button when the error can be retried |
-| Empty data | An empty icon, "No data found", and a **Refresh** button when the notifier can be refreshed |
+| Empty data | An empty icon, "No data found", and a **Reload** button when the notifier can be reloaded |
 
 Their messages go through the `messageResolver`. Their own text, such as the button labels, is in English: to translate it, set your own builders.
 
@@ -243,7 +243,7 @@ AsyncStateBuilder(
   loadingBuilder: (context, details) => const ProductsSkeleton(),
   errorBuilder: (context, details) =>
       ErrorMessage(details.message, onRetry: details.onRetry),
-  emptyBuilder: (context, onRefresh) => NoProducts(onRefresh: onRefresh),
+  emptyBuilder: (context, onReload) => NoProducts(onReload: onReload),
   dataBuilder: (context, products, child) => ProductList(products),
 );
 ```
@@ -265,7 +265,7 @@ Messages are resolved first. See [Localized messages](#localized-messages).
 AsyncStateListener(
   source: ordersNotifier,
   onError: (context, details) => showMessage(context, details.message),
-  onEmpty: (context, onRefresh) => showMessage(context, 'No orders yet'),
+  onEmpty: (context, onReload) => showMessage(context, 'No orders yet'),
   onData: (context, orders) => showMessage(context, 'Orders loaded'),
   child: const OrdersPage(),
 );
@@ -298,7 +298,7 @@ StateBuilder(
       Expanded(
         child: AsyncStateView(
           state: search.results,
-          onRefresh: searchNotifier.refresh,
+          operations: searchNotifier.resultsTask,
           dataBuilder: (context, results, child) => ResultList(results),
         ),
       ),
@@ -307,7 +307,7 @@ StateBuilder(
 );
 ```
 
-`AsyncStateView` has no notifier to refresh, so give it `onRefresh` to reload the data. The empty widget receives it as its refresh callback, and the error widget as its retry callback when the error has no `onRetry` of its own.
+`AsyncStateView` has no notifier of its own, so give it the `operations` that load its state, such as its task or an async notifier. The empty widget then reloads them, and so does the error widget when the error has no `onRetry` of its own. Expose a task as `AsyncOperations` to let the view reload it, but not publish states or dispose it: `AsyncOperations get resultsTask => _resultsTask;`.
 
 ### Multi async state widgets
 
@@ -360,7 +360,7 @@ StateBuilder.multi(
   ),
   builder: (context, value, child) => AsyncStateView(
     state: value.products,
-    onRefresh: productsNotifier.refresh,
+    operations: productsNotifier,
     dataBuilder: (context, products, child) =>
         ProductList(filterProducts(products, value.filters)),
   ),
@@ -376,14 +376,16 @@ An empty `Iterable` or `Map` is empty data. When there is an empty builder, the 
 ```dart
 AsyncStateBuilder(
   source: ordersNotifier,
-  emptyBuilder: (context, onRefresh) => NoOrders(onRefresh: onRefresh),
+  emptyBuilder: (context, onReload) => NoOrders(onReload: onReload),
   dataBuilder: (context, orders, child) => OrderList(orders),
 );
 ```
 
-`onRefresh` refreshes the notifier when it implements `AsyncOperations`, or calls `AsyncStateView.onRefresh`. Otherwise, it's `null`, so the UI can hide its refresh button.
+`onReload` rebuilds the notifier when it implements `AsyncOperations`, or `AsyncStateView.operations`. Otherwise, it's `null`, so the UI can hide its button.
 
-Set `handleEmpty` to `false` to send empty data to `dataBuilder` and `onData` instead of an empty widget. A `.multi` widget treats its data as empty when any of its notifiers has empty data, and refreshes each of those notifiers.
+It rebuilds rather than refreshes: a refresh keeps the current data on screen, but here that data is the empty data, so the screen wouldn't change. A rebuild shows the loading state, then the new data, the empty widget again, or the error if it fails. A `refresh()` override doesn't run from the empty widget. Pull to refresh still calls `refresh()`.
+
+Set `handleEmpty` to `false` to send empty data to `dataBuilder` and `onData` instead of an empty widget. A `.multi` widget treats its data as empty when any of its notifiers has empty data, and reloads each of those notifiers.
 
 #### Custom empty data
 
@@ -407,10 +409,10 @@ It replaces the default rule, so it can also keep an empty list as data: `emptyW
 `ErrorStateDetails.onRetry` reloads the data:
 
 1. An error's own `onRetry` comes first. Errors published by async_state's tasks always carry one.
-2. Otherwise, it refreshes the notifier when it implements `AsyncOperations`, such as a notifier that forwards them to its task.
+2. Otherwise, it rebuilds the notifier when it implements `AsyncOperations`, such as a notifier that forwards them to its task.
 3. Otherwise, it's `null`, so the UI can hide its retry button.
 
-A `.multi` widget retries every notifier in error. `AsyncStateView` has no notifier, so it uses its `onRefresh` in place of step 2.
+A `.multi` widget retries every notifier in error. `AsyncStateView` has no notifier, so it rebuilds its `operations` in step 2.
 
 ### Slivers
 
