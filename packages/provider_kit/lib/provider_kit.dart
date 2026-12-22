@@ -1,21 +1,12 @@
-/// ProviderKit is a Flutter toolkit built on `ChangeNotifier` and
-/// `Listenable`. It provides reusable notifiers, reactive widgets, and
-/// lifecycle utilities for building simple, predictable, and maintainable
-/// applications.
+/// ProviderKit is change_notifier_kit for apps that use the provider package.
 ///
-/// It works alongside the `provider` package for dependency injection
-/// and accessing notifiers from the widget tree.
-
+/// It re-exports change_notifier_kit, so this one import gives the notifiers,
+/// mutations, resources, and state widgets. `context.source<P>()` looks a
+/// notifier provided with provider up for the state widgets. Import provider
+/// itself for its widgets.
 library;
 
-export 'package:change_notifier_kit/change_notifier_kit.dart'
-    hide
-        StateListener,
-        StateBuilder,
-        StateConsumer,
-        ViewStateListener,
-        ViewStateBuilder,
-        ViewStateConsumer;
+export 'package:change_notifier_kit/change_notifier_kit.dart';
 
-export 'src/state/index.dart';
-export 'src/view_state/index.dart';
+export 'src/provider_kit.dart';
+export 'src/source_context.dart';

@@ -36,7 +36,7 @@ dependencies:
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
   provider: ^6.1.2
-  provider_kit: ^0.5.1
+  provider_kit: ^0.6.0
   
   widgetbook: ^3.25.0
   flutter_highlight: ^0.7.0
