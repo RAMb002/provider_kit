@@ -175,6 +175,10 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
 
   StreamSubscription<T>? _subscription;
 
+  /// Completes when [_subscription] delivers its first event, ends, or is
+  /// detached.
+  Completer<void>? _firstEvent;
+
   /// Tracks cancellation of the previous stream subscription.
   ///
   /// A new subscription waits until the previous subscription's cleanup
@@ -217,15 +221,27 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
 
   Future<void> _subscribe(Stream<T> stream, int token) async {
     bool subscriptionDone = false;
+    final Completer<void> firstEvent = Completer<void>();
 
     final StreamSubscription<T> subscription = stream.listen(
-      (T data) => _publish(token, AsyncData<T>(data)),
+      (T data) {
+        try {
+          _publish(token, AsyncData<T>(data));
+        } finally {
+          _completeOnce(firstEvent);
+        }
+      },
       onError: (Object error, StackTrace stackTrace) {
-        _handleFailure(token, error, stackTrace);
+        try {
+          _handleFailure(token, error, stackTrace);
+        } finally {
+          _completeOnce(firstEvent);
+        }
       },
       onDone: () {
         subscriptionDone = true;
         _handleDone(token);
+        _completeOnce(firstEvent);
       },
     );
 
@@ -237,7 +253,19 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
     }
 
     // A synchronous stream may already have completed during listen().
-    if (!subscriptionDone) _subscription = subscription;
+    if (!subscriptionDone) {
+      _subscription = subscription;
+      _firstEvent = firstEvent;
+    }
+  }
+
+  /// Also waits for the first event of a subscription that has none yet.
+  @override
+  Future<void>? _currentLoad() {
+    final Completer<void>? firstEvent = _firstEvent;
+    final bool isWaiting = firstEvent != null && !firstEvent.isCompleted;
+
+    return super._currentLoad() ?? (isWaiting ? firstEvent.future : null);
   }
 
   /// Releases a completed subscription. The current state is preserved.
@@ -253,6 +281,11 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
   StreamSubscription<T>? _detachSubscription() {
     final StreamSubscription<T>? subscription = _subscription;
     _subscription = null;
+
+    final Completer<void>? firstEvent = _firstEvent;
+    _firstEvent = null;
+    if (firstEvent != null) _completeOnce(firstEvent);
+
     return subscription;
   }
 
@@ -273,4 +306,9 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
       Zone.current.handleUncaughtError(error, stackTrace);
     }
   }
+}
+
+/// Completes [completer] unless it is already completed.
+void _completeOnce(Completer<void> completer) {
+  if (!completer.isCompleted) completer.complete();
 }

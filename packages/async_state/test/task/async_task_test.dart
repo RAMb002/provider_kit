@@ -1581,6 +1581,9 @@ final class _FakeTask<T> implements AsyncTask<T> {
   Future<void> rebuild() async {}
 
   @override
+  Future<T> ensureLoaded() => throw UnimplementedError();
+
+  @override
   void invalidate() {}
 
   @override

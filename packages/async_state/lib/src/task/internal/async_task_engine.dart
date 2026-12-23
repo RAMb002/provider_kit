@@ -27,8 +27,14 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   /// Tracks the validity of tokens captured through [token].
   final GenerationGuard _tokenGuard = GenerationGuard();
 
-  /// A unique Zone key carrying the generation token of a running build.
-  final Object _buildZoneKey = Object();
+  /// The Zone key carrying the [_ZoneBuild] that the current code belongs to.
+  ///
+  /// Every task shares it, so a build started inside another task's build
+  /// belongs only to its own task.
+  static final Object _buildZoneKey = Object();
+
+  /// Whether [_initialize] has finished.
+  bool _isInitialized = false;
 
   bool _isDisposed = false;
 
@@ -69,6 +75,17 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
 
   @override
   @nonVirtual
+  Future<T> ensureLoaded() {
+    final Future<T> data = _waitForData();
+
+    // Callers may await the original future to observe its error.
+    data.ignore();
+
+    return data;
+  }
+
+  @override
+  @nonVirtual
   void invalidate() {
     if (_isDisposed) return;
 
@@ -87,9 +104,9 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   @override
   @nonVirtual
   Future<void> get whenOutdated {
-    final Object? generation = Zone.current[_buildZoneKey];
+    final int? generation = _zoneGeneration;
 
-    if (generation is! int) {
+    if (generation == null) {
       throw StateError(
         'whenOutdated is only available inside build. '
         'Use token() for work outside build.',
@@ -134,8 +151,68 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
       if (startInitialBuild && !_isDisposed) {
         _buildManager.startInitial(_execute).ignore();
       }
+
+      _isInitialized = true;
     }
   }
+
+  /// Implements [ensureLoaded].
+  Future<T> _waitForData() async {
+    // A task that was just created first starts its own initial build, in a
+    // microtask that is already scheduled.
+    if (!_isInitialized) await null;
+
+    bool hasWaited = false;
+
+    while (!_isDisposed) {
+      final AsyncData<T>? loaded = _loadedData;
+      if (loaded != null) return loaded.data;
+
+      // Start at most one load, so a failing source is never reloaded in a
+      // loop.
+      final Future<void>? load =
+          _currentLoad() ?? (hasWaited ? null : refresh());
+      if (load == null) break;
+
+      hasWaited = true;
+
+      try {
+        await load;
+      } catch (_) {
+        // The build can publish data, such as a cached value, before failing.
+        final AsyncData<T>? published = _loadedData;
+        if (published != null) return published.data;
+
+        rethrow;
+      }
+    }
+
+    if (!_isDisposed) {
+      if (_getState() case AsyncError<T>(
+        :final Object error,
+        :final StackTrace stackTrace,
+      )) {
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+    }
+
+    throw StateError(
+      '$runtimeType has no data: it was disposed or invalidated, or its '
+      'stream ended, before the data was loaded.',
+    );
+  }
+
+  /// The owner's current data, unless a requested rebuild is about to
+  /// replace it.
+  AsyncData<T>? get _loadedData {
+    if (_buildManager.hasPendingRebuild) return null;
+
+    final AsyncState<T> state = _getState();
+    return state is AsyncData<T> ? state : null;
+  }
+
+  /// Waits for the load in progress, or returns `null` when there is none.
+  Future<void>? _currentLoad() => _buildManager.waitForCurrent();
 
   /// Implements the lifecycle specific to a Future- or Stream-based task.
   Future<void> _execute(int token, AsyncBuildReason reason);
@@ -153,13 +230,23 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   /// calls made inside it, including after `await`, are checked against
   /// this build.
   R _runInBuild<R>(int token, R Function() body) {
-    return runZoned(body, zoneValues: <Object?, Object?>{_buildZoneKey: token});
+    final _ZoneBuild build = (task: this, generation: token);
+    return runZoned(body, zoneValues: <Object?, Object?>{_buildZoneKey: build});
+  }
+
+  /// The generation of this task's build that the current code belongs to,
+  /// or `null` when it doesn't belong to one.
+  int? get _zoneGeneration {
+    final Object? build = Zone.current[_buildZoneKey];
+    return build is _ZoneBuild && identical(build.task, this)
+        ? build.generation
+        : null;
   }
 
   /// Whether the current code runs inside a build that is no longer current.
   bool _isInOutdatedBuild() {
-    final Object? generation = Zone.current[_buildZoneKey];
-    return generation is int && !_isCurrent(generation);
+    final int? generation = _zoneGeneration;
+    return generation != null && !_isCurrent(generation);
   }
 
   /// Calls owner code outside any build, so owner callbacks never inherit
@@ -243,6 +330,9 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
     });
   }
 }
+
+/// A build and the task it belongs to, carried by the build's Zone.
+typedef _ZoneBuild = ({_AsyncTaskEngine<Object?> task, int generation});
 
 /// The error thrown when a task has neither a `build` callback nor an
 /// overridden `build` method.

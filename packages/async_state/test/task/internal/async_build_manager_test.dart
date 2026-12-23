@@ -833,6 +833,100 @@ void main() {
       });
     });
 
+    group('waitForCurrent', () {
+      test('returns null when nothing is pending or running', () async {
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
+
+        _registerCleanup(manager, executor);
+
+        expect(manager.waitForCurrent(), isNull);
+
+        final Future<void> refresh = manager.refresh(executor.call);
+        executor.release(0);
+        await _within(refresh);
+
+        expect(manager.waitForCurrent(), isNull);
+        expect(executor.calls, 1);
+      });
+
+      test('waits for a running operation, without invalidating', () async {
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
+
+        _registerCleanup(manager, executor);
+
+        manager.refresh(executor.call).ignore();
+        int invalidations = 0;
+        manager.bindOperationInvalidator(() => invalidations++);
+
+        final Future<void> waiting = manager.waitForCurrent()!;
+        executor.release(0);
+        await _within(waiting);
+
+        expect(executor.finished[0].isCompleted, isTrue);
+        expect(executor.calls, 1);
+        expect(invalidations, 0);
+      });
+
+      test('waits for a requested rebuild that has not started', () async {
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(1);
+
+        _registerCleanup(manager, executor);
+
+        expect(manager.hasPendingRebuild, isFalse);
+        manager.rebuild(executor.call).ignore();
+        expect(manager.hasPendingRebuild, isTrue);
+        expect(executor.calls, 0);
+
+        final Future<void> waiting = manager.waitForCurrent()!;
+        await _within(executor.started[0].future);
+        expect(manager.hasPendingRebuild, isFalse);
+        executor.release(0);
+        await _within(waiting);
+
+        expect(executor.calls, 1);
+      });
+
+      test('follows a replacement and propagates its failure', () async {
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(2);
+
+        _registerCleanup(manager, executor);
+
+        manager.refresh(executor.call).ignore();
+        final Future<_CapturedFailure> waiting = _captureFailure(
+          manager.waitForCurrent()!,
+        );
+        manager.rebuild(executor.call).ignore();
+        await _within(executor.started[1].future);
+
+        final StateError error = StateError('Replacement failed');
+        final StackTrace stackTrace = StackTrace.current;
+        executor.fail(1, error, stackTrace);
+
+        final _CapturedFailure failure = await waiting;
+        expect(failure.error, same(error));
+        expect(failure.stackTrace.toString(), stackTrace.toString());
+      });
+
+      test('returns null after an invalidation and after disposal', () async {
+        final AsyncBuildManager manager = AsyncBuildManager();
+        final _ControlledExecutor executor = _ControlledExecutor(2);
+
+        _registerCleanup(manager, executor);
+
+        manager.refresh(executor.call).ignore();
+        manager.invalidate();
+        expect(manager.waitForCurrent(), isNull);
+
+        manager.refresh(executor.call).ignore();
+        manager.dispose();
+        expect(manager.waitForCurrent(), isNull);
+      });
+    });
+
     group('invalidate', () {
       test('releases waiting callers without an error', () async {
         final AsyncBuildManager manager = AsyncBuildManager();

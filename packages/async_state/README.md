@@ -33,6 +33,7 @@
 - [Shared Task Features](#shared-task-features)
   - [Constructor options](#constructor-options)
   - [Refresh and rebuild](#refresh-and-rebuild)
+  - [Wait for the data](#wait-for-the-data)
   - [Invalidate the current build](#invalidate-the-current-build)
   - [Outdated work](#outdated-work)
   - [Publishing states](#publishing-states)
@@ -262,6 +263,19 @@ void search(String value) {
 A `refresh()` while a build is running joins that build instead of starting another. Several `rebuild()` calls made before the next build starts run a single build with the latest inputs.
 
 Both return a future that completes when the latest relevant build finishes, and fails with its original error and stack trace. You can also ignore it.
+
+### Wait for the data
+
+Use `ensureLoaded()` when a method needs a task's data. It returns the data, waits for it while it loads, or loads it first, and fails with the error if that load fails:
+
+```dart
+Future<void> checkout() async {
+  final Cart cart = await cartTask.ensureLoaded();
+  await repository.placeOrder(cart);
+}
+```
+
+When one load needs the result of another, prefer a single task that awaits both in its `build`.
 
 ### Invalidate the current build
 

@@ -48,6 +48,21 @@ final class AsyncBuildManager {
   /// Completes when the generation of [token] becomes outdated.
   Future<void> whenOutdated(int token) => _generationGuard.whenOutdated(token);
 
+  /// Whether a requested rebuild hasn't started yet.
+  bool get hasPendingRebuild => _pendingRebuild != null;
+
+  /// Waits for the pending or running operation like [refresh], but never
+  /// starts one and leaves captured tokens valid.
+  ///
+  /// Returns `null` when there is no such operation.
+  Future<void>? waitForCurrent() {
+    final _AsyncBuildOperation? operation = _pendingRebuild ?? _activeOperation;
+
+    if (operation == null || !_isCurrentOperation(operation)) return null;
+
+    return _waitForLatestOperation(operation);
+  }
+
   /// Starts the initial operation unless current work already represents it.
   Future<void> startInitial(AsyncBuildExecutor execute) {
     if (_disposed) return Future<void>.value();

@@ -334,6 +334,48 @@ abstract interface class AsyncTask<T> implements AsyncOperations {
   @override
   Future<void> rebuild();
 
+  /// Returns the loaded data, loading it first when needed.
+  ///
+  /// Use this in a method that needs this task's data:
+  ///
+  /// ```dart
+  /// Future<void> checkout() async {
+  ///   final Cart cart = await cartTask.ensureLoaded();
+  ///
+  ///   await repository.placeOrder(cart);
+  /// }
+  /// ```
+  ///
+  /// - When the current state is [AsyncData], returns its data without
+  ///   loading again, even while a [refresh] is running.
+  /// - While loading, waits for that load. If a [rebuild] replaces it, waits
+  ///   for the replacement. For [StreamTask], waits for the first event.
+  /// - Otherwise, such as after an error, calls [refresh] once and waits for
+  ///   the result.
+  ///
+  /// If the load fails without leaving any data, the returned future fails
+  /// with its error, and nothing is loaded again until the next call. It
+  /// fails with a [StateError] when the task is invalidated or disposed, or
+  /// when its stream ends, before there is any data.
+  ///
+  /// Callers may also ignore the returned future; its errors are then not
+  /// reported as unhandled.
+  ///
+  /// To reload data that is already there, such as for pull to refresh, use
+  /// [refresh] instead.
+  ///
+  /// ### Loads that depend on each other
+  ///
+  /// When one load needs the result of another, prefer a single task that
+  /// awaits both in its `build`. Call this in the `build` of a second task
+  /// only when both results need their own state:
+  ///
+  /// - The returned data doesn't follow later changes. When this task is
+  ///   rebuilt for new inputs, also rebuild the second task.
+  /// - Never call it in this task's own `build`, or in two tasks that need
+  ///   each other: they would wait forever.
+  Future<T> ensureLoaded();
+
   /// Invalidates the current build without starting a replacement.
   ///
   /// Pending and running build operations become outdated. Their results,

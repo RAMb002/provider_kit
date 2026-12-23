@@ -10,6 +10,7 @@
   request, once the build becomes outdated.
 - Add `AsyncTask.token` and `AsyncTaskToken` to detect outdated work outside
   `build`.
+- Add `AsyncTask.ensureLoaded` to wait for a task's data.
 - Add `AsyncTask.onInitialize`, which runs once before the first build, and
   `AsyncTask.state`, which reads the owner's state, for lifecycle mixins on
   tasks.

@@ -11,6 +11,7 @@ dart run example/async_state_example.dart
 | [async_state_example.dart](async_state_example.dart) | Loading data with `FutureTask` and handling every state with `when`. Start here. |
 | [stream_task_example.dart](stream_task_example.dart) | Following live updates with `StreamTask`. |
 | [refresh_and_rebuild_example.dart](refresh_and_rebuild_example.dart) | Loading again with `refresh()`, and for a new input with `rebuild()`. |
+| [ensure_loaded_example.dart](ensure_loaded_example.dart) | Waiting for a task's data in a method with `ensureLoaded()`. |
 | [cached_data_example.dart](cached_data_example.dart) | Showing cached data with `publish()` while fresh data loads. |
 | [cancellation_example.dart](cancellation_example.dart) | Cancelling outdated requests with `whenOutdated`. |
 | [load_more_example.dart](load_more_example.dart) | Loading the next page outside `build` with `token()`. |
