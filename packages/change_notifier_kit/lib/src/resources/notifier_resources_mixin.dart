@@ -1,10 +1,9 @@
 import 'package:async_state/async_state.dart';
-import 'package:change_notifier_kit/src/resources/resource_owner.dart';
-import 'package:change_notifier_kit/src/resources/resource_scope.dart';
 import 'package:change_notifier_kit/src/state/state_field.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mutations/mutations.dart';
 import 'package:rate_kit/rate_kit.dart';
+import 'package:state_core/state_core.dart' show ResourceOwner, ResourceScope;
 
 /// Provides automatic lifecycle management for ChangeNotifierKit resources
 /// created by a [ChangeNotifier].

@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 // The hidden integration of state_widgets, which isn't part of its public API.
 // ignore: implementation_imports
-import 'package:state_widgets/src/integration/resolve_tracked_dependency.dart';
+import 'package:state_widgets/src/integration/look_up_source.dart';
 
 /// Looks up provided notifiers for the state widgets.
 extension ProviderSourceContext on BuildContext {
@@ -30,41 +30,10 @@ extension ProviderSourceContext on BuildContext {
   /// Throws a [ProviderNotFoundException] when no [P] is provided above this
   /// context.
   P source<P extends Object>() {
-    // A `.combine` source callback also runs when a watched source changes,
-    // outside a build, so the widget running it registers the dependency
-    // while it builds.
-    if (isTrackingDependencies) {
-      return resolveTrackedDependency<P>(
-        key: P,
-        resolve: (context) => Provider.of<P>(context, listen: false),
-        registerDependency: (context, value, isTracked) {
-          // Provider keeps a selector until the widget selects again, so a
-          // selector for an object the widget no longer reads must ignore
-          // changes.
-          context.select<P, bool>(
-            (provided) => !isTracked() || identical(provided, value),
-          );
-        },
-      );
-    }
-
-    assert(
-      widget is LayoutBuilder || debugDoingBuild,
-      'context.source<$P>() was called outside of a build.\n\n'
-      'Use it while a widget builds, such as in the source callback of a '
-      'state widget. In callbacks such as onPressed, use '
-      'context.read<$P>() instead.',
+    return lookUpSource<P>(
+      this,
+      read: (context) => Provider.of<P>(context, listen: false),
+      select: (context, selector) => context.select<P, bool>(selector),
     );
-
-    final P value = Provider.of<P>(this, listen: false);
-    _dependOnIdentity<P>(this, value);
-
-    return value;
   }
-}
-
-/// Makes [context] rebuild when the provider of [P] replaces [value] with
-/// another object, and not when [value] notifies its listeners.
-void _dependOnIdentity<P extends Object>(BuildContext context, P value) {
-  context.select<P, bool>((provided) => identical(provided, value));
 }

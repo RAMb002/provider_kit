@@ -1,0 +1,471 @@
+// ignore_for_file: invalid_use_of_internal_member
+
+import 'dart:async';
+
+import 'package:async_state/async_state.dart';
+import 'package:async_state/src/task/async_task.dart' show attachAsyncTaskHost;
+import 'package:async_state/src/task/internal/async_task_host.dart';
+import 'package:test/test.dart';
+
+import '../../support/controlled_builds.dart';
+import '../../support/test_error.dart';
+import '../../support/test_owner.dart';
+
+/// Records what a task announces, and starts requested work only when
+/// [startsWork] is `true`.
+final class _Host implements AsyncTaskHost {
+  _Host({this.startsWork = true});
+
+  bool startsWork;
+
+  /// What a caller receives while [startsWork] is `false`.
+  Future<void> answer = Future<void>.value();
+
+  /// Whether each requested operation was a rebuild, in order.
+  final List<bool> requests = <bool>[];
+
+  /// The operations that were not started.
+  final List<Future<void> Function()> held = <Future<void> Function()>[];
+
+  /// Whether each opened stream has ended, in order.
+  final List<bool> ended = <bool>[];
+
+  @override
+  bool hasPendingRebuild = false;
+
+  @override
+  Future<void> runOperation(
+    Future<void> Function() operation, {
+    required bool isRebuild,
+  }) {
+    requests.add(isRebuild);
+    if (startsWork) return operation();
+
+    held.add(operation);
+    return answer;
+  }
+
+  @override
+  void onStreamStarted(Future<void> ended) {
+    final int index = this.ended.length;
+    this.ended.add(false);
+    ended.whenComplete(() => this.ended[index] = true);
+  }
+}
+
+/// A task whose [refresh] does something of its own first.
+final class _LoggingTask extends FutureTask<int> {
+  _LoggingTask({
+    required super.build,
+    required super.getState,
+    required super.setState,
+    super.startInitialBuild,
+  });
+
+  int refreshes = 0;
+
+  @override
+  Future<void> refresh() {
+    refreshes++;
+    return super.refresh();
+  }
+}
+
+void main() {
+  late TestOwner<int> owner;
+  late ControlledBuilds<int> builds;
+
+  setUp(() {
+    owner = TestOwner<int>();
+    builds = ControlledBuilds<int>();
+  });
+
+  FutureTask<int> createTask(_Host host, {bool startInitialBuild = false}) {
+    final FutureTask<int> task = FutureTask<int>(
+      build: builds.call,
+      getState: owner.getState,
+      setState: owner.setState,
+      startInitialBuild: startInitialBuild,
+    );
+    addTearDown(task.dispose);
+    attachAsyncTaskHost(task, host);
+    return task;
+  }
+
+  group('A task with a host', () {
+    test('announces every refresh and rebuild, then works as usual', () async {
+      final _Host host = _Host();
+      final FutureTask<int> task = createTask(host);
+
+      final Future<void> refresh = task.refresh();
+      expect(host.requests, [false]);
+      expect(owner.state, const AsyncLoading<int>());
+      builds.last.complete(1);
+      await refresh;
+      expect(owner.state, const AsyncData<int>(1));
+
+      final Future<void> rebuild = task.rebuild();
+      expect(host.requests, [false, true]);
+      await pumpEventQueue();
+      expect(owner.state, const AsyncLoading<int>());
+      builds.last.complete(2);
+      await rebuild;
+      expect(owner.state, const AsyncData<int>(2));
+      expect(builds.count, 2);
+    });
+
+    test('passes the failure of a started operation to the caller', () async {
+      final FutureTask<int> task = createTask(_Host());
+
+      final Future<void> refresh = task.refresh();
+      builds.last.completeError(const TestError('failed'));
+
+      await expectLater(refresh, throwsA(const TestError('failed')));
+      expect(owner.state.isError, isTrue);
+    });
+
+    test('does nothing while the host holds the work back', () async {
+      final _Host host = _Host(startsWork: false);
+      final FutureTask<int> task = createTask(host);
+
+      await task.refresh();
+      await task.rebuild();
+      await pumpEventQueue();
+
+      expect(host.requests, [false, true]);
+      expect(builds.count, 0);
+      expect(owner.published, isEmpty);
+    });
+
+    test('loads when the host starts held work later', () async {
+      final _Host host = _Host(startsWork: false);
+      final FutureTask<int> task = createTask(host);
+      await task.refresh();
+
+      final Future<void> work = host.held.single();
+      expect(owner.state, const AsyncLoading<int>());
+      builds.last.complete(1);
+      await work;
+
+      expect(owner.state, const AsyncData<int>(1));
+    });
+
+    test('gives the caller the answer of the host', () async {
+      final _Host host = _Host(startsWork: false);
+      final FutureTask<int> task = createTask(host);
+
+      host.answer = Future<void>.error(const TestError('answer'));
+      await expectLater(task.refresh(), throwsA(const TestError('answer')));
+
+      host.answer = Future<void>.error(const TestError('answer'));
+      await expectLater(task.rebuild(), throwsA(const TestError('answer')));
+    });
+
+    test('never leaves a failed answer uncaught', () async {
+      final List<Object> uncaught = <Object>[];
+
+      await runZonedGuarded(() async {
+        final _Host host = _Host(startsWork: false);
+        final FutureTask<int> task = createTask(host);
+
+        host.answer = Future<void>.error(const TestError('refresh'));
+        unawaited(task.refresh());
+        host.answer = Future<void>.error(const TestError('rebuild'));
+        unawaited(task.rebuild());
+        await pumpEventQueue();
+      }, (error, _) => uncaught.add(error));
+
+      expect(uncaught, isEmpty);
+    });
+
+    test('announces a retry from an error state', () async {
+      final _Host host = _Host();
+      final FutureTask<int> task = createTask(host);
+      final Future<void> refresh = task.refresh();
+      builds.last.completeError(const TestError('failed'));
+      await expectLater(refresh, throwsA(const TestError('failed')));
+      host.requests.clear();
+
+      (owner.state as AsyncError<int>).onRetry!();
+
+      expect(host.requests, [false]);
+    });
+
+    test('announces an overridden refresh once', () async {
+      final _Host host = _Host();
+      final _LoggingTask task = _LoggingTask(
+        build: builds.call,
+        getState: owner.getState,
+        setState: owner.setState,
+        startInitialBuild: false,
+      );
+      addTearDown(task.dispose);
+      attachAsyncTaskHost(task, host);
+
+      unawaited(task.refresh());
+
+      expect(task.refreshes, 1);
+      expect(host.requests, [false]);
+    });
+
+    test('does not announce the initial build', () async {
+      final _Host host = _Host(startsWork: false);
+      createTask(host, startInitialBuild: true);
+      await pumpEventQueue();
+
+      expect(host.requests, isEmpty);
+      expect(builds.count, 1);
+    });
+
+    test('announces nothing once disposed', () async {
+      final _Host host = _Host(startsWork: false);
+      final FutureTask<int> task = createTask(host)..dispose();
+
+      await task.refresh();
+      await task.rebuild();
+
+      expect(host.requests, isEmpty);
+      expect(builds.count, 0);
+    });
+  });
+
+  group('ensureLoaded with a host', () {
+    test('asks the host for the load, and returns its data', () async {
+      final _Host host = _Host();
+      final FutureTask<int> task = createTask(host);
+
+      final Future<int> data = task.ensureLoaded();
+      await pumpEventQueue();
+      expect(host.requests, [false]);
+      builds.last.complete(1);
+
+      expect(await data, 1);
+    });
+
+    test('returns the data that a held load published', () async {
+      final _Host host = _Host(startsWork: false);
+      final Completer<void> loaded = Completer<void>();
+      host.answer = loaded.future;
+      final FutureTask<int> task = createTask(host);
+
+      final Future<int> data = task.ensureLoaded();
+      await pumpEventQueue();
+      host.held.single().whenComplete(loaded.complete).ignore();
+      builds.last.complete(1);
+
+      expect(await data, 1);
+      expect(host.requests, [false]);
+    });
+
+    test('fails with the error of a held load that failed', () async {
+      final _Host host = _Host(startsWork: false);
+      final Completer<void> loaded = Completer<void>();
+      host.answer = loaded.future;
+      final FutureTask<int> task = createTask(host);
+
+      final Future<int> data = task.ensureLoaded();
+      await pumpEventQueue();
+      // The host answers its callers normally, even after a failure.
+      host.held.single().whenComplete(loaded.complete).ignore();
+      builds.last.completeError(const TestError('failed'));
+
+      await expectLater(data, throwsA(const TestError('failed')));
+    });
+
+    test('waits for a rebuild that the host has not started yet', () async {
+      owner.state = const AsyncData<int>(1);
+      final _Host host = _Host(startsWork: false);
+      final FutureTask<int> task = createTask(host);
+      final Completer<void> loaded = Completer<void>();
+      host.answer = loaded.future;
+
+      unawaited(task.rebuild());
+      host.hasPendingRebuild = true;
+      int? data;
+      unawaited(task.ensureLoaded().then((value) => data = value));
+      await pumpEventQueue();
+      expect(data, isNull);
+
+      host.hasPendingRebuild = false;
+      host.held.first().whenComplete(loaded.complete).ignore();
+      await pumpEventQueue();
+      expect(data, isNull);
+
+      builds.last.complete(2);
+      await pumpEventQueue();
+      expect(data, 2);
+    });
+
+    test('returns loaded data without asking the host', () async {
+      owner.state = const AsyncData<int>(1);
+      final _Host host = _Host();
+      final FutureTask<int> task = createTask(host);
+
+      expect(await task.ensureLoaded(), 1);
+      expect(host.requests, isEmpty);
+    });
+  });
+
+  group('A StreamTask with a host', () {
+    late List<StreamController<int>> streams;
+
+    setUp(() => streams = <StreamController<int>>[]);
+
+    StreamTask<int> createStreamTask(
+      _Host host, {
+      Stream<int> Function()? build,
+      bool startInitialBuild = false,
+    }) {
+      final StreamTask<int> task = StreamTask<int>(
+        build:
+            build ??
+            () {
+              streams.add(StreamController<int>());
+              return streams.last.stream;
+            },
+        getState: owner.getState,
+        setState: owner.setState,
+        startInitialBuild: startInitialBuild,
+      );
+      addTearDown(task.dispose);
+      attachAsyncTaskHost(task, host);
+      return task;
+    }
+
+    test('stays started through data and errors, until it is done', () async {
+      final _Host host = _Host();
+      final StreamTask<int> task = createStreamTask(host);
+      await task.refresh();
+      expect(host.ended, [false]);
+
+      streams.last
+        ..add(1)
+        ..addError(const TestError('event'))
+        ..add(2);
+      await pumpEventQueue();
+      expect(owner.state, const AsyncData<int>(2));
+      expect(host.ended, [false]);
+
+      await streams.last.close();
+      await pumpEventQueue();
+      expect(host.ended, [true]);
+    });
+
+    final Map<String, void Function(StreamTask<int> task)> replacements = {
+      'refresh': (task) => task.refresh().ignore(),
+      'rebuild': (task) => task.rebuild().ignore(),
+    };
+
+    for (final MapEntry(key: String name, value: replace)
+        in replacements.entries) {
+      test('ends and starts again on $name', () async {
+        final _Host host = _Host();
+        final StreamTask<int> task = createStreamTask(host);
+        await task.refresh();
+
+        replace(task);
+        await pumpEventQueue();
+
+        expect(host.ended, [true, false]);
+      });
+    }
+
+    test('ends on invalidate', () async {
+      final _Host host = _Host();
+      final StreamTask<int> task = createStreamTask(host);
+      await task.refresh();
+
+      task.invalidate();
+      await pumpEventQueue();
+
+      expect(host.ended, [true]);
+    });
+
+    test('ends on dispose', () async {
+      final _Host host = _Host();
+      final StreamTask<int> task = createStreamTask(host);
+      await task.refresh();
+
+      task.dispose();
+      await pumpEventQueue();
+
+      expect(host.ended, [true]);
+    });
+
+    test('announces the stream of the initial build', () async {
+      final _Host host = _Host();
+      createStreamTask(host, startInitialBuild: true);
+      await pumpEventQueue();
+
+      expect(host.requests, isEmpty);
+      expect(host.ended, [false]);
+    });
+
+    test('does not announce a stream that ends while it is opened', () async {
+      final _Host host = _Host();
+      final StreamTask<int> task = createStreamTask(
+        host,
+        build: () => _SyncStream<int>(1),
+      );
+
+      await task.refresh();
+      await pumpEventQueue();
+
+      expect(owner.state, const AsyncData<int>(1));
+      expect(host.ended, isEmpty);
+    });
+
+    test('does not announce a stream outdated while it is opened', () async {
+      final _Host host = _Host();
+      late final StreamTask<int> task;
+      task = createStreamTask(
+        host,
+        build: () {
+          final StreamController<int> stream = StreamController<int>(
+            onListen: () => task.invalidate(),
+          );
+          streams.add(stream);
+          return stream.stream;
+        },
+      );
+
+      await task.refresh();
+      await pumpEventQueue();
+
+      expect(streams.single.hasListener, isFalse);
+      expect(host.ended, isEmpty);
+    });
+
+    test('does not announce a stream that failed to open', () async {
+      final _Host host = _Host();
+      final StreamTask<int> task = createStreamTask(
+        host,
+        build: () => throw const TestError('build'),
+      );
+
+      await expectLater(task.refresh(), throwsA(const TestError('build')));
+
+      expect(host.ended, isEmpty);
+    });
+  });
+}
+
+/// A stream that delivers its only event and ends during `listen`.
+final class _SyncStream<T> extends Stream<T> {
+  _SyncStream(this._event);
+
+  final T _event;
+
+  @override
+  StreamSubscription<T> listen(
+    void Function(T event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) {
+    onData?.call(_event);
+    onDone?.call();
+
+    return const Stream<Never>.empty().listen(null);
+  }
+}

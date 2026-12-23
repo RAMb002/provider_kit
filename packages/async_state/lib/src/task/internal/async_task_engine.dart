@@ -1,5 +1,13 @@
 part of '../async_task.dart';
 
+/// Attaches [host] to [task], a [FutureTask] or a [StreamTask].
+///
+/// Attach it right after creating the task.
+@internal
+void attachAsyncTaskHost(AsyncTask<Object?> task, AsyncTaskHost host) {
+  (task as _AsyncTaskEngine<Object?>)._host = host;
+}
+
 /// The engine shared by [FutureTask] and [StreamTask].
 ///
 /// It coordinates builds through an [AsyncBuildManager], applies the state
@@ -38,6 +46,9 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
 
   bool _isDisposed = false;
 
+  /// Decides when requested work may start, if attached.
+  AsyncTaskHost? _host;
+
   @override
   bool get isDisposed => _isDisposed;
 
@@ -54,7 +65,10 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   Future<void> refresh() {
     if (_isDisposed) return Future<void>.value();
 
-    final Future<void> operation = _buildManager.refresh(_execute);
+    final Future<void> operation = _runOperation(
+      () => _buildManager.refresh(_execute),
+      isRebuild: false,
+    );
 
     // Also support callers that intentionally do not await refresh.
     operation.ignore();
@@ -65,7 +79,10 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   @override
   @nonVirtual
   Future<void> rebuild() {
-    final Future<void> operation = _buildManager.rebuild(_execute);
+    final Future<void> operation = _runOperation(
+      () => _buildManager.rebuild(_execute),
+      isRebuild: true,
+    );
 
     // Callers may await the original future to observe its error.
     operation.ignore();
@@ -156,6 +173,17 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
     }
   }
 
+  /// Starts [operation], unless a host decides when it may start.
+  Future<void> _runOperation(
+    Future<void> Function() operation, {
+    required bool isRebuild,
+  }) {
+    final AsyncTaskHost? host = _isDisposed ? null : _host;
+    if (host == null) return operation();
+
+    return host.runOperation(operation, isRebuild: isRebuild);
+  }
+
   /// Implements [ensureLoaded].
   Future<T> _waitForData() async {
     // A task that was just created first starts its own initial build, in a
@@ -206,6 +234,7 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   /// replace it.
   AsyncData<T>? get _loadedData {
     if (_buildManager.hasPendingRebuild) return null;
+    if (_host?.hasPendingRebuild ?? false) return null;
 
     final AsyncState<T> state = _getState();
     return state is AsyncData<T> ? state : null;

@@ -1,5 +1,5 @@
-import 'package:change_notifier_kit/src/resources/resource_owner.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:state_core/state_core.dart';
+import 'package:test/test.dart';
 
 void main() {
   group('ResourceOwner', () {

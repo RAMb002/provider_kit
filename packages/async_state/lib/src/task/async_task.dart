@@ -4,7 +4,8 @@ import 'package:async_state/src/state/async_state.dart';
 import 'package:async_state/src/task/async_operations.dart';
 import 'package:async_state/src/task/async_task_token.dart';
 import 'package:async_state/src/task/internal/async_build_manager.dart';
-import 'package:state_core/state_core.dart' show GenerationGuard;
+import 'package:async_state/src/task/internal/async_task_host.dart';
+import 'package:state_core/state_core.dart' show Disposable, GenerationGuard;
 import 'package:meta/meta.dart';
 
 part 'future_task.dart';
@@ -257,7 +258,7 @@ part 'stream_task.dart';
 /// }
 /// ```
 /// {@endtemplate}
-abstract interface class AsyncTask<T> implements AsyncOperations {
+abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   /// Whether [dispose] has been called.
   bool get isDisposed;
 
@@ -479,5 +480,6 @@ abstract interface class AsyncTask<T> implements AsyncOperations {
   ///
   /// Subclasses of [FutureTask] and [StreamTask] that override this method
   /// to release their own resources must call `super.dispose()`.
+  @override
   void dispose();
 }

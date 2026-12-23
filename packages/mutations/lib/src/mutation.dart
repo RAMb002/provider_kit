@@ -261,7 +261,7 @@ part 'mutation_state.dart';
 /// - [MutationResult], the outcome of one execution.
 /// - [MutationConcurrency], the available concurrency policies.
 /// - [MutationGroup], for independent mutations by key.
-final class Mutation<T> implements StateSource<MutationState<T>> {
+final class Mutation<T> implements StateSource<MutationState<T>>, Disposable {
   /// Creates an idle mutation.
   ///
   /// [concurrency] decides how a [run] call is handled while another
@@ -493,6 +493,7 @@ final class Mutation<T> implements StateSource<MutationState<T>> {
   ///
   /// A disposed mutation doesn't publish states or call listeners anymore,
   /// and can't be used again. Calling [dispose] more than once has no effect.
+  @override
   void dispose() {
     if (isDisposed) return;
     _notifier.dispose();

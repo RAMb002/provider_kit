@@ -220,7 +220,7 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
   }
 
   Future<void> _subscribe(Stream<T> stream, int token) async {
-    bool subscriptionDone = false;
+    final Completer<void> done = Completer<void>();
     final Completer<void> firstEvent = Completer<void>();
 
     final StreamSubscription<T> subscription = stream.listen(
@@ -239,7 +239,7 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
         }
       },
       onDone: () {
-        subscriptionDone = true;
+        done.complete();
         _handleDone(token);
         _completeOnce(firstEvent);
       },
@@ -253,10 +253,17 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
     }
 
     // A synchronous stream may already have completed during listen().
-    if (!subscriptionDone) {
-      _subscription = subscription;
-      _firstEvent = firstEvent;
-    }
+    if (done.isCompleted) return;
+
+    _subscription = subscription;
+    _firstEvent = firstEvent;
+
+    _host?.onStreamStarted(
+      Future.any(<Future<void>>[
+        done.future,
+        _buildManager.whenOutdated(token),
+      ]),
+    );
   }
 
   /// Also waits for the first event of a subscription that has none yet.

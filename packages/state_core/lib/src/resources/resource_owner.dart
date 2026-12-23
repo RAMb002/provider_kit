@@ -1,11 +1,7 @@
-import 'package:flutter/foundation.dart';
-
-/// Internally tracks resources owned by a ChangeNotifierKit lifecycle host.
+/// Tracks the resources of an owner, and disposes them with it.
 ///
 /// Resources are registered through [own] and disposed in reverse
 /// registration order when [dispose] is called.
-
-@internal
 final class ResourceOwner {
   List<void Function()>? _disposeCallbacks;
   bool _disposed = false;
@@ -20,8 +16,7 @@ final class ResourceOwner {
       onDispose(resource);
 
       throw StateError(
-        'Cannot add a resource to a ChangeNotifierKit owner after it has '
-        'been disposed.',
+        'Cannot add a resource to an owner after it has been disposed.',
       );
     }
 

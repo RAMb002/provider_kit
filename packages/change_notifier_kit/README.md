@@ -457,7 +457,7 @@ To configure options such as a custom duration, create your own instances with `
 
 ### Disposing your own objects
 
-Use `disposeWith(this)` to dispose an object you create yourself together with its owner. It works with every `ChangeNotifier`, including Flutter's controllers, as well as with tasks, stream subscriptions, and timers:
+Use `disposeWith(this)` to dispose an object you create yourself together with its owner. It works with every `ChangeNotifier`, including Flutter's controllers, as well as with tasks, mutations, stream subscriptions, and timers:
 
 ```dart
 late final TextEditingController query =

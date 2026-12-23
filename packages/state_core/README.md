@@ -10,6 +10,7 @@ packages.
 - `ErrorInfo`: a structured description of an error, with a `message` and an
   optional machine-readable `code`.
 - `GenerationGuard`: identifies outdated asynchronous work.
+- `disposeWith`: disposes a resource together with its owner.
 
 ## State sources
 
@@ -112,5 +113,30 @@ Future<void> load() async {
   if (!guard.isCurrent(token)) return;
 
   apply(result);
+}
+```
+
+## Resources
+
+`disposeWith` disposes a `Disposable`, a `StreamSubscription`, or a `Timer`
+together with its owner. The owner implements `ResourceScope`, usually with a
+`ResourceOwner`:
+
+```dart
+class SearchController implements ResourceScope {
+  SearchController(Stream<String> queries) {
+    queries.listen(search).disposeWith(this);
+  }
+
+  final ResourceOwner _owner = ResourceOwner();
+
+  @override
+  void ownResource(void Function() dispose) {
+    _owner.own(dispose, onDispose: (callback) => callback());
+  }
+
+  void search(String query) {}
+
+  void dispose() => _owner.dispose();
 }
 ```

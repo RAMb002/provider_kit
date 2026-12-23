@@ -49,6 +49,24 @@ void main() {
       expect(resource.isDisposed, isTrue);
     });
 
+    test('disposes a task and a mutation with their owner', () {
+      final _Host host = _Host();
+      final FutureTask<int> task = FutureTask<int>(
+        build: () async => 1,
+        getState: AsyncInitial<int>.new,
+        setState: (_) {},
+      ).disposeWith(host);
+      final Mutation<int> mutation = Mutation<int>().disposeWith(host);
+      final MutationGroup<int> group = MutationGroup<int>().disposeWith(host);
+      final Mutation<int> grouped = group('item');
+
+      host.dispose();
+
+      expect(task.isDisposed, isTrue);
+      expect(mutation.isDisposed, isTrue);
+      expect(grouped.isDisposed, isTrue);
+    });
+
     test('cancels a stream subscription with its owner', () async {
       final _Host host = _Host();
       final StreamController<int> events = StreamController<int>();

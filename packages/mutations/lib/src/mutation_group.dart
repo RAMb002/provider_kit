@@ -176,7 +176,7 @@ part of 'mutation.dart';
 /// A key is usually an entity ID, a list item ID, or any other value that
 /// uniquely identifies what the operation applies to. Keys are compared with
 /// `==`.
-final class MutationGroup<T> {
+final class MutationGroup<T> implements Disposable {
   /// Creates an empty group.
   ///
   /// [concurrency] is the policy of every mutation of the group. It defaults
@@ -229,6 +229,7 @@ final class MutationGroup<T> {
   ///
   /// Disposed mutations are forgotten, so a key requested again gets a new
   /// mutation. Disposing a key without a mutation has no effect.
+  @override
   void dispose([Object? key]) {
     if (key != null) {
       _mutations[key]?.dispose();
