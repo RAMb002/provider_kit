@@ -14,7 +14,7 @@ The [README](../README.md) gets you started. This guide follows an async notifie
 
 ## Starting
 
-A `FutureNotifier` or `StreamNotifier` starts in `AsyncLoading`, and runs its first build in a microtask, right after it's created.
+A `FutureNotifier` or `StreamNotifier` starts in `AsyncLoading`, and runs its first build in a microtask, right after it is created.
 
 To show something before the first result, such as cached data, pass it as `initialState`. Data and a custom loading state stay on screen while the first build runs. To wait instead, set `startInitialBuild` to `false`: the notifier starts in `AsyncInitial`, and loads once you call `startBuild()`. `loadingMessage` sets the message of every loading state the builds show.
 
@@ -45,13 +45,15 @@ Future<void> addProduct(Product product) async {
 
 `rebuild()` is for when an input of the build changed, such as a search query. It shows loading right away, and replaces the running build. To keep the previous results on screen until the new ones arrive, call `invalidate()` instead.
 
-`stopBuild()` stops the running build without starting another one, and the state stays as it is. `startBuild()` starts loading again. Use them to pause a `StreamNotifier`, for example while the app is in the background:
+`stopBuild()` stops the running build, and the state stays as it is. `startBuild()` starts loading again, and keeps the current data on screen until the new data arrives. For example, stop a `StreamNotifier` while the app is in the background:
 
 ```dart
-void onPause() => stopBuild();
+void onAppHidden() => stopBuild();
 
-void onResume() => startBuild();
+void onAppVisible() => startBuild();
 ```
+
+> **Note:** `startBuild()` listens to a new stream. Events that were sent while it was stopped are missed, unless the source sends them again.
 
 `startBuild()` does nothing when a build has already started, even if that build failed. `invalidate()` loads nothing before the first build, or after `stopBuild()`, because the next build reads the changed data anyway.
 
@@ -110,7 +112,7 @@ A refresh that was already running when you captured the token does not make it 
 
 ## Error handling
 
-When a build fails with nothing on screen yet, the notifier shows an `AsyncError` with a retry. When it already has data or an error, it keeps it, so a failed refresh doesn't take the data away.
+When a build fails with nothing on screen yet, the notifier shows an `AsyncError` with a retry. When it already has data or an error, that state is kept, so a failed refresh does not hide what is on screen.
 
 Either way, the failure is reported. The observer receives every failure, including those that kept the data. The `onError` hook runs only for failures that became the error state, and for `setError`, so you can react to what the user sees:
 
@@ -122,11 +124,11 @@ void onError(Object error, StackTrace stackTrace) {
 }
 ```
 
-An `AsyncError` you set yourself with `state =` reaches neither, since it isn't a failure of the notifier.
+An `AsyncError` that you set yourself with `state =` is not reported, because it is not a failure of the notifier.
 
 ## Showing the previous data
 
-`rebuild()` shows loading, which clears the screen while a new search runs. To show the previous results together with a loading indicator, add `ExAsyncStateCacheMixin`. It remembers the last state of each kind the notifier left:
+`rebuild()` shows loading, which clears the screen while a new search runs. To show the previous results together with a loading indicator, add `ExAsyncStateCacheMixin`. It remembers the previous initial, loading, data, and error state of the notifier:
 
 ```dart
 class SearchNotifier extends FutureNotifier<List<Product>>
@@ -150,7 +152,7 @@ AsyncStateBuilder(
 );
 ```
 
-`exInitialState`, `exLoadingState`, `exDataState`, and `exErrorState` hold the last state of each kind. `clearCache()` forgets them, and so does disposal.
+Read the remembered states from `exInitialState`, `exLoadingState`, `exDataState`, and `exErrorState`. They are cleared by `clearCache()`, and when the notifier is disposed.
 
 ## Reusable mixins
 
@@ -187,7 +189,7 @@ An exception thrown by a hook or the observer is reported to `FlutterError.onErr
 
 ## Custom notifiers
 
-To build a notifier of your own with the same hooks and observer reporting, extend `NotifierBase` from the base library:
+To write your own notifier with the same hooks and observer reporting, extend `NotifierBase` from the base library:
 
 ```dart
 import 'package:change_notifier_kit/change_notifier_kit_base.dart';

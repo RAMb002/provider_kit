@@ -5,20 +5,23 @@ part of 'async_task.dart';
 ///
 /// `build` provides the stream for the current inputs. The task manages
 /// subscription setup, state transitions, refreshes, rebuilds, and the
-/// validity of stream events, and publishes states through the owner's
-/// `setState`.
+/// validity of stream events, and publishes states through `setState`.
 ///
 /// ### Basic Usage
 ///
 /// ```dart
-/// final StreamTask<List<Message>> messagesTask = StreamTask<List<Message>>(
-///   build: () => repository.watchMessages(roomId: roomId),
-///   getState: () => state,
-///   setState: (AsyncState<List<Message>> next) => state = next,
-/// );
+/// AsyncState<List<Message>> state = const AsyncLoading<List<Message>>();
 ///
-/// await messagesTask.refresh();
+/// late final StreamTask<List<Message>> messagesTask =
+///     StreamTask<List<Message>>(
+///       build: () => repository.watchMessages(roomId: roomId),
+///       getState: () => state,
+///       setState: (AsyncState<List<Message>> next) => state = next,
+///     );
 ///
+/// messagesTask.startBuild();
+///
+/// // When the task is no longer needed:
 /// messagesTask.dispose();
 /// ```
 /// {@endtemplate}
@@ -85,8 +88,7 @@ part of 'async_task.dart';
 /// to finish. Errors from outdated operations are ignored; an error from the
 /// latest relevant operation is propagated with its original stack trace.
 ///
-/// Events and published states from outdated builds cannot change the
-/// owner's state.
+/// Events and published states from outdated builds cannot change the state.
 ///
 /// ### Refreshing
 ///
@@ -103,18 +105,21 @@ part of 'async_task.dart';
 /// [invalidate] also restarts the subscription and keeps existing data. It
 /// replaces a setup operation that is already running instead of joining it.
 ///
-/// ### Pausing and resuming
+/// ### Stopping and starting again
 ///
-/// Call [stopBuild] to cancel the subscription, and [startBuild] to subscribe
-/// again, such as while the app is in the background:
+/// Call [stopBuild] to cancel the subscription, such as while the app is in
+/// the background, and [startBuild] to listen to a new stream:
 ///
 /// ```dart
-/// void onPause() => messagesTask.stopBuild();
-/// void onResume() => messagesTask.startBuild();
+/// messagesTask.stopBuild();
+///
+/// // Later:
+/// messagesTask.startBuild();
 /// ```
 ///
-/// While it is stopped, events are missed and the owner's state is left
-/// unchanged. Any operations waiting for the stopped build complete normally.
+/// While the task is stopped, the state stays as it is, and events are missed,
+/// unless the source sends them again. Any operations waiting for the stopped
+/// build complete normally.
 ///
 /// Subscription cancellation may still be completing when [stopBuild] returns.
 /// The next build waits for that cleanup to finish before establishing a new

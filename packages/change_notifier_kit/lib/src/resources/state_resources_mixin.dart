@@ -49,7 +49,7 @@ mixin StateResourcesMixin<T extends StatefulWidget> on State<T>
 
   /// Creates a [StateField] owned by this state.
   ///
-  /// The field is automatically disposed when the state is disposed.
+  /// The [StateField] is automatically disposed when the state is disposed.
   StateField<TValue> stateField<TValue>(TValue initialState) {
     return _resourceOwner.own(
       StateField<TValue>(initialState),

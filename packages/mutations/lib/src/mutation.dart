@@ -45,20 +45,16 @@ part 'mutation_state.dart';
 ///
 /// ### Basic usage
 ///
-/// Create a mutation in the class that owns the operation, such as a
-/// controller or a service, and reuse the same instance whenever the
-/// operation is performed:
+/// Create a mutation once, and call [run] each time the operation is
+/// performed:
 ///
 /// ```dart
-/// final class AuthController {
-///   final Mutation<User> signIn = Mutation<User>();
+/// final Mutation<User> signIn = Mutation<User>();
 ///
-///   Future<MutationResult<User>> signInWith(String email) {
-///     return signIn.run(() => api.signIn(email));
-///   }
+/// await signIn.run(() => api.signIn(email));
 ///
-///   void dispose() => signIn.dispose();
-/// }
+/// // When the mutation is no longer needed:
+/// signIn.dispose();
 /// ```
 ///
 /// ### Listening to the state
@@ -67,7 +63,7 @@ part 'mutation_state.dart';
 /// [StateSubscription] is cancelled:
 ///
 /// ```dart
-/// final StateSubscription subscription = auth.signIn.subscribe(
+/// final StateSubscription subscription = signIn.subscribe(
 ///   (MutationState<User> state) {
 ///     final String label = state.when(
 ///       idle: () => 'Sign in',
@@ -93,7 +89,7 @@ part 'mutation_state.dart';
 /// of that execution:
 ///
 /// ```dart
-/// await auth.signIn.run(
+/// await signIn.run(
 ///   () => api.signIn(email),
 ///   onSuccess: (User user) => session.save(user),
 ///   onError: (Object error, StackTrace stackTrace) => logger.error(error),
@@ -132,7 +128,9 @@ part 'mutation_state.dart';
 /// operation:
 ///
 /// ```dart
-/// final MutationResult<User> result = await auth.signInWith(email);
+/// final MutationResult<User> result = await signIn.run(
+///   () => api.signIn(email),
+/// );
 ///
 /// result.when(
 ///   succeeded: (User user) => openHome(user),
@@ -164,8 +162,8 @@ part 'mutation_state.dart';
 /// ```
 ///
 /// Each call would create a new instance with no subscribers, and nothing
-/// would see its state. It would also never be disposed. Keep the mutation in
-/// the object that owns the operation instead.
+/// would see its state. It would also never be disposed. Create the mutation
+/// once and reuse it instead.
 ///
 /// ### Concurrent executions
 ///
@@ -241,12 +239,10 @@ part 'mutation_state.dart';
 ///
 /// ### Disposing
 ///
-/// Dispose a mutation when the object that owns it is disposed:
+/// Dispose a mutation when it is no longer needed:
 ///
 /// ```dart
-/// void dispose() {
-///   signIn.dispose();
-/// }
+/// signIn.dispose();
 /// ```
 ///
 /// Disposing stops further state updates, invalidates active executions whose
@@ -490,8 +486,7 @@ final class Mutation<T> implements StateSource<MutationState<T>>, Disposable {
     _setState(MutationIdle<T>._());
   }
 
-  /// Releases this mutation. Call it when the owner of the mutation is
-  /// disposed.
+  /// Releases this mutation. Call it when the mutation is no longer needed.
   ///
   /// Active executions whose outcomes haven't been committed, and queued
   /// executions, complete with [MutationIgnored] and

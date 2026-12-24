@@ -6,7 +6,7 @@ A small shop app with one feature of [change_notifier_kit](../) per page.
 flutter run
 ```
 
-Pages that load data have a **Simulate** menu with only the network conditions their feature reacts to: going offline, a slow network, a failed request, or no results. **Reopen page** applies them to the first load. Each page has a network of its own, so a condition never carries over to another page.
+Pages that load data have a **Simulate** menu with only the network conditions their feature reacts to: going offline, a slow network, a failed request, or no results. **Reopen page** applies them to the first load. Each page has its own simulated network, so a condition never carries over to another page.
 
 | Page | Shows |
 | --- | --- |
@@ -32,7 +32,7 @@ lib/
 │   └── recipes/
 ├── app/             The app, the home screen, and the pages with their conditions
 ├── data/            A fake shop API, its network conditions, and models
-└── widgets/         The UI the examples share, with no state of its own
+└── widgets/         The UI that the examples share
 ```
 
 Each page creates its notifier in its `State` and disposes it with `disposeWith(this)`. The console prints every notifier's changes, through `DebugNotifierObserver`.

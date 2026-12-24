@@ -48,7 +48,7 @@ class ProductsCubit extends FutureCubit<ProductPage> {
 - `isLoading` ignores the extra calls that scrolling makes.
 - Comparing the data drops a page that belongs to an older list, such as one that arrives after a refresh.
 
-The footer follows the mutation:
+The footer shows the state of the mutation:
 
 ```dart
 class NextPageFooter extends StatelessWidget {

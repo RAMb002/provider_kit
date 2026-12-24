@@ -5,19 +5,23 @@ part of 'async_task.dart';
 ///
 /// `build` loads data for the current inputs. The task manages loading,
 /// data, and error states, along with refreshes and rebuilds, and publishes
-/// them through the owner's `setState`.
+/// them through `setState`.
 ///
 /// ### Basic Usage
 ///
 /// ```dart
-/// final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
-///   build: repository.fetchProducts,
-///   getState: () => state,
-///   setState: (AsyncState<List<Product>> next) => state = next,
-/// );
+/// AsyncState<List<Product>> state = const AsyncLoading<List<Product>>();
 ///
-/// await productsTask.refresh();
+/// late final FutureTask<List<Product>> productsTask =
+///     FutureTask<List<Product>>(
+///       build: () => repository.fetchProducts(),
+///       getState: () => state,
+///       setState: (AsyncState<List<Product>> next) => state = next,
+///     );
 ///
+/// productsTask.startBuild();
+///
+/// // When the task is no longer needed:
 /// productsTask.dispose();
 /// ```
 /// {@endtemplate}
@@ -30,7 +34,7 @@ part of 'async_task.dart';
 /// - A successful result becomes [AsyncData], including an empty collection.
 /// - A failure transitions to [AsyncError] when no usable data is available.
 ///
-/// The owner can start with [AsyncData] when data is already available.
+/// The first state can be [AsyncData] when data is already available.
 /// {@endtemplate}
 ///
 /// {@template async_state.future_task.state_messages}
@@ -50,23 +54,24 @@ part of 'async_task.dart';
 /// cached value through [publish], then return the remote result:
 ///
 /// ```dart
-/// productsTask = FutureTask<List<Product>>(
-///   build: () async {
-///     try {
-///       final List<Product>? cached = await cache.readProducts();
+/// late final FutureTask<List<Product>> productsTask =
+///     FutureTask<List<Product>>(
+///       build: () async {
+///         try {
+///           final List<Product>? cached = await cache.readProducts();
 ///
-///       if (cached != null) {
-///         productsTask.publish(AsyncData<List<Product>>(cached));
-///       }
-///     } catch (_) {
-///       // Cache is optional. Continue to the remote request.
-///     }
+///           if (cached != null) {
+///             productsTask.publish(AsyncData<List<Product>>(cached));
+///           }
+///         } catch (_) {
+///           // Cache is optional. Continue to the remote request.
+///         }
 ///
-///     return repository.fetchProducts();
-///   },
-///   getState: () => state,
-///   setState: (AsyncState<List<Product>> next) => state = next,
-/// );
+///         return repository.fetchProducts();
+///       },
+///       getState: () => state,
+///       setState: (AsyncState<List<Product>> next) => state = next,
+///     );
 /// ```
 ///
 /// When the remote request succeeds, the task publishes its returned result
@@ -94,8 +99,8 @@ part of 'async_task.dart';
 /// are ignored. When the build succeeds, its returned value becomes the final
 /// state.
 ///
-/// Publishing directly through the owner's own setter is not protected
-/// against outdated builds. Use [publish] inside `build`.
+/// Setting the state directly is not protected against outdated builds. Use
+/// [publish] inside `build`.
 ///
 /// Handle cache errors inside `build` when the cache is optional and a cache
 /// failure shouldn't prevent the remote request from running.
@@ -136,11 +141,12 @@ part of 'async_task.dart';
 /// ```dart
 /// String query = '';
 ///
-/// final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
-///   build: () => repository.fetchProducts(query: query),
-///   getState: () => state,
-///   setState: (AsyncState<List<Product>> next) => state = next,
-/// );
+/// late final FutureTask<List<Product>> productsTask =
+///     FutureTask<List<Product>>(
+///       build: () => repository.fetchProducts(query: query),
+///       getState: () => state,
+///       setState: (AsyncState<List<Product>> next) => state = next,
+///     );
 ///
 /// void search(String value) {
 ///   query = value;
@@ -195,8 +201,8 @@ part of 'async_task.dart';
 /// stopped, its waiting future completes normally. This does not guarantee
 /// that new data was loaded.
 ///
-/// [stopBuild] does not change the owner's state. Publish [AsyncInitial] or
-/// another state through the owner when a state reset is required.
+/// [stopBuild] doesn't change the state. To reset it, set it to
+/// [AsyncInitial] yourself.
 ///
 /// Call [startBuild] or [refresh] to load again with the current inputs, or
 /// [rebuild] when the inputs changed.
@@ -233,8 +239,8 @@ part of 'async_task.dart';
 /// }
 /// ```
 ///
-/// [startBuild] starts the first build after the subclass constructor has
-/// completed, so [build] can use the subclass's fields.
+/// [startBuild] starts the first build in a microtask, so [build] can safely
+/// use the values that the subclass constructor sets.
 /// {@endtemplate}
 ///
 /// {@macro async_state.async_task.ownership}

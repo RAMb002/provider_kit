@@ -24,9 +24,9 @@
 - **Combined State** — Combine several notifiers into a single, typed state.
 - **Structured Async States** — Built-in initial, loading, data, empty, and error states with reusable, customizable UI.
 - **Mutations** — Handle user-triggered operations with observable states, execution results, and configurable concurrency.
-- **Reactive Fields** — Manage supporting values independently from a notifier's main state.
+- **State Fields** — Manage supporting values with a `StateField`, independently from a notifier's main state.
 - **Error Mapping & Observation** — Centralize error information and monitor notifier lifecycle events and state changes.
-- **Automatic Resource Disposal** — Automatically dispose owned resources when their owner is disposed.
+- **Automatic Resource Disposal** — Automatically dispose mutations, tasks, and other resources together with their notifier.
 
 ## Contents
 
@@ -100,7 +100,7 @@ class CounterNotifier extends StateNotifier<int> {
 
 ### StateField
 
-`StateField<T>` is a lightweight reactive field for managing supporting state independently from a notifier's main state. It is useful for values such as search queries, filters, sorting options, and UI preferences.
+`StateField<T>` is a lightweight reactive value for managing supporting state independently from a notifier's main state. It is useful for values such as search queries, filters, sorting options, and UI preferences.
 
 ```dart
 final StateField<String> query = StateField<String>('');
@@ -108,7 +108,7 @@ final StateField<String> query = StateField<String>('');
 query.state = 'shoes';
 ```
 
-Unlike the state of a `StateNotifier`, the state of a `StateField` can be set from outside. Call `query.dispose()` when the field is no longer needed, or create it as a [resource](#automatic-resource-disposal) to have it disposed automatically.
+Unlike the state of a `StateNotifier`, the state of a `StateField` can be set from outside. Call `query.dispose()` when the `StateField` is no longer needed, or create it as a [resource](#automatic-resource-disposal) to have it disposed automatically.
 
 ### Providing notifiers
 
@@ -261,7 +261,7 @@ Future<void> addProduct(Product product) async {
 }
 ```
 
-Use `stopBuild()` and `startBuild()` to stop loading and start it again, for example to pause a `StreamNotifier`. See [Reloading](https://github.com/RAMb002/provider_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md#reloading) for details.
+Use `stopBuild()` to stop loading and `startBuild()` to start it again, for example to stop listening to a stream while the app is in the background. See [Reloading](https://github.com/RAMb002/provider_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md#reloading) for details.
 
 > **Outdated builds:** The results of outdated builds are ignored automatically, so a slow response never overwrites newer state. To cancel an outdated request, see [Outdated work](https://github.com/RAMb002/provider_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md#outdated-work).
 
@@ -330,7 +330,7 @@ There are three async state widgets:
 - `AsyncStateListener` — performs side effects when a state is reached.
 - `AsyncStateConsumer` — combines listening and building in one widget.
 
-Each state has its own builder, and only `dataBuilder` is required. States without a builder of their own show the app's default widgets.
+Each state has its own builder, and only `dataBuilder` is required. The other states show the app's default widgets.
 
 See [Async state widgets](https://pub.dev/packages/state_widgets#async-state-widgets) in the state_widgets documentation for details.
 
@@ -402,7 +402,7 @@ See [Mutation](https://pub.dev/packages/mutations#mutation) in the mutations doc
 
 <!-- #endinclude -->
 
-Create a mutation in the notifier that owns the operation, and dispose it together with the notifier:
+Create a mutation in your notifier, and dispose it together with the notifier:
 
 ```dart
 class AuthNotifier extends ChangeNotifier {
@@ -436,7 +436,7 @@ StateBuilder(
 );
 ```
 
-The widget listens to the mutation rather than to the notifier that holds it, so it rebuilds only when the state of the mutation changes.
+The widget listens to the mutation, not to the notifier, so it rebuilds only when the state of the mutation changes.
 
 `run()` also returns a `MutationResult` describing the outcome of that specific execution, for example to navigate after a successful sign-in. See [Handling execution results](https://pub.dev/packages/mutations#handling-execution-results) in the mutations documentation for details.
 
@@ -466,13 +466,13 @@ final MutationGroup<void> deleteTodo = MutationGroup();
 deleteTodo(todo.id).run(() => api.deleteTodo(todo.id));
 ```
 
-Dispose the group together with its owner, just like a mutation: `deleteTodo.dispose()`.
+Dispose the group together with the notifier, just like a mutation: `deleteTodo.dispose()`.
 
 ---
 
 ## Automatic resource disposal
 
-Every notifier of provider_kit automatically disposes the resources it creates when it is disposed, so you do not need to override `dispose()` for each field, mutation, or debouncer.
+Every notifier of provider_kit automatically disposes the resources it creates when it is disposed, so you do not need to override `dispose()` for each `StateField`, mutation, or debouncer.
 
 Declare the resources with `late final`:
 
@@ -506,7 +506,7 @@ A task loads nothing until it is started, for example with `startBuild()` in the
 
 The same methods are available outside these notifiers:
 
-- `ResourceNotifier` — a `ChangeNotifier` that owns resources, and has no state of its own.
+- `ResourceNotifier` — a `ChangeNotifier` without a state, for classes that only need resources.
 - `NotifierResourcesMixin` — adds the methods to a `ChangeNotifier` that extends another class.
 - `StateResourcesMixin` — adds the methods to the `State` of a `StatefulWidget`:
 
@@ -527,13 +527,13 @@ debounceRun(() => search(query));
 throttleRun(() => submit(), key: 'submit');
 ```
 
-Each owner keeps one shared `Debounce` and one shared `Throttle`, created on first use. Calls without a key share the same operation, while calls with different keys run independently.
+Each notifier keeps one shared `Debounce` and one shared `Throttle`, created on first use. Calls without a key share the same operation, while calls with different keys run independently.
 
 To configure options such as a custom duration, create your own instances with `debounce()` and `throttle()`. See [Debounce](https://pub.dev/packages/rate_kit#debounce) and [Throttle](https://pub.dev/packages/rate_kit#throttle) in the rate_kit documentation for details.
 
 ### Disposing your own objects
 
-Use `disposeWith(this)` to dispose an object you create yourself together with its owner. It works with every `ChangeNotifier`, including Flutter's controllers, as well as with tasks, mutations, stream subscriptions, and timers:
+Use `disposeWith(this)` to dispose an object together with the notifier or the `State` that creates it. It works with every `ChangeNotifier`, including Flutter's controllers, as well as with tasks, mutations, stream subscriptions, and timers:
 
 ```dart
 late final TextEditingController query =
@@ -593,7 +593,7 @@ class AnalyticsObserver extends StateObserver {
 
 ## Single state object
 
-A single state object holds everything a screen shows in one immutable state, such as its filters and its loaded data. Make the asynchronous data a field of type `AsyncState` in that state, and load it with a `futureTask` or `streamTask` [resource](#automatic-resource-disposal):
+A single state object holds everything a screen shows in one immutable state, such as its filters and its loaded data. Add the asynchronous data to that state as an `AsyncState`, and load it with a `futureTask` or `streamTask` [resource](#automatic-resource-disposal):
 
 ```dart
 typedef ProductFilters = ({String query, Category? category});

@@ -3,7 +3,7 @@
 [![pub package](https://img.shields.io/pub/v/state_widgets.svg)](https://pub.dev/packages/state_widgets)
 [![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-blue.svg)](https://opensource.org/license/bsd-2-clause/)
 
-**state_widgets** is a Flutter package of widgets for building UI from application state and responding to its changes. It provides builders, listeners, and consumers for plain state, dedicated widgets for asynchronous data with loading, error, empty, and data presentations, and app-wide default widgets that are configured once. The widgets work with any state source, including notifiers, mutations, and classes of your own.
+**state_widgets** is a Flutter package of widgets for building UI from application state and responding to its changes. It provides builders, listeners, and consumers for plain state, dedicated widgets for asynchronous data with loading, error, empty, and data presentations, and app-wide default widgets that are configured once. The widgets work with any state source, including notifiers, mutations, and your own classes.
 
 ## Features
 
@@ -46,7 +46,7 @@ import 'package:state_widgets/state_widgets.dart';
 
 ### State sources
 
-The widgets work with any `StateSource`: an object that holds a current `state` and notifies its subscribers when it changes. `StateSource` is exported by this package, so any class of your own can implement it.
+The widgets work with any `StateSource`: an object that holds a current `state` and notifies its subscribers when it changes. `StateSource` is exported by this package, so your own classes can implement it too.
 
 The following packages provide state sources that work with every widget:
 
@@ -152,7 +152,7 @@ StateListener.select(
 );
 ```
 
-> **Note:** Selected values are compared with `==`. Return a field, a record, or a class with value equality. A new list never equals the previous one, so the widget would react to every change.
+> **Note:** Selected values are compared with `==`. Return a single value, a record, or a class with value equality. A new list never equals the previous one, so the widget would react to every change.
 
 ### Combined state widgets
 
@@ -167,7 +167,7 @@ The `.combine` constructors combine several notifiers into a single, typed state
   />
 </p>
 
-The `source` callback reads each notifier through `.watch` and returns them together. It can return any Dart type, including records, lists, and classes of your own.
+The `source` callback reads each notifier through `.watch` and returns them together. It can return any Dart type, including records, lists, and your own classes.
 
 ```dart
 StateBuilder.combine(
@@ -200,7 +200,7 @@ WatchBuilder(
 
 ### Notifiers from the widget tree
 
-The `source` callback receives the widget's own `context`, so it can resolve the notifier from the widget tree, for example through an `InheritedWidget` of your own:
+The `source` callback receives the widget's own `context`, so it can resolve the notifier from the widget tree, for example through your own `InheritedWidget`:
 
 ```dart
 StateBuilder(
@@ -249,7 +249,7 @@ There are three async state widgets:
 - `AsyncStateListener` — performs side effects when a state is reached.
 - `AsyncStateConsumer` — combines listening and building in one widget.
 
-Each state has its own builder, and only `dataBuilder` is required. States without a builder of their own show the app's default widgets.
+Each state has its own builder, and only `dataBuilder` is required. The other states show the app's default widgets.
 
 <!-- #endregion -->
 
@@ -275,7 +275,7 @@ AsyncStateWidgetDefaults(
 
 Every builder is optional. `isSliver` is `true` when the async widget is a [sliver](#slivers). For every state except data, an async widget shows:
 
-1. Its own builder, when it has one.
+1. The builder you pass to the widget.
 2. Otherwise, the default builder of the nearest `AsyncStateWidgetDefaults`.
 3. Otherwise, a built-in widget.
 
@@ -288,7 +288,7 @@ The built-in widgets are centered and follow the app's theme:
 | Error | An error icon, the error's message ("Something went wrong" when it is blank), and a **Retry** button when the error can be retried |
 | Empty data | An empty icon, "No data found", and a **Reload** button when the notifier can be reloaded |
 
-Their messages are resolved through the [`messageResolver`](#localized-messages). Their own text, such as the button labels, is in English. To translate it, provide your own builders.
+Their messages are resolved through the [`messageResolver`](#localized-messages). Other text, such as the button labels, is in English. To translate it, provide your own builders.
 
 ### AsyncStateBuilder
 
@@ -371,7 +371,7 @@ StateBuilder(
 );
 ```
 
-Because `AsyncStateView` has no notifier, pass it the `operations` that load its state, such as its task or an async notifier. The empty widget reloads them, and so does the error widget when the error has no `onRetry` of its own.
+Because `AsyncStateView` has no notifier, pass it the `operations` that load its state, such as its task or an async notifier. The empty widget reloads them, and so does the error widget when the error has no `onRetry`.
 
 To let a view reload a task without being able to publish states or dispose it, expose the task as `AsyncOperations`:
 
@@ -452,7 +452,7 @@ StateBuilder.combine(
 
 ### Empty data
 
-An empty `Iterable` or `Map` is treated as empty data. When an empty builder is available, either the widget's own or the default one, it is shown instead of `dataBuilder`. Likewise, `onEmpty` is called instead of `onData`.
+An empty `Iterable` or `Map` is treated as empty data. The empty widget is then shown instead of `dataBuilder`, and `onEmpty`, when provided, is called instead of `onData`.
 
 ```dart
 AsyncStateBuilder(
@@ -470,7 +470,7 @@ Set `handleEmpty` to `false` to pass empty data to `dataBuilder` and `onData`. A
 
 #### Custom empty data
 
-When the data is a type of your own, such as a catalog that holds its products and filters, use `emptyWhen` to decide when it is empty:
+When the data is your own type, such as a catalog that holds its products and filters, use `emptyWhen` to decide when it is empty:
 
 ```dart
 AsyncStateBuilder(
@@ -489,7 +489,7 @@ AsyncStateBuilder(
 
 `ErrorStateDetails.onRetry` reloads the data, in this order of precedence:
 
-1. The error's own `onRetry`. Errors published by the tasks of async_state always provide one.
+1. The `onRetry` of the error. Errors published by the tasks of async_state always provide one.
 2. Otherwise, a refresh of the notifier when it implements `AsyncOperations`, such as a notifier that forwards them to its task.
 3. Otherwise, `null`, so the UI can hide its retry button.
 

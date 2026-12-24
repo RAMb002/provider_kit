@@ -6,7 +6,7 @@ A small shop app with one feature of [cubit_kit](../) per page.
 flutter run
 ```
 
-Pages that load data have a **Simulate** menu with only the network conditions their feature reacts to: going offline, a slow network, a failed request, or no results. **Reopen page** applies them to the first load. Each page has a network of its own, so a condition never carries over to another page.
+Pages that load data have a **Simulate** menu with only the network conditions their feature reacts to: going offline, a slow network, a failed request, or no results. **Reopen page** applies them to the first load. Each page has its own simulated network, so a condition never carries over to another page.
 
 | Page | Shows |
 | --- | --- |

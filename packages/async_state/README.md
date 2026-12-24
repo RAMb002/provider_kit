@@ -3,7 +3,7 @@
 [![pub package](https://img.shields.io/pub/v/async_state.svg)](https://pub.dev/packages/async_state)
 [![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-blue.svg)](https://opensource.org/license/bsd-2-clause/)
 
-**async_state** is a pure Dart package for loading asynchronous data into your application state. It provides a sealed `AsyncState<T>` model and two tasks, `FutureTask` and `StreamTask`, that run your futures and streams, publish the matching states, and protect you from outdated results. Tasks do not hold or observe state themselves, so they work with any state holder: a plain Dart class, a Flutter `ChangeNotifier`, or any state-management package.
+**async_state** is a pure Dart package for loading asynchronous data into your application state. It provides a sealed `AsyncState<T>` model and two tasks, `FutureTask` and `StreamTask`, that run your futures and streams, publish the matching states, and protect you from outdated results. Tasks do not store the state themselves, so they work with plain Dart classes, Flutter's `ChangeNotifier`, and any state-management package.
 
 ## Features
 
@@ -12,7 +12,7 @@
 - **Async Safety** — Results, events, and states from outdated builds are ignored automatically.
 - **Cancellation** — Stop outdated work, such as a network request, the moment a newer build replaces it.
 - **Refresh, Invalidate, and Rebuild** — Refresh visible data, load it again after a change, or reload for new inputs.
-- **Pause and Resume** — Stop a task, such as a stream, and start it again later.
+- **Stop and Start** — Stop a task, such as a stream, and start it again later.
 - **Cached Data** — Publish cached data while fresh data loads, protected against outdated builds.
 - **Derived States** — Filter, sort, or convert the data of a state without storing a second copy.
 - **Combined States** — Combine several states into one, with a single loading state, error, and retry.
@@ -33,6 +33,7 @@
   - [StreamTask](#streamtask)
 - [Shared Task Features](#shared-task-features)
   - [Constructor options](#constructor-options)
+  - [Control the loading](#control-the-loading)
   - [Start the first build](#start-the-first-build)
   - [Refresh, invalidate, and rebuild](#refresh-invalidate-and-rebuild)
   - [Stop and start again](#stop-and-start-again)
@@ -184,58 +185,53 @@ Records of two to ten states can be combined. To combine any number of states of
 final AsyncState<List<User>> members = memberStates.combine();
 ```
 
-Combining stores nothing and listens to nothing, so combine again whenever the states change, for example in a getter.
+`combine()` uses the current states and does not follow later changes. Call it again when the states change, for example in a getter.
 
 ## Tasks
 
-A task runs your asynchronous work and publishes the resulting states. It never stores the state: the object that owns the state, called the owner, keeps it and passes the task two callbacks:
+A task runs your asynchronous work and updates an `AsyncState` with the result. It does not store the state. You keep the state in your own variable, and tell the task how to read and update it:
 
-- `getState` — reads the owner's current state.
-- `setState` — publishes a new state through the owner.
+- `getState` — returns the current state.
+- `setState` — saves the new state.
 
-The state can live anywhere: a class field, a widget's state, or a property of a larger state object. The task only reads and writes that one `AsyncState<T>`.
+The state can also be part of a larger state object. The task only reads and updates that one `AsyncState<T>`.
 
 ### FutureTask
 
-`FutureTask<T>` loads a single result through a `Future`. Provide `build`, and the task publishes `AsyncLoading`, then `AsyncData` or `AsyncError`.
+`FutureTask<T>` loads a single result through a `Future`. Provide `build`, and the task publishes `AsyncLoading`, then `AsyncData` or `AsyncError`:
 
 ```dart
-class ProductsController {
-  ProductsController(this.repository) {
-    productsTask.startBuild();
-  }
+AsyncState<List<Product>> state = const AsyncLoading<List<Product>>();
 
-  final ProductRepository repository;
-
-  AsyncState<List<Product>> state = const AsyncLoading<List<Product>>();
-
-  late final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
-    build: repository.fetchProducts,
-    getState: () => state,
-    setState: (AsyncState<List<Product>> next) => state = next,
-  );
-
-  void dispose() => productsTask.dispose();
-}
+late final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
+  build: () => repository.fetchProducts(),
+  getState: () => state,
+  setState: (AsyncState<List<Product>> next) => state = next,
+);
 ```
 
-The field is `late` because its initializer uses other members of the class. Creating the task loads nothing; `startBuild()` starts the first build.
+Creating a task loads nothing. Call `startBuild()` to start loading, and `dispose()` when the task is no longer needed:
+
+```dart
+productsTask.startBuild();
+
+// When the task is no longer needed:
+productsTask.dispose();
+```
 
 ### StreamTask
 
-`StreamTask<T>` follows continuous updates through a `Stream`. Provide `build`, and the task manages the subscription and publishes each event as `AsyncData`.
+`StreamTask<T>` follows continuous updates through a `Stream`. Provide `build`, and the task manages the subscription and publishes each event as `AsyncData`:
 
 ```dart
-final StreamTask<List<Message>> messagesTask = StreamTask<List<Message>>(
+late final StreamTask<List<Message>> messagesTask = StreamTask<List<Message>>(
   build: () => repository.watchMessages(roomId: roomId),
   getState: () => state,
   setState: (AsyncState<List<Message>> next) => state = next,
 );
-
-messagesTask.startBuild();
 ```
 
-Stream errors are handled like build failures, and later data recovers from an error. When the stream completes, the current state is kept.
+Start and dispose it like a `FutureTask`. An error from the stream is handled like a failed build, and the next data replaces it. When the stream ends, the current state stays as it is.
 
 ## Shared Task Features
 
@@ -245,26 +241,32 @@ Both `FutureTask` and `StreamTask` share the following features.
 
 `build` · `getState` · `setState` · `onError` (default: `null`) · `loadingMessage` (default: `null`).
 
-### Start the first build
+### Control the loading
 
-Call `startBuild()` where the state is created, such as in the constructor of its class or in the `initState` of a widget, to load the data right away:
-
-- The build starts once the constructor has completed, so `build` can use every field.
-- Once a build has started, `startBuild()` does nothing, even when that build failed. Use `refresh()` to load again.
-
-Without `startBuild()`, the first call to `refresh()`, `rebuild()`, or `ensureLoaded()` starts the first build. Start the state at `AsyncLoading` when you call `startBuild()` right away, and at `AsyncInitial` otherwise.
-
-### Refresh, invalidate, and rebuild
-
-Three methods run `build` again:
+Every task has five methods that control its loading:
 
 | Method | Use it | Existing data | A running build |
 | --- | --- | --- | --- |
+| `startBuild()` | To load for the first time, or again after `stopBuild()` | Stays visible | Continues |
 | `refresh()` | To load the same data again, such as for pull to refresh | Stays visible | Is joined |
 | `invalidate()` | After a change, such as saving an item | Stays visible | Is replaced |
 | `rebuild()` | When an input changes, such as a search query | Is replaced by `AsyncLoading` | Is replaced |
+| `stopBuild()` | To stop loading, such as while the app is in the background | Stays visible | Is stopped |
 
-Existing data stays visible until the new result replaces it, and is preserved if the new build fails. Without data, for example after an error, every method publishes `AsyncLoading`.
+### Start the first build
+
+Call `startBuild()` to load the data for the first time:
+
+- The build starts in a microtask, so it is safe to call `startBuild()` in a constructor.
+- Once a build has started, `startBuild()` does nothing, even when that build failed. Use `refresh()` to load again.
+
+Without `startBuild()`, the first call to `refresh()`, `rebuild()`, or `ensureLoaded()` starts the first build.
+
+Use `AsyncLoading` as the first state when you call `startBuild()` right away, and `AsyncInitial` when you load later.
+
+### Refresh, invalidate, and rebuild
+
+`refresh()` and `invalidate()` keep the existing data visible until the new data arrives, and also when the new build fails. Without data, for example after an error, they publish `AsyncLoading`.
 
 `invalidate()` marks the data as out of date and loads it again. A `refresh()` would join a running build, which may have read the data before the change:
 
@@ -275,14 +277,14 @@ Future<void> addProduct(Product product) async {
 }
 ```
 
-Before the first build, `invalidate()` loads nothing, because that build reads the changed data anyway.
+Before the first build, `invalidate()` loads nothing, because the first build reads the changed data anyway.
 
-`rebuild()` clears the data, because it belongs to the old inputs:
+`rebuild()` publishes `AsyncLoading`, because the existing data belongs to the previous input:
 
 ```dart
 String query = '';
 
-final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
+late final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
   build: () => repository.fetchProducts(query: query),
   getState: () => state,
   setState: (AsyncState<List<Product>> next) => state = next,
@@ -294,25 +296,28 @@ void search(String value) {
 }
 ```
 
-Several `invalidate()` and `rebuild()` calls made before the next build starts run a single build with the latest inputs.
+Calling `invalidate()` or `rebuild()` several times in a row runs a single build, with the latest inputs.
 
-Every method returns a future that completes when the latest relevant build finishes, and fails with its original error and stack trace. You can also ignore it.
+`refresh()`, `invalidate()`, and `rebuild()` return a future that completes when the latest build finishes, and fails with the error of that build. You can ignore the future.
 
 ### Stop and start again
 
-Use `stopBuild()` to stop the current build without starting a replacement or changing the current state. A `StreamTask` also cancels its subscription. `startBuild()` then starts loading again and keeps the existing data visible, so together they pause and resume a stream:
+Call `stopBuild()` to stop loading. The current state stays as it is, and a `StreamTask` cancels its subscription. Call `startBuild()` to load again. The existing data stays visible until the new data arrives:
 
 ```dart
-void onPause() => messagesTask.stopBuild();
+messagesTask.stopBuild();
 
-void onResume() => messagesTask.startBuild();
+// Later:
+messagesTask.startBuild();
 ```
+
+> **Note:** `startBuild()` listens to a new stream. Events that were sent while the task was stopped are missed, unless the source sends them again.
 
 While a task is stopped, `invalidate()` loads nothing, because the next build reads the changed data anyway.
 
 ### Wait for the data
 
-Use `ensureLoaded()` when a method needs a task's data. It returns the data, waits for it while it loads, or loads it first, and fails with the error if that load fails:
+Use `ensureLoaded()` when a method needs the data of a task. It returns the existing data, or loads the data first when there is none. If loading fails, it throws the error:
 
 ```dart
 Future<void> checkout() async {
@@ -321,27 +326,25 @@ Future<void> checkout() async {
 }
 ```
 
-When one load needs the result of another, prefer a single task that awaits both in its `build`.
+When one request needs the result of another, use a single task and await both requests in its `build`.
 
 ### Outdated work
 
 A build becomes outdated when `invalidate()` or `rebuild()` replaces it, or `stopBuild()` or `dispose()` stops it. Its later results, events, and published states are ignored automatically, so an older build never overwrites newer state.
 
-`refresh()` never makes a build outdated. It joins a running build, because that build's result is still the one that will be published, and it starts a new build only when none is running.
+`refresh()` never makes a build outdated. It joins the running build, and starts a new one only when none is running.
 
-The outdated work itself still runs to the end, though. To stop it, pass `whenOutdated` to work that can be cancelled, such as a network request. It is a `Future<void>` that completes when the running build becomes outdated:
+The result of an outdated build is ignored, but its work still runs to the end. To stop work that can be cancelled, such as a network request, pass it `whenOutdated`, a `Future<void>` that completes when the build becomes outdated:
 
 ```dart
-late final FutureTask<List<Product>> searchTask;
-
-searchTask = FutureTask<List<Product>>(
+late final FutureTask<List<Product>> searchTask = FutureTask<List<Product>>(
   build: () => repository.search(query, cancelled: searchTask.whenOutdated),
   getState: () => state,
   setState: (AsyncState<List<Product>> next) => state = next,
 );
 ```
 
-Every keystroke that calls `searchTask.rebuild()` now cancels the previous request.
+When `searchTask.rebuild()` runs on every keystroke, each call now cancels the previous request.
 
 Only the code that talks to the network needs to know how to cancel. For example, with `dio`:
 
@@ -364,11 +367,11 @@ Future<List<Product>> search(String query, {Future<void>? cancelled}) async {
 }
 ```
 
-Passing `cancelled` is optional at every level. Without it, outdated results are still ignored; the request just runs to the end.
+The `cancelled` parameter is optional. Without it, outdated results are still ignored, but the request runs to the end.
 
 #### Work outside build
 
-`whenOutdated` is only available inside `build`. For asynchronous work outside `build` that updates the same state, such as loading the next page, capture a `token()` first:
+`whenOutdated` is only available inside `build`. To update the same state from asynchronous work outside `build`, such as loading the next page, capture a `token()` before the work starts:
 
 ```dart
 Future<void> loadNextPage() async {
@@ -382,16 +385,16 @@ Future<void> loadNextPage() async {
 }
 ```
 
-The token becomes outdated after the next refresh, rebuild, invalidation, or disposal, so a page loaded for old data is not appended to the data that replaces it. A refresh that was already running when you captured the token does not make it outdated. When that can happen, compare the data from before and after the `await` instead. Check `isOutdated` after each `await`. The request itself is not cancelled. It runs to the end, and its result is ignored.
+The token becomes outdated when the task loads again, or when it is stopped or disposed, so a page of the old data is not added to the new data. Check `isOutdated` after each `await`. The request itself is not cancelled. It runs to the end, and its result is ignored.
+
+> **Note:** A refresh that was already running when you captured the token does not make it outdated. When that can happen, compare the data from before and after the `await` instead.
 
 ### Publishing states
 
-Use `publish()` to publish a state through the owner. Inside `build`, a published state is ignored once that build is outdated. This makes it the right way to show cached data while fresh data loads:
+Use `publish()` to update the state from inside `build`, for example to show cached data while fresh data loads. The state is ignored when the build is already outdated:
 
 ```dart
-late final FutureTask<List<Product>> productsTask;
-
-productsTask = FutureTask<List<Product>>(
+late final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
   build: () async {
     final List<Product>? cached = await cache.readProducts();
 
@@ -404,7 +407,7 @@ productsTask = FutureTask<List<Product>>(
 );
 ```
 
-If the remote request fails, the cached data is preserved. Outside `build`, `publish()` publishes directly, like the owner's own setter.
+If the remote request fails, the cached data is kept. Outside `build`, `publish()` updates the state directly.
 
 ### Reusable tasks
 
@@ -443,7 +446,7 @@ Future<void> refresh() {
 
 ### Lifecycle mixins
 
-To add a feature to any task, write a mixin on `AsyncTask`. `onInitialize()` runs once, right before the first build, and `dispose()` runs when the task is disposed. `state` reads the owner's state:
+To add a feature to any task, write a mixin on `AsyncTask`. `onInitialize()` runs once, right before the first build, and `dispose()` runs when the task is disposed. `state` returns the current state:
 
 ```dart
 mixin RefreshWhenOnline<T> on AsyncTask<T> {
@@ -467,7 +470,7 @@ mixin RefreshWhenOnline<T> on AsyncTask<T> {
 class OnlineFutureTask<T> = FutureTask<T> with RefreshWhenOnline<T>;
 ```
 
-Always call `super`. A task disposed before its first microtask never runs `onInitialize()`, so `dispose()` must also work without it.
+Always call `super`. A task can be disposed before `onInitialize()` has run, so `dispose()` must also work without it.
 
 ### Error handling
 
@@ -509,13 +512,13 @@ Use `onError` for side effects only, such as logging. To control the state a fai
 
 ### Disposal
 
-Call `dispose()` when the owner is disposed. Outdated work can still finish later; disposal ensures its results never reach an owner that no longer exists, and cancels a `StreamTask`'s subscription.
+Call `dispose()` when the task is no longer needed, for example when the class or widget that uses it is disposed. The task then ignores every later result, and a `StreamTask` cancels its subscription.
 
 ## AsyncTask
 
 `AsyncTask<T>` is the common interface of `FutureTask` and `StreamTask`. Use it as a type for code that works with any task.
 
-Extend `FutureTask` or `StreamTask` to create your own tasks. Implement `AsyncTask` directly only for types that must be usable wherever a task is accepted, such as test doubles.
+To create your own tasks, extend `FutureTask` or `StreamTask`. Implement `AsyncTask` directly only for a fake task in your tests.
 
 ### AsyncOperations
 
@@ -537,7 +540,7 @@ await dashboard.refresh();
 
 `refresh()`, `invalidate()`, and `rebuild()` run every operation together and complete when all of them finish. If any fail, the first failure in list order is rethrown. `startBuild()` and `stopBuild()` start and stop every operation.
 
-The result is an `AsyncOperations` too, so it can be exposed like a single task. Each owner still disposes its own tasks.
+The result is an `AsyncOperations` too, so you can use it like a single task. It does not dispose the tasks, so dispose each of them yourself.
 
 ## Testing
 

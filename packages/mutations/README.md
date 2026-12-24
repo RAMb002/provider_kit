@@ -3,7 +3,7 @@
 [![pub package](https://img.shields.io/pub/v/mutations.svg)](https://pub.dev/packages/mutations)
 [![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-blue.svg)](https://opensource.org/license/bsd-2-clause/)
 
-**mutations** is a pure Dart package for operations that change data, such as signing in, submitting a form, or deleting an item. A `Mutation` runs your operation, publishes its idle, loading, success, and error states, and returns the outcome of each execution. Mutations are `StateSource`s, so they work with any state holder: a plain Dart class, a Flutter `ChangeNotifier`, or any state-management package.
+**mutations** is a pure Dart package for operations that change data, such as signing in, submitting a form, or deleting an item. A `Mutation` runs your operation, publishes its idle, loading, success, and error states, and returns the outcome of each execution. Mutations work with plain Dart classes, Flutter's `ChangeNotifier`, and any state-management package.
 
 ## Features
 
@@ -81,21 +81,18 @@ Idle → Loading
 
 <!-- #endregion -->
 
-Create a mutation once, in the class that owns the operation, and call `run()` each time the operation is performed:
+Create a mutation once, and call `run()` each time the operation is performed:
 
 ```dart
-final class AuthController {
-  final Mutation<User> signIn = Mutation<User>();
+final Mutation<User> signIn = Mutation<User>();
 
-  Future<MutationResult<User>> signInWith(String email, String password) {
-    return signIn.run(() => api.signIn(email, password));
-  }
+await signIn.run(() => api.signIn(email, password));
 
-  void dispose() => signIn.dispose();
-}
+// When the mutation is no longer needed:
+signIn.dispose();
 ```
 
-Calling `run()` does not create a new mutation. It updates the state of the same instance, so everything listening to it sees the progress.
+Every `run()` updates the state of the same mutation, so everything that listens to it sees the progress.
 
 ### Listening to the state
 
@@ -110,7 +107,7 @@ final StateSubscription subscription = signIn.subscribe(
 subscription.cancel();
 ```
 
-Call `cancel()` when you no longer need the updates, for example when the object that subscribed is disposed.
+Call `cancel()` when you no longer need the updates.
 
 Mutations also provide `data` and `dataOrNull` getters, and `isIdle`, `isLoading`, `isSuccess`, and `isError` checks.
 
@@ -150,7 +147,9 @@ final bool isBusy = signIn.state.maybeWhen(
 Errors thrown by the operation are returned as `MutationErrored` rather than rethrown. Use `when()` to handle each outcome:
 
 ```dart
-final MutationResult<User> result = await auth.signInWith(email, password);
+final MutationResult<User> result = await signIn.run(
+  () => api.signIn(email, password),
+);
 
 result.when(
   succeeded: (User user) => openHome(user),
@@ -193,7 +192,7 @@ Ignored executions complete with `MutationIgnored` and never change the state or
 
 ### Cancelling outdated work
 
-An execution becomes outdated when a newer one replaces it, or when `reset()` or `dispose()` invalidates it. Its outcome is ignored automatically, but the operation itself still runs to the end. To stop it, pass `whenOutdated` to work that can be cancelled, such as a network request. It is a `Future<void>` that completes when the running execution becomes outdated:
+An execution becomes outdated when a newer one replaces it, or when you call `reset()` or `dispose()`. Its outcome is ignored automatically, but its work still runs to the end. To stop work that can be cancelled, such as a network request, pass it `whenOutdated`, a `Future<void>` that completes when the execution becomes outdated:
 
 ```dart
 final Mutation<List<Product>> search = Mutation<List<Product>>(
@@ -230,11 +229,11 @@ Future<List<Product>> search(String query, {Future<void>? cancelled}) async {
 }
 ```
 
-- **Cancelling never publishes an error.** The request throws when it is cancelled, but the execution is already outdated, so it completes with `MutationIgnored`, and the state and callbacks are left alone.
-- **Nothing is kept afterwards.** `whenOutdated` belongs to the execution that reads it, and is released when that execution ends, together with everything attached to it, such as the `CancelToken`, even when work started by the action outlives the execution. It never completes once the outcome is committed.
+- **Cancelling never publishes an error.** The cancelled request throws, but its execution is already outdated. It completes with `MutationIgnored`, the state does not change, and no callback runs.
+- **Nothing stays in memory.** When an execution ends, its `whenOutdated` is released, together with everything attached to it, such as the `CancelToken`. After that, it never completes.
 - **It is only available inside the action passed to `run()`**, including after its `await`s and in the functions it calls. Reading it anywhere else throws a `StateError`.
 
-Passing `cancelled` is optional at every level. Without it, outdated outcomes are still ignored; the request just runs to the end.
+The `cancelled` parameter is optional. Without it, outdated outcomes are still ignored, but the request runs to the end.
 
 ### Reset and disposal
 
@@ -248,9 +247,9 @@ After a reset, the mutation works like a new one: the next `run()` starts right 
 
 > **Important:** `reset()` does not undo a request that was already sent. Do not reset a mutation while it runs an operation that must not happen twice, such as a payment.
 
-Call `dispose()` when the owner of the mutation is disposed. A disposed mutation cannot be used again.
+Call `dispose()` when the mutation is no longer needed. A disposed mutation cannot be used again.
 
-Both ignore the outcome of active executions that have not completed, and of queued executions, and complete their [`whenOutdated`](#cancelling-outdated-work). An outcome that is already committed still completes, and its callbacks still finish.
+Both methods ignore the outcome of running and queued executions, and complete their [`whenOutdated`](#cancelling-outdated-work). When an execution has already published its outcome, its callbacks still run to the end.
 
 ## MutationGroup
 
@@ -280,11 +279,11 @@ final Mutation<void> mutation = deleteTodo(todo.id);
 await mutation.run(() => api.deleteTodo(todo.id));
 ```
 
-Calling the group with a key returns the mutation of that key, and creates it on first use. The same key returns the same mutation while the group keeps it, so code that is recreated, such as a list item, finds its state again.
+The group creates the mutation of a key on first use, and returns the same mutation for that key afterwards. A list item that is rebuilt therefore finds its state again.
 
 ### Automatic disposal
 
-The group disposes a mutation once it is unused: it has no subscriptions and no pending executions. A loading mutation is kept until its executions complete, and a mutation that was never used is kept until it is.
+The group disposes a mutation when nothing listens to it and no execution is running. A new mutation is kept until it has been used.
 
 Successes and errors are disposed too, unless they are listed in `keepAliveStates`:
 
@@ -294,7 +293,7 @@ final MutationGroup<void> deleteTodo = MutationGroup<void>(
 );
 ```
 
-Kept mutations stay in memory until they are disposed, so keep states alive sparingly in large groups.
+These mutations stay in memory until you reset or dispose them, so use `keepAliveStates` with care in large groups.
 
 ### Manual disposal
 
@@ -304,7 +303,7 @@ Dispose the mutation of one key, for example when its item is removed:
 deleteTodo.dispose(todo.id);
 ```
 
-Dispose the whole group when its owner is disposed:
+Dispose the whole group when it is no longer needed:
 
 ```dart
 deleteTodo.dispose();

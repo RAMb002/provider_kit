@@ -94,7 +94,7 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
 
   /// Creates a [StateField] managed by this mixin.
   ///
-  /// The field is automatically disposed when the notifier is disposed.
+  /// The [StateField] is automatically disposed when the notifier is disposed.
   @protected
   StateField<T> stateField<T>(T initialState) {
     return _resourceOwner.own(
@@ -142,8 +142,8 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   /// {@template change_notifier_kit.resources_mixin.future_task}
   /// Creates a [FutureTask] managed by this mixin.
   ///
-  /// The task publishes to the state that `getState` and `setState` read and
-  /// write, such as one field of a larger state:
+  /// `getState` returns the current [AsyncState], and `setState` saves the new
+  /// one. It can be a part of a larger state:
   ///
   /// ```dart
   /// late final FutureTask<List<Product>> productsTask = futureTask(

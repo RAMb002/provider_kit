@@ -15,7 +15,7 @@
 - **Structured Async States** — Built-in initial, loading, data, empty, and error states with reusable, customizable UI.
 - **Mutations** — Handle user-triggered operations with observable states, execution results, and configurable concurrency.
 - **Error Mapping & Observation** — Centralize error information, and receive every failed load in `Bloc.observer`.
-- **Automatic Resource Disposal** — Automatically dispose owned resources when their Cubit or Bloc closes.
+- **Automatic Resource Disposal** — Automatically dispose mutations, tasks, and other resources when their Cubit or Bloc closes.
 
 ## Contents
 
@@ -266,7 +266,7 @@ Future<void> addProduct(Product product) async {
 }
 ```
 
-Use `stopBuild()` and `startBuild()` to stop loading and start it again, for example to pause a `StreamCubit`. See [Reloading](doc/in_depth.md#reloading) for details.
+Use `stopBuild()` to stop loading and `startBuild()` to start it again, for example to stop listening to a stream while the app is in the background. See [Reloading](doc/in_depth.md#reloading) for details.
 
 > **Outdated builds:** The results of outdated builds are ignored automatically, so a slow response never overwrites newer state. To cancel an outdated request, see [Outdated work](doc/in_depth.md#outdated-work).
 
@@ -312,7 +312,7 @@ There are three async state widgets:
 - `AsyncStateListener` — performs side effects when a state is reached.
 - `AsyncStateConsumer` — combines listening and building in one widget.
 
-Each state has its own builder, and only `dataBuilder` is required. States without a builder of their own show the app's default widgets.
+Each state has its own builder, and only `dataBuilder` is required. The other states show the app's default widgets.
 
 See [Async state widgets](https://pub.dev/packages/state_widgets#async-state-widgets) in the state_widgets documentation for details.
 
@@ -384,7 +384,7 @@ See [Mutation](https://pub.dev/packages/mutations#mutation) in the mutations doc
 
 <!-- #endinclude -->
 
-Create a mutation with `mutation()` in the Cubit or Bloc that owns the operation. It is disposed automatically when its owner closes:
+Create a mutation in your Cubit or Bloc with `mutation()`. It is disposed automatically when the Cubit or Bloc closes:
 
 ```dart
 class AuthCubit extends SourceCubit<User?> {
@@ -417,7 +417,7 @@ StateBuilder(
 );
 ```
 
-The widget listens to the mutation rather than to the Cubit that holds it, so it rebuilds only when the state of the mutation changes.
+The widget listens to the mutation, not to the Cubit, so it rebuilds only when the state of the mutation changes.
 
 `run()` also returns a `MutationResult` describing the outcome of that specific execution, for example to navigate after a successful sign-in. See [Handling execution results](https://pub.dev/packages/mutations#handling-execution-results) in the mutations documentation for details.
 
@@ -498,7 +498,7 @@ To configure options such as a custom duration, create your own instances with `
 
 ### Disposing your own objects
 
-Use `disposeWith(this)` to dispose an object you create yourself together with its Cubit or Bloc. It works with tasks, mutations, stream subscriptions, and timers:
+Use `disposeWith(this)` to dispose an object together with the Cubit or Bloc that creates it. It works with tasks, mutations, stream subscriptions, and timers:
 
 ```dart
 class SettingsCubit extends SourceCubit<Settings> {
@@ -555,7 +555,7 @@ class AppBlocObserver extends BlocObserver {
 }
 ```
 
-A mutation is not a Cubit, so it has an observer of its own. Extend `StateObserver`, and pass it to `CubitKit.configure` as the `mutationObserver`:
+A mutation is not a Cubit, so it has its own observer. Extend `StateObserver`, and pass it to `CubitKit.configure` as the `mutationObserver`:
 
 ```dart
 class MutationLogger extends StateObserver {
@@ -571,7 +571,7 @@ class MutationLogger extends StateObserver {
 
 ## Single state object
 
-A single state object holds everything a screen shows in one immutable state, such as its filter and its loaded data. Make the asynchronous data a field of type `AsyncState` in that state:
+A single state object holds everything a screen shows in one immutable state, such as its filter and its loaded data. Add the asynchronous data to that state as an `AsyncState`:
 
 ```dart
 class TodosState {
@@ -592,7 +592,7 @@ class TodosState {
 }
 ```
 
-Load the field with a `futureTask` or `streamTask` [resource](#automatic-resource-disposal). `getState` and `setState` read and write the field:
+Load the data with a `futureTask` or `streamTask` [resource](#automatic-resource-disposal). `getState` returns the current `AsyncState`, and `setState` saves the new one:
 
 ```dart
 class TodosCubit extends SourceCubit<TodosState> {

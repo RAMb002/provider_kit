@@ -16,9 +16,9 @@ import 'package:state_core/state_core.dart';
 /// );
 /// ```
 ///
-/// Dispose a field you create yourself. Fields created through `stateField` of
-/// `NotifierResourcesMixin` or `StateResourcesMixin` are disposed with their
-/// owner:
+/// Dispose a [StateField] that you create yourself. One created with
+/// `stateField`, from `NotifierResourcesMixin` or `StateResourcesMixin`, is
+/// disposed automatically:
 ///
 /// ```dart
 /// class LoginNotifier extends ChangeNotifier with NotifierResourcesMixin {
@@ -33,7 +33,7 @@ class StateField<T> extends ChangeNotifier implements StateSource<T> {
   T _state;
   bool _disposed = false;
 
-  /// Whether this field is still active and can be updated.
+  /// Whether this [StateField] is still active and can be updated.
   ///
   /// Returns `false` after [dispose] has been called.
   bool get mounted => !_disposed;
@@ -53,8 +53,8 @@ class StateField<T> extends ChangeNotifier implements StateSource<T> {
 
   /// Updates the state and notifies listeners when the value changes.
   ///
-  /// Updating a disposed field is considered a programming error in debug
-  /// builds and is safely ignored in release builds.
+  /// Updating a disposed [StateField] is considered a programming error in
+  /// debug builds and is safely ignored in release builds.
   set state(T value) {
     assert(!_disposed, 'StateField<$T> was used after being disposed.');
 
@@ -64,9 +64,9 @@ class StateField<T> extends ChangeNotifier implements StateSource<T> {
     notifyListeners();
   }
 
-  /// Disposes this field and releases its listeners.
+  /// Disposes this [StateField] and releases its listeners.
   ///
-  /// A disposed field must not be used again.
+  /// A disposed [StateField] must not be used again.
   @override
   void dispose() {
     if (_disposed) return;

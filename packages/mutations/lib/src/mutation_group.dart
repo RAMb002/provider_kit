@@ -146,7 +146,7 @@ part of 'mutation.dart';
 /// deleteTodo.dispose(todo.id);
 /// ```
 ///
-/// Dispose every mutation of the group when its owner is disposed:
+/// Dispose every mutation of the group when it is no longer needed:
 ///
 /// ```dart
 /// deleteTodo.dispose();

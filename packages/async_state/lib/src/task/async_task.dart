@@ -16,8 +16,8 @@ part 'internal/async_task_engine_token.dart';
 part 'stream_task.dart';
 
 /// {@template async_state.async_task.intro}
-/// The common interface of tasks that execute asynchronous work for an
-/// [AsyncState] owned by someone else.
+/// The common interface of tasks that run asynchronous work and update an
+/// [AsyncState] with the result.
 ///
 /// Use [FutureTask] for asynchronous operations that produce a single
 /// result, or [StreamTask] for continuous asynchronous updates.
@@ -54,29 +54,23 @@ part 'stream_task.dart';
 /// instead.
 ///
 /// {@template async_state.async_task.ownership}
-/// ### Ownership
+/// ### Where the state lives
 ///
-/// A task is an executor. It never stores the state.
+/// A task doesn't store the state. You keep the [AsyncState] in your own
+/// variable, and tell the task how to read and update it:
 ///
-/// The owner, any object that holds the state, keeps the authoritative
-/// [AsyncState] and remains its single source of truth. The task
-/// reads and writes it only through the callbacks it receives:
+/// - `getState` returns the current state.
+/// - `setState` saves the new state.
 ///
-/// - `getState` reads the owner's current state whenever the task needs it.
-/// - `setState` publishes a new state through the owner's own publication
-///   mechanism.
+/// A task has no listeners. To react to changes, listen to the object that
+/// holds the state, such as a notifier.
 ///
-/// The task only keeps execution bookkeeping, such as build generations,
-/// waiting callers and, for [StreamTask], the active subscription. Tasks are
-/// not observable; listeners subscribe to the owner.
+/// Use [AsyncLoading] as the first state when you call [startBuild] right
+/// away, and [AsyncInitial] when you load later.
 ///
-/// The owner is responsible for its initial state. When the owner calls
-/// [startBuild] right away, start it at [AsyncLoading]; otherwise start it at
-/// [AsyncInitial].
-///
-/// The owner can also publish states itself. The next task operation reads
-/// the latest state through `getState`. Within `build`, publish through
-/// [publish] so that states from outdated builds are ignored.
+/// You can also set the state yourself at any time: the task always reads the
+/// latest one through `getState`. Inside `build`, use [publish] instead, so
+/// that states from outdated builds are ignored.
 /// {@endtemplate}
 ///
 /// {@template async_state.async_task.constructor_options}
@@ -84,8 +78,8 @@ part 'stream_task.dart';
 ///
 /// - `build`: Creates the asynchronous work for the current inputs. Required
 ///   unless a subclass overrides the task's `build` method instead.
-/// - `getState`: Reads the owner's current state.
-/// - `setState`: Publishes a new state through the owner.
+/// - `getState`: Returns the current state.
+/// - `setState`: Saves the new state.
 /// - `onError`: Optional callback invoked with every failure of the current
 ///   build, including failures that preserve existing data. See
 ///   "Reporting errors" below.
@@ -98,34 +92,27 @@ part 'stream_task.dart';
 /// {@template async_state.async_task.lifecycle}
 /// ### Lifecycle
 ///
-/// Create the task where the state lives, and call [startBuild] in the
-/// constructor, or in a widget's `initState`, to load the data right away:
+/// Call [startBuild] to start loading, and [dispose] when the task is no
+/// longer needed:
 ///
 /// ```dart
-/// class ProductsController {
-///   ProductsController(this.repository) {
-///     productsTask.startBuild();
-///   }
+/// AsyncState<List<Product>> state = const AsyncLoading<List<Product>>();
 ///
-///   final ProductRepository repository;
+/// late final FutureTask<List<Product>> productsTask =
+///     FutureTask<List<Product>>(
+///       build: () => repository.fetchProducts(),
+///       getState: () => state,
+///       setState: (AsyncState<List<Product>> next) => state = next,
+///     );
 ///
-///   AsyncState<List<Product>> state = const AsyncLoading<List<Product>>();
+/// productsTask.startBuild();
 ///
-///   late final FutureTask<List<Product>> productsTask =
-///       FutureTask<List<Product>>(
-///         build: repository.fetchProducts,
-///         getState: () => state,
-///         setState: (AsyncState<List<Product>> next) => state = next,
-///       );
-///
-///   void dispose() => productsTask.dispose();
-/// }
+/// // When the task is no longer needed:
+/// productsTask.dispose();
 /// ```
 ///
 /// Without [startBuild], the task loads nothing until the first call to
 /// [refresh], [rebuild], or [ensureLoaded].
-///
-/// Call [dispose] when the owner is disposed.
 ///
 /// To attach behavior to a task, such as refreshing it when the device is
 /// back online, write a mixin on [AsyncTask] that sets it up in
@@ -162,8 +149,8 @@ part 'stream_task.dart';
 ///
 /// - Before a build, the task publishes [AsyncLoading] unless existing data
 ///   can be preserved. [startBuild] and [refresh] preserve existing
-///   [AsyncData]; [startBuild] also preserves an [AsyncLoading] that the
-///   owner already set. A [rebuild] always publishes [AsyncLoading], because
+///   [AsyncData]; [startBuild] also preserves an [AsyncLoading] that is
+///   already set. A [rebuild] always publishes [AsyncLoading], because
 ///   existing data may no longer match the updated inputs.
 /// - Successful results are represented as [AsyncData]. Empty collections are
 ///   successful results too, for example `AsyncData<List<Product>>([])`.
@@ -192,15 +179,14 @@ part 'stream_task.dart';
 ///
 /// `onError` is for side effects only, such as logging, crash reporting, or
 /// showing a message when a refresh fails while existing data stays visible.
-/// It is called after the task has applied its error policy, so the owner's
-/// state already reflects the failure.
+/// It is called after the task has applied its error policy, so the state
+/// already reflects the failure.
 ///
 /// - Don't change the state in `onError`; it would overwrite the policy's
 ///   result. To control the state a failure produces, catch the error inside
 ///   `build` and [publish] an [AsyncError] before rethrowing.
 /// - States published through [publish] in `onError` are ignored once the
-///   failing build is outdated. Publishing directly through the owner is not
-///   protected.
+///   failing build is outdated. States you set directly are not protected.
 /// - Don't call [rebuild] from `onError`; if the source keeps failing, every
 ///   failure starts another build.
 /// - An error thrown by `setState` while data is published is handled like a
@@ -270,9 +256,10 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   /// Whether [dispose] has been called.
   bool get isDisposed;
 
-  /// The owner's current state, read through `getState`.
+  /// The current state, read through `getState`.
   ///
-  /// The task isn't observable: to follow the state, listen to the owner.
+  /// A task has no listeners: to react to changes, listen to the object that
+  /// holds the state.
   AsyncState<T> get state;
 
   /// Called once, right before the first build starts, or in a microtask
@@ -293,20 +280,20 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
 
   /// Starts loading, unless a build has already started.
   ///
-  /// Call it where the state is created, to load the data right away:
+  /// Creating a task loads nothing, so call this to load the data for the
+  /// first time:
   ///
   /// ```dart
-  /// ProductsController(this.repository) {
-  ///   productsTask.startBuild();
-  /// }
+  /// productsTask.startBuild();
   /// ```
   ///
-  /// - The build starts in a microtask, once the constructor that calls this
-  ///   has completed.
+  /// - The build starts in a microtask, so it's safe to call this in a
+  ///   constructor.
   /// - It keeps the current [AsyncData] or [AsyncLoading].
   /// - Once a build has started, this does nothing, even when that build failed
   ///   or something else started it. Use [refresh] to load again.
-  /// - After [stopBuild], it starts loading again, such as to resume a stream.
+  /// - After [stopBuild], it starts loading again. A [StreamTask] listens to a
+  ///   new stream.
   ///
   /// A failure becomes a state and is passed to `onError`. To wait for the
   /// data, use [ensureLoaded].
@@ -444,24 +431,26 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   /// events, and state publications are ignored. Callers waiting for them
   /// complete normally.
   ///
-  /// For [StreamTask], the active stream subscription is also cancelled, so
-  /// this pauses a stream that [startBuild] resumes:
+  /// For [StreamTask], the active stream subscription is also cancelled.
+  /// [startBuild] then listens to a new stream, so events that were sent in
+  /// between are missed, unless the source sends them again:
   ///
   /// ```dart
-  /// void onPause() => messagesTask.stopBuild();
-  /// void onResume() => messagesTask.startBuild();
+  /// messagesTask.stopBuild();
+  ///
+  /// // Later:
+  /// messagesTask.startBuild();
   /// ```
   ///
-  /// This method does not change the owner's state. Publish an
-  /// [AsyncInitial] or another state through the owner when a state reset is
-  /// required.
+  /// This method doesn't change the state. To reset it, set it to
+  /// [AsyncInitial] yourself.
   ///
   /// Calling this method after [dispose] has no effect.
   @override
   void stopBuild();
 
-  /// Publishes [next] through the owner's `setState`, protected against
-  /// outdated builds.
+  /// Updates the state to [next] through `setState`, unless the build that
+  /// calls it is outdated.
   ///
   /// Use this to publish intermediate states from within `build`, such as
   /// cached data while a fresh result loads. Inside `build`, including after
@@ -469,8 +458,6 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   /// states from a replaced, stopped, or disposed build are ignored.
   ///
   /// Outside `build`, the state is published directly.
-  ///
-  /// The task does not store [next]; it only forwards it to the owner.
   ///
   /// Calling this method after [dispose] has no effect.
   ///
@@ -486,8 +473,8 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   /// },
   /// ```
   ///
-  /// Publishing directly through the owner's own setter also works, but is
-  /// not protected against outdated builds.
+  /// Setting the state directly inside `build` also works, but is not protected
+  /// against outdated builds.
   void publish(AsyncState<T> next);
 
   /// Completes when the running build becomes outdated: when [rebuild] or
@@ -538,13 +525,13 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   ///
   /// Pending and running operations become outdated, waiting callers are
   /// released, and later results, events, and failures are ignored, so the
-  /// task never publishes to an owner that has been disposed. [StreamTask]
-  /// also cancels its stream subscription.
+  /// task never updates the state again. [StreamTask] also cancels its stream
+  /// subscription.
   ///
   /// Later calls to [startBuild], [refresh], [invalidate], [rebuild], and
   /// [stopBuild] have no effect.
   ///
-  /// Call this when the owner is disposed.
+  /// Call this when the task is no longer needed.
   ///
   /// Subclasses of [FutureTask] and [StreamTask] that override this method
   /// to release their own resources must call `super.dispose()`.

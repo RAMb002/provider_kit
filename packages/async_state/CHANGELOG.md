@@ -16,7 +16,7 @@
   `build`.
 - Add `AsyncTask.ensureLoaded` to wait for a task's data.
 - Add `AsyncTask.onInitialize`, which runs once before the first build, and
-  `AsyncTask.state`, which reads the owner's state, for lifecycle mixins on
+  `AsyncTask.state`, which returns the current state, for lifecycle mixins on
   tasks.
 - Add `combine` and `combineInto` to combine a record of two to ten
   `AsyncState`s, or a list of them, into one.

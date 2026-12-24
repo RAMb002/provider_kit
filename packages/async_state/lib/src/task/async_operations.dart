@@ -35,9 +35,9 @@ abstract interface class AsyncOperations {
   /// [operations] is copied, so later changes to it don't affect the result.
   /// Combining an empty list gives operations that do nothing.
   ///
-  /// The result is an [AsyncOperations] too, so it can be exposed or
-  /// combined again like any task. It has no `dispose`: each owner still
-  /// disposes its own tasks.
+  /// The result is an [AsyncOperations] too, so you can use it like a single
+  /// task, or combine it again. It doesn't dispose the tasks, so dispose each
+  /// of them yourself.
   factory AsyncOperations.combine(Iterable<AsyncOperations> operations) {
     return CombinedAsyncOperations(operations);
   }

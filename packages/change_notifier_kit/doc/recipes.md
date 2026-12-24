@@ -46,7 +46,7 @@ class ProductsNotifier extends FutureNotifier<ProductPage> {
 - `isLoading` ignores the extra calls that scrolling makes.
 - Comparing the data drops a page that belongs to an older list, such as one that arrives after a refresh.
 
-The footer follows the mutation:
+The footer shows the state of the mutation:
 
 ```dart
 AsyncStateBuilder(
@@ -74,7 +74,7 @@ AsyncStateBuilder(
 
 ## Optimistic updates
 
-Show the change at once, run the request with a mutation, and roll back if it fails. Roll back only when the state is still the one you set, so a newer state, such as a refresh, isn't overwritten:
+Show the change at once, run the request with a mutation, and roll back if it fails. Roll back only when the state is still the one you set, so that a newer state, such as a refresh, is not overwritten:
 
 ```dart
 class ProductsNotifier extends FutureNotifier<List<Product>> {

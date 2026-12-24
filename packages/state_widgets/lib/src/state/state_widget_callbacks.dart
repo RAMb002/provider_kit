@@ -38,7 +38,8 @@ typedef CombinedStateSource<T> = T Function(BuildContext context);
 /// listens to.
 ///
 /// The widget reacts only when the returned value changes, so return a value
-/// with value equality, such as a field or a record, rather than a new list.
+/// with value equality, such as a single value or a record, rather than a new
+/// list.
 typedef StateSelector<S, T> = T Function(S state);
 
 /// Builds a widget from [state].

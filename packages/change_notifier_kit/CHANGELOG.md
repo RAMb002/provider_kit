@@ -19,7 +19,7 @@
 - Add `NotifierResourcesMixin`, `StateResourcesMixin`, and
   `ResourceNotifier`. Their `stateField`, `mutation`, `mutationGroup`,
   `futureTask`, `streamTask`, `debounce`, and `throttle` create resources
-  that are disposed with their owner. `futureTask` and `streamTask` load
+  that are disposed automatically. `futureTask` and `streamTask` load
   one part of a larger state. `StateNotifier` and its subclasses include
   `NotifierResourcesMixin`.
 - Add `disposeWith`, which disposes a task, a mutation, a `ChangeNotifier`,

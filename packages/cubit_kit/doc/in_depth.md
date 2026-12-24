@@ -45,13 +45,15 @@ Future<void> addProduct(Product product) async {
 
 `rebuild()` is for when an input of the build changed, such as a search query. It shows loading right away, and replaces the running build. To keep the previous results on screen until the new ones arrive, call `invalidate()` instead.
 
-`stopBuild()` stops the running build without starting another one, and the state stays as it is. `startBuild()` starts loading again. Use them to pause a `StreamCubit`, for example while the app is in the background:
+`stopBuild()` stops the running build, and the state stays as it is. `startBuild()` starts loading again, and keeps the current data on screen until the new data arrives. For example, stop a `StreamCubit` while the app is in the background:
 
 ```dart
-void onPause() => stopBuild();
+void onAppHidden() => stopBuild();
 
-void onResume() => startBuild();
+void onAppVisible() => startBuild();
 ```
+
+> **Note:** `startBuild()` listens to a new stream. Events that were sent while it was stopped are missed, unless the source sends them again.
 
 `startBuild()` does nothing when a build has already started, even if that build failed. `invalidate()` loads nothing before the first build, or after `stopBuild()`, because the next build reads the changed data anyway.
 
@@ -212,7 +214,7 @@ on<OrderPlaced>((event, emit) async {
 
 ### Several tasks
 
-A Bloc can own any number of tasks, each with a `loadEvent` of its own. Use `AsyncOperations.combine` to load several of them with one event:
+A Bloc can have any number of tasks, each with its own `loadEvent`. Use `AsyncOperations.combine` to load several of them with one event:
 
 ```dart
 on<HomeOpened>(

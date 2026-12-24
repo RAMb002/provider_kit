@@ -154,11 +154,13 @@ abstract class AsyncNotifier<T> extends AsyncStateNotifier<T>
 
   /// Stops the current build, until [startBuild] or a reload starts another.
   ///
-  /// The state stays as it is. For a [StreamNotifier], this pauses the stream:
+  /// The state stays as it is. A [StreamNotifier] also stops listening to its
+  /// stream, and [startBuild] listens to a new one, such as when the app is
+  /// back in the foreground:
   ///
   /// ```dart
-  /// void onPause() => stopBuild();
-  /// void onResume() => startBuild();
+  /// void onAppHidden() => stopBuild();
+  /// void onAppVisible() => startBuild();
   /// ```
   @override
   @nonVirtual
