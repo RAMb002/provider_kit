@@ -31,13 +31,12 @@ class ProductFeedCubit extends FutureCubit<ProductPage> {
     if (page == null || !page.hasMore || nextPageMutation.isLoading) return;
 
     await nextPageMutation.run(() async {
-      final AsyncTaskToken token = this.token();
       final List<Product> next = await api.fetchProducts(
         offset: page.items.length,
         limit: pageSize,
       );
-      // A refresh made this page outdated: drop it.
-      if (token.isOutdated) return;
+      // The list changed while this page loaded: drop the page.
+      if (state.dataOrNull != page) return;
 
       setData((
         items: [...page.items, ...next],

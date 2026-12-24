@@ -1,3 +1,6 @@
+import 'package:change_notifier_kit_example/data/network_simulator.dart';
+import 'package:change_notifier_kit_example/data/shop_api.dart';
+import 'package:change_notifier_kit_example/examples/recipes/infinite_scroll_example.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,25 +14,144 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('infinite scroll loads every page, and retries a failed one', (
-    tester,
-  ) async {
-    await startApp(tester);
-    await openExample(tester, 'Infinite scroll');
-    await finishRequest(tester);
+  group('Infinite scroll', () {
+    testWidgets('loads every page, and retries a failed one', (tester) async {
+      await startApp(tester);
+      await openExample(tester, 'Infinite scroll');
+      await finishRequest(tester);
 
-    await simulate(tester, 'Fail next request');
-    await scrollToEnd(tester);
-    await finishRequest(tester);
-    expect(find.text("Couldn't load more. Retry"), findsOneWidget);
+      await simulate(tester, 'Fail next request');
+      await scrollToEnd(tester);
+      await finishRequest(tester);
+      expect(find.text("Couldn't load more. Retry"), findsOneWidget);
 
-    await tester.tap(find.text("Couldn't load more. Retry"));
-    await finishRequest(tester);
-    await scrollToEnd(tester);
-    await finishRequest(tester);
-    await scrollToEnd(tester);
+      // Scrolling on doesn't load the failed page again.
+      await scrollToEnd(tester);
+      await finishRequest(tester);
+      expect(find.text("Couldn't load more. Retry"), findsOneWidget);
 
-    expect(find.text("You've seen everything"), findsOneWidget);
+      await tester.tap(find.text("Couldn't load more. Retry"));
+      await finishRequest(tester);
+      await scrollToEnd(tester);
+      await finishRequest(tester);
+      await scrollToEnd(tester);
+
+      expect(find.text("You've seen everything"), findsOneWidget);
+    });
+
+    testWidgets('lets scrolling load again after a refresh clears a failed '
+        'page', (tester) async {
+      await startApp(tester);
+      await openExample(tester, 'Infinite scroll');
+      await finishRequest(tester);
+
+      await simulate(tester, 'Fail next request');
+      await scrollToEnd(tester);
+      await finishRequest(tester);
+      expect(find.text("Couldn't load more. Retry"), findsOneWidget);
+
+      tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show();
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't load more. Retry"), findsNothing);
+
+      // The second page, then the third and last one.
+      await scrollToEnd(tester);
+      await finishRequest(tester);
+      await scrollToEnd(tester);
+      await finishRequest(tester);
+      await scrollToEnd(tester);
+      expect(find.text("You've seen everything"), findsOneWidget);
+    });
+
+    group('the feed', () {
+      const int pageSize = ProductFeedNotifier.pageSize;
+
+      late NetworkSimulator network;
+      late ProductFeedNotifier feed;
+
+      Future<void> startFeed(WidgetTester tester) async {
+        network = NetworkSimulator();
+        addTearDown(network.dispose);
+        feed = ProductFeedNotifier(ShopApi(network));
+        addTearDown(feed.dispose);
+        await finishRequest(tester);
+        expect(feed.data.items, hasLength(pageSize));
+      }
+
+      testWidgets('drops a page that arrives after a refresh', (tester) async {
+        await startFeed(tester);
+
+        network.toggle(NetworkCondition.slowNetwork);
+        feed.loadMore();
+        await tester.pump();
+        expect(feed.loadMoreMutation.isLoading, isTrue);
+
+        network.toggle(NetworkCondition.slowNetwork);
+        feed.refresh();
+        await finishRequest(tester);
+        expect(feed.loadMoreMutation.isLoading, isFalse);
+
+        // The slow page arrives now.
+        await tester.pump(const Duration(seconds: 3));
+        expect(feed.data.items, hasLength(pageSize));
+      });
+
+      testWidgets('loads a page while a dropped one still runs', (
+        tester,
+      ) async {
+        await startFeed(tester);
+
+        network.toggle(NetworkCondition.slowNetwork);
+        feed.loadMore();
+        await tester.pump();
+        network.toggle(NetworkCondition.slowNetwork);
+        feed.refresh();
+        await finishRequest(tester);
+
+        feed.loadMore();
+        await finishRequest(tester);
+        expect(feed.data.items, hasLength(pageSize * 2));
+
+        await tester.pump(const Duration(seconds: 3));
+        expect(feed.data.items, hasLength(pageSize * 2));
+      });
+
+      testWidgets('drops a page that was requested during a refresh', (
+        tester,
+      ) async {
+        await startFeed(tester);
+
+        feed.refresh();
+        await tester.pump(const Duration(milliseconds: 300));
+        feed.loadMore();
+        await finishRequest(tester);
+        expect(feed.data.items, hasLength(pageSize));
+
+        feed.loadMore();
+        await finishRequest(tester);
+        expect(feed.data.items, hasLength(pageSize * 2));
+      });
+
+      testWidgets('keeps a page that arrives after a failed refresh', (
+        tester,
+      ) async {
+        await startFeed(tester);
+
+        network.toggle(NetworkCondition.slowNetwork);
+        feed.loadMore();
+        await tester.pump();
+
+        network
+          ..toggle(NetworkCondition.slowNetwork)
+          ..toggle(NetworkCondition.failNextRequest);
+        feed.refresh();
+        await finishRequest(tester);
+        expect(feed.data.items, hasLength(pageSize));
+
+        await tester.pump(const Duration(seconds: 3));
+        expect(feed.data.items, hasLength(pageSize * 2));
+      });
+    });
   });
 
   testWidgets('a favorite shows at once, and rolls back on failure', (

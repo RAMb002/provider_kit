@@ -38,11 +38,30 @@ A `StreamNotifier` cancels its previous subscription before each build. When its
 
 `invalidate()` stops the running build without starting another one. Its result is ignored, and the state stays as it is.
 
-`refresh()` and `rebuild()` return a future that completes with the latest build, and fails with its error, so you can await them:
+Call `invalidate()` before `refresh()` to load again without showing loading:
+
+- After a change, because a running build may have read the data before the change.
+- When an input changed, but the previous results should stay on screen until the new ones arrive.
+
+```dart
+Future<void> addProduct(Product product) async {
+  await repository.addProduct(product);
+  invalidate();
+  await refresh();
+}
+```
+
+`refresh()` and `rebuild()` return a future that completes with the latest build, and fails with its error. You can ignore the future. When you pass it to code that does not handle errors, such as `RefreshIndicator`, catch the error. The current data stays on screen, so this is also the place to tell the user:
 
 ```dart
 RefreshIndicator(
-  onRefresh: productsNotifier.refresh,
+  onRefresh: () async {
+    try {
+      await productsNotifier.refresh();
+    } on Object {
+      if (context.mounted) showMessage(context, "Couldn't refresh");
+    }
+  },
   child: ProductList(products),
 );
 ```
@@ -61,7 +80,7 @@ While a build runs, a state it sets is applied only if the build is still curren
 
 ## Outdated work
 
-A build is outdated once `refresh()`, `rebuild()`, or `invalidate()` replaces it, or the notifier is disposed. Its result is ignored, but its request still runs to the end. To stop it, listen to `whenOutdated` inside `build`:
+A build is outdated once `rebuild()` or `invalidate()` replaces or stops it, or the notifier is disposed. Its result is ignored, but its request still runs to the end. To stop it, listen to `whenOutdated` inside `build`:
 
 ```dart
 @override
@@ -82,6 +101,8 @@ Future<void> loadMore() async {
   setData([...data, ...next]);
 }
 ```
+
+A refresh that was already running when you captured the token does not make it outdated. [Pagination](recipes.md#pagination) compares the data instead, which covers that case too.
 
 ## Error handling
 

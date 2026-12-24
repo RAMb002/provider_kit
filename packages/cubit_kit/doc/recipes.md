@@ -33,11 +33,10 @@ class ProductsCubit extends FutureCubit<ProductPage> {
     if (page == null || !page.hasMore || nextPageMutation.isLoading) return;
 
     await nextPageMutation.run(() async {
-      final AsyncTaskToken token = this.token();
       final List<Product> next = await repository.fetchProducts(
         offset: page.items.length,
       );
-      if (token.isOutdated) return;
+      if (state.dataOrNull != page) return;
 
       setData((items: [...page.items, ...next], hasMore: next.isNotEmpty));
     });
@@ -47,7 +46,7 @@ class ProductsCubit extends FutureCubit<ProductPage> {
 
 - `reset()` clears a failed or running page when the list loads again.
 - `isLoading` ignores the extra calls that scrolling makes.
-- The token drops a page that arrives after a reload.
+- Comparing the data drops a page that belongs to an older list, such as one that arrives after a refresh.
 
 The footer follows the mutation:
 
@@ -82,7 +81,7 @@ class NextPageFooter extends StatelessWidget {
 
 ## Pagination in a Bloc
 
-The same pattern works in an event handler. The token comes from the task, and the handler emits the new page:
+The same pattern works in an event handler. The task loads the first page, and the handler emits the next ones:
 
 ```dart
 class ProductsBloc extends SourceBloc<ProductsEvent, ProductsState> {
@@ -114,11 +113,10 @@ class ProductsBloc extends SourceBloc<ProductsEvent, ProductsState> {
     if (page == null || !page.hasMore || nextPageMutation.isLoading) return;
 
     await nextPageMutation.run(() async {
-      final AsyncTaskToken token = productsTask.token();
       final List<Product> next = await repository.fetchProducts(
         offset: page.items.length,
       );
-      if (token.isOutdated) return;
+      if (state.products.dataOrNull != page) return;
 
       final ProductPage products = (
         items: [...page.items, ...next],

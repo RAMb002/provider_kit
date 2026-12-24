@@ -39,6 +39,76 @@ void main() {
       expect(find.text("You've seen everything"), findsOneWidget);
     });
 
+    testWidgets('lets scrolling load again after a refresh clears a failed '
+        'page', (tester) async {
+      await startApp(tester);
+      await openExample(tester, 'Infinite scroll');
+      await finishRequest(tester);
+
+      await simulate(tester, 'Fail next request');
+      await scrollToEnd(tester);
+      await finishRequest(tester);
+      expect(find.text("Couldn't load more. Retry"), findsOneWidget);
+
+      tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show();
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't load more. Retry"), findsNothing);
+
+      // The second page, then the third and last one.
+      await scrollToEnd(tester);
+      await finishRequest(tester);
+      await scrollToEnd(tester);
+      await finishRequest(tester);
+      await scrollToEnd(tester);
+      expect(find.text("You've seen everything"), findsOneWidget);
+    });
+
+    testWidgets('drops a page that was requested during a refresh', (
+      tester,
+    ) async {
+      final NetworkCubit network = NetworkCubit();
+      final ProductFeedCubit feed = ProductFeedCubit(ShopApi(network));
+      await finishRequest(tester);
+
+      feed.refresh();
+      await tester.pump(const Duration(milliseconds: 300));
+      feed.loadNextPage();
+      await finishRequest(tester);
+      expect(feed.state.data.items, hasLength(ProductFeedCubit.pageSize));
+
+      feed.loadNextPage();
+      await finishRequest(tester);
+      expect(feed.state.data.items, hasLength(ProductFeedCubit.pageSize * 2));
+
+      await feed.close();
+      await network.close();
+    });
+
+    testWidgets('keeps a page that arrives after a failed refresh', (
+      tester,
+    ) async {
+      final NetworkCubit network = NetworkCubit();
+      final ProductFeedCubit feed = ProductFeedCubit(ShopApi(network));
+      await finishRequest(tester);
+
+      network.toggle(NetworkCondition.slowNetwork);
+      feed.loadNextPage();
+      await tester.pump();
+
+      network
+        ..toggle(NetworkCondition.slowNetwork)
+        ..toggle(NetworkCondition.failNextRequest);
+      feed.refresh();
+      await finishRequest(tester);
+      expect(feed.state.data.items, hasLength(ProductFeedCubit.pageSize));
+
+      await tester.pump(const Duration(seconds: 3));
+      expect(feed.state.data.items, hasLength(ProductFeedCubit.pageSize * 2));
+
+      await feed.close();
+      await network.close();
+    });
+
     testWidgets('drops a page that arrives after a refresh', (tester) async {
       final NetworkCubit network = NetworkCubit();
       final ProductFeedCubit feed = ProductFeedCubit(ShopApi(network));

@@ -15,13 +15,13 @@ class ProductFeedNotifier extends FutureNotifier<ProductPage> {
 
   static const int pageSize = 20;
 
-  /// Tracks loading the next page. Extra calls while one loads are ignored.
-  late final Mutation<void> loadMoreMutation = mutation(
-    concurrency: MutationConcurrency.ignoreIfBusy,
-  );
+  /// Tracks loading the next page.
+  late final Mutation<void> loadMoreMutation = mutation();
 
   @override
   Future<ProductPage> build() async {
+    // A page that failed or still loads belongs to the old list.
+    loadMoreMutation.reset();
     final List<Product> items = await api.fetchProducts(limit: pageSize);
     return (items: items, hasMore: items.length == pageSize);
   }
@@ -35,16 +35,15 @@ class ProductFeedNotifier extends FutureNotifier<ProductPage> {
   /// Loads the next page.
   Future<void> retryLoadMore() async {
     final ProductPage? page = dataOrNull;
-    if (page == null || !page.hasMore) return;
+    if (page == null || !page.hasMore || loadMoreMutation.isLoading) return;
 
     await loadMoreMutation.run(() async {
-      final AsyncTaskToken token = this.token();
       final List<Product> next = await api.fetchProducts(
         offset: page.items.length,
         limit: pageSize,
       );
-      // A refresh made this page outdated: drop it.
-      if (token.isOutdated) return;
+      // The list changed while this page loaded: drop the page.
+      if (dataOrNull != page) return;
 
       setData((
         items: [...page.items, ...next],

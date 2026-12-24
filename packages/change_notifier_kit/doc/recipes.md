@@ -7,7 +7,7 @@ Patterns for common screens, built from the pieces in the [README](../README.md)
 
 ## Pagination
 
-Load the first page in `build`, and the next ones with a mutation. The mutation gives the "load more" footer its own loading and error state, so the list stays on screen, and `ignoreIfBusy` drops the extra calls that scrolling makes. The token drops a page that arrives after a refresh:
+Load the first page in `build`, and the next ones with a mutation. The mutation gives the "load more" footer its own loading and error state, so the list stays on screen:
 
 ```dart
 typedef ProductPage = ({List<Product> items, bool hasMore});
@@ -17,32 +17,34 @@ class ProductsNotifier extends FutureNotifier<ProductPage> {
 
   final ProductRepository repository;
 
-  late final Mutation<void> loadMoreMutation = mutation(
-    concurrency: MutationConcurrency.ignoreIfBusy,
-  );
+  late final Mutation<void> loadMoreMutation = mutation();
 
   @override
   Future<ProductPage> build() async {
+    loadMoreMutation.reset();
     final List<Product> items = await repository.fetchProducts(offset: 0);
     return (items: items, hasMore: items.isNotEmpty);
   }
 
   Future<void> loadMore() async {
     final ProductPage? page = dataOrNull;
-    if (page == null || !page.hasMore) return;
+    if (page == null || !page.hasMore || loadMoreMutation.isLoading) return;
 
     await loadMoreMutation.run(() async {
-      final AsyncTaskToken token = this.token();
       final List<Product> next = await repository.fetchProducts(
         offset: page.items.length,
       );
-      if (token.isOutdated) return;
+      if (dataOrNull != page) return;
 
       setData((items: [...page.items, ...next], hasMore: next.isNotEmpty));
     });
   }
 }
 ```
+
+- `reset()` clears a failed or running page when the list loads again.
+- `isLoading` ignores the extra calls that scrolling makes.
+- Comparing the data drops a page that belongs to an older list, such as one that arrives after a refresh.
 
 The footer follows the mutation:
 

@@ -111,7 +111,7 @@ Future<void> loadMore() async {
 }
 ```
 
-See [Pagination](recipes.md#pagination) for the complete example.
+A refresh that was already running when you captured the token does not make it outdated. [Pagination](recipes.md#pagination) compares the data instead, which covers that case too.
 
 ## Error handling
 

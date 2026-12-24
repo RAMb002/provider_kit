@@ -30,6 +30,28 @@ class _FailingHookBloc extends SourceBloc<int, AsyncState<int>> {
   }
 }
 
+/// A Bloc whose `update` fails for the data of a stream.
+class _FailingUpdateBloc extends SourceBloc<int, AsyncState<int>> {
+  _FailingUpdateBloc() : super(const AsyncInitial()) {
+    on<int>((event, emit) => task.refresh());
+  }
+
+  final List<Object> errors = [];
+
+  late final StreamTask<int> task = streamTask(
+    build: () => Stream.value(1),
+    loadEvent: 0,
+    select: (state) => state,
+    update: (state, next) => next.isData ? throw 'bug' : next,
+  );
+
+  @override
+  void onError(Object error, StackTrace stackTrace) {
+    super.onError(error, stackTrace);
+    errors.add(error);
+  }
+}
+
 /// An error with value equality, like those of the equatable package.
 final class _Offline {
   _Offline();
@@ -282,6 +304,15 @@ void main() {
   });
 
   group('An error thrown by update', () {
+    test('for the data of a stream is emitted, and reported once', () async {
+      final _FailingUpdateBloc bloc = _FailingUpdateBloc()..add(0);
+      addTearDown(bloc.close);
+      await pumpEventQueue();
+
+      expect(show(bloc.state), 'error bug');
+      expect(bloc.errors, ['bug']);
+    });
+
     test('is reported once when the load is awaited', () async {
       final List<Object> uncaught = await runCatchingUncaught(() async {
         final ItemsBloc bloc = ItemsBloc()
