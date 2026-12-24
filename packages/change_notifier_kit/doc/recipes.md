@@ -12,8 +12,7 @@ Load the first page in `build`, and the next ones with a mutation. The mutation 
 ```dart
 typedef ProductPage = ({List<Product> items, bool hasMore});
 
-class ProductsNotifier extends FutureNotifier<ProductPage>
-    with NotifierResourcesMixin {
+class ProductsNotifier extends FutureNotifier<ProductPage> {
   ProductsNotifier(this.repository);
 
   final ProductRepository repository;
@@ -76,8 +75,7 @@ AsyncStateBuilder(
 Show the change at once, run the request with a mutation, and roll back if it fails. Roll back only when the state is still the one you set, so a newer state, such as a refresh, isn't overwritten:
 
 ```dart
-class ProductsNotifier extends FutureNotifier<List<Product>>
-    with NotifierResourcesMixin {
+class ProductsNotifier extends FutureNotifier<List<Product>> {
   ProductsNotifier(this.repository);
 
   final ProductRepository repository;

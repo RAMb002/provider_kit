@@ -33,7 +33,7 @@ import 'package:state_core/state_core.dart' show ResourceOwner, ResourceScope;
 /// disposed automatically as part of the state's lifecycle.
 mixin StateResourcesMixin<T extends StatefulWidget> on State<T>
     implements ResourceScope {
-  final ResourceOwner _resourceOwner = ResourceOwner();
+  late final ResourceOwner _resourceOwner = ResourceOwner();
 
   /// Disposes [dispose]'s resource with this state.
   ///

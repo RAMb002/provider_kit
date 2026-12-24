@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Searches as the user types, and remembers the last results.
 class ProductSearchNotifier extends FutureNotifier<List<Product>>
-    with NotifierResourcesMixin, ExAsyncStateCacheMixin<List<Product>> {
+    with ExAsyncStateCacheMixin<List<Product>> {
   ProductSearchNotifier(this.api);
 
   final ShopApi api;

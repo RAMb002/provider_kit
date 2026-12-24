@@ -7,8 +7,8 @@ extension ChangeNotifierDisposeWith<TNotifier extends ChangeNotifier>
     on TNotifier {
   /// Disposes this notifier when [scope] is disposed, and returns it.
   ///
-  /// Use it for notifiers you create yourself, in a notifier with
-  /// `NotifierResourcesMixin` or a `State` with `StateResourcesMixin`:
+  /// Use it for notifiers you create yourself, in a `StateNotifier`, a notifier
+  /// with `NotifierResourcesMixin`, or a `State` with `StateResourcesMixin`:
   ///
   /// ```dart
   /// late final TextEditingController search =

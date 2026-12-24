@@ -7,6 +7,8 @@
   `.combine`.
 - **Breaking:** `.of`, the nested `.select`, and `of<P>()` are replaced by
   `context.source<P>()`.
+- **Breaking:** `StateNotifier` includes `NotifierResourcesMixin`, so remove
+  the mixin from its subclasses.
 
 ## 0.5.1
 - Fixed static analysis issues.

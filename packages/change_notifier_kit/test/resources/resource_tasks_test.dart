@@ -1,3 +1,5 @@
+// ignore_for_file: invalid_use_of_protected_member
+
 import 'dart:async';
 
 import 'package:change_notifier_kit/change_notifier_kit.dart';
@@ -12,8 +14,7 @@ typedef _ProductsState = ({
 });
 
 /// One state with an async part, loaded by a task the notifier owns.
-class _ProductsNotifier extends StateNotifier<_ProductsState>
-    with NotifierResourcesMixin {
+class _ProductsNotifier extends StateNotifier<_ProductsState> {
   _ProductsNotifier(this._load)
     : super((filters: (query: ''), products: const AsyncLoading())) {
     products = futureTask(
@@ -33,8 +34,7 @@ class _ProductsNotifier extends StateNotifier<_ProductsState>
 }
 
 /// Starts one of its `late final` tasks in its constructor.
-class _LateNotifier extends StateNotifier<AsyncState<int>>
-    with NotifierResourcesMixin {
+class _LateNotifier extends StateNotifier<AsyncState<int>> {
   _LateNotifier() : super(const AsyncLoading()) {
     started.startBuild();
   }

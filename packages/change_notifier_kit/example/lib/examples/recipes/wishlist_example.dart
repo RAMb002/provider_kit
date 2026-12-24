@@ -7,8 +7,7 @@ import 'package:change_notifier_kit_example/widgets/product_list_view.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shows a favorite at once, and rolls it back if saving fails.
-class WishlistNotifier extends FutureNotifier<List<Product>>
-    with NotifierResourcesMixin {
+class WishlistNotifier extends FutureNotifier<List<Product>> {
   WishlistNotifier(this.api);
 
   final ShopApi api;

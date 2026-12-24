@@ -40,35 +40,5 @@ abstract class StreamNotifier<T> extends AsyncNotifier<T> {
   Stream<T> build();
 
   @override
-  AsyncTask<T> _createTask() {
-    return _NotifierStreamTask<T>(
-      onInitialize,
-      build: build,
-      getState: _readState,
-      setState: _applyTaskState,
-      onError: _reportTaskError,
-      loadingMessage: loadingMessage,
-    );
-  }
-}
-
-/// A [StreamTask] whose [onInitialize] also runs the notifier's, so the
-/// task's lifecycle drives both.
-final class _NotifierStreamTask<T> extends StreamTask<T> {
-  _NotifierStreamTask(
-    this._initializeOwner, {
-    required super.build,
-    required super.getState,
-    required super.setState,
-    super.onError,
-    super.loadingMessage,
-  });
-
-  final void Function() _initializeOwner;
-
-  @override
-  void onInitialize() {
-    super.onInitialize();
-    _initializeOwner();
-  }
+  _NotifierTask<T> _createTask() => _StreamNotifierTask<T>(this);
 }

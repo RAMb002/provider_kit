@@ -4,8 +4,9 @@
 ///   holds an `AsyncState` you set yourself.
 /// - `FutureNotifier` and `StreamNotifier` load their own `AsyncState`, and
 ///   share `AsyncNotifier` as a base for mixins.
-/// - `NotifierResourcesMixin` and `StateResourcesMixin` own fields,
-///   mutations, debouncers, and throttlers, and dispose them.
+/// - Notifiers own the fields, mutations, tasks, debouncers, and throttlers
+///   they create, and dispose them. `NotifierResourcesMixin` and
+///   `StateResourcesMixin` add this to a `ChangeNotifier` and a `State`.
 /// - `ChangeNotifierKit.configure` sets the observer, the error mapping, and
 ///   the default mutation concurrency.
 ///

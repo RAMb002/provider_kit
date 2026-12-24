@@ -11,6 +11,10 @@ import 'package:state_core/state_core.dart' show ResourceOwner, ResourceScope;
 /// Resources created through this mixin are automatically disposed when
 /// the notifier is disposed.
 ///
+/// `StateNotifier`, `FutureNotifier`, and the other notifiers of
+/// ChangeNotifierKit already include it. Add it to a [ChangeNotifier] of your
+/// own.
+///
 /// {@template change_notifier_kit.resources_mixin.common}
 /// Owned resources are declared with `late final`, and created when they're
 /// first accessed. Tasks are the exception: see [futureTask].
@@ -74,7 +78,7 @@ import 'package:state_core/state_core.dart' show ResourceOwner, ResourceScope;
 /// );
 /// ```
 mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
-  final ResourceOwner _resourceOwner = ResourceOwner();
+  late final ResourceOwner _resourceOwner = ResourceOwner();
 
   /// Disposes [dispose]'s resource with this notifier.
   ///
@@ -91,6 +95,7 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   /// Creates a [StateField] managed by this mixin.
   ///
   /// The field is automatically disposed when the notifier is disposed.
+  @protected
   StateField<T> stateField<T>(T initialState) {
     return _resourceOwner.own(
       StateField<T>(initialState),
@@ -104,6 +109,7 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   ///
   /// Uses the application-wide [MutationConcurrency] policy by default.
   /// Set [concurrency] to override it for this mutation.
+  @protected
   Mutation<T> mutation<T>({MutationConcurrency? concurrency}) {
     return _resourceOwner.own(
       Mutation<T>(concurrency: concurrency),
@@ -119,6 +125,7 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   /// Uses the application-wide [MutationConcurrency] policy by default.
   /// Set [concurrency] to override it for this group. The selected policy
   /// applies independently to each keyed mutation.
+  @protected
   MutationGroup<T> mutationGroup<T>({
     Set<KeepAliveState> keepAliveStates = const {},
     MutationConcurrency? concurrency,
@@ -160,6 +167,7 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   /// {@endtemplate}
   ///
   /// The task is automatically disposed when the notifier is disposed.
+  @protected
   FutureTask<T> futureTask<T>({
     required Future<T> Function() build,
     required AsyncState<T> Function() getState,
@@ -189,6 +197,7 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   /// {@endtemplate}
   ///
   /// The task is automatically disposed when the notifier is disposed.
+  @protected
   StreamTask<T> streamTask<T>({
     required Stream<T> Function() build,
     required AsyncState<T> Function() getState,
@@ -227,6 +236,7 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   /// The debounce is automatically disposed when the notifier is disposed.
   ///
   /// {@macro change_notifier_kit.resources_mixin.debounce_usage}
+  @protected
   Debounce debounce({
     Duration duration = const Duration(milliseconds: 300),
     bool leading = false,
@@ -260,6 +270,7 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   ///
   /// The shared debounce is created lazily on first use and is automatically
   /// disposed when the notifier is disposed.
+  @protected
   void debounceRun(
     void Function() operation, {
     Object? key,
@@ -287,6 +298,7 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   /// The throttle is automatically disposed when the notifier is disposed.
   ///
   /// {@macro change_notifier_kit.resources_mixin.throttle_usage}
+  @protected
   Throttle throttle({
     Duration duration = const Duration(milliseconds: 300),
     bool? leading,
@@ -314,6 +326,7 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   ///
   /// The shared throttle is created lazily on first use and is automatically
   /// disposed when the notifier is disposed.
+  @protected
   void throttleRun(void Function() operation, {Object? key}) {
     _defaultThrottle.run(operation, key: key);
   }

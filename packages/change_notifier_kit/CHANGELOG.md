@@ -8,9 +8,9 @@
 - Add `FutureNotifier` and `StreamNotifier`, which load their `AsyncState`
   from `build`, and their shared base `AsyncNotifier` for mixins. They
   support `initialState`, `startInitialBuild`, `loadingMessage`,
-  `onInitialize`, `refresh`, `rebuild`, `invalidate`, `token`,
-  `whenOutdated`, and the `setInitial`, `setLoading`, `setData`, and
-  `setError` helpers. States set by outdated builds are ignored.
+  `onInitialize`, `refresh`, `rebuild`, `invalidate`, `ensureLoaded`,
+  `token`, `whenOutdated`, and the `setInitial`, `setLoading`, `setData`,
+  and `setError` helpers. States set by outdated builds are ignored.
 - Run the `onError` hook only for failures that became the error state, and
   report every failure to the observer.
 - Add `ExAsyncStateCacheMixin`, which remembers the last state of each kind,
@@ -19,7 +19,8 @@
   `ResourceNotifier`. Their `stateField`, `mutation`, `mutationGroup`,
   `futureTask`, `streamTask`, `debounce`, and `throttle` create resources
   that are disposed with their owner. `futureTask` and `streamTask` load
-  one part of a larger state.
+  one part of a larger state. `StateNotifier` and its subclasses include
+  `NotifierResourcesMixin`.
 - Add `disposeWith`, which disposes a task, a mutation, a `ChangeNotifier`,
   a `StreamSubscription`, or a `Timer` with a `ResourceScope`: a notifier
   with `NotifierResourcesMixin` or a `State` with `StateResourcesMixin`.

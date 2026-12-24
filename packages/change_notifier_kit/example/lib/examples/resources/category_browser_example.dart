@@ -12,8 +12,7 @@ typedef CategoryBrowserState = ({
 
 /// One state with the selected category, which exists even while loading,
 /// and the products of that category, loaded by a task.
-class CategoryBrowserNotifier extends StateNotifier<CategoryBrowserState>
-    with NotifierResourcesMixin {
+class CategoryBrowserNotifier extends StateNotifier<CategoryBrowserState> {
   CategoryBrowserNotifier(this.api)
     : super((category: null, products: const AsyncLoading())) {
     _products.startBuild();

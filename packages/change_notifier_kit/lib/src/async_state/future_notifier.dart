@@ -52,35 +52,5 @@ abstract class FutureNotifier<T> extends AsyncNotifier<T> {
   Future<T> build();
 
   @override
-  AsyncTask<T> _createTask() {
-    return _NotifierFutureTask<T>(
-      onInitialize,
-      build: build,
-      getState: _readState,
-      setState: _applyTaskState,
-      onError: _reportTaskError,
-      loadingMessage: loadingMessage,
-    );
-  }
-}
-
-/// A [FutureTask] whose [onInitialize] also runs the notifier's, so the
-/// task's lifecycle drives both.
-final class _NotifierFutureTask<T> extends FutureTask<T> {
-  _NotifierFutureTask(
-    this._initializeOwner, {
-    required super.build,
-    required super.getState,
-    required super.setState,
-    super.onError,
-    super.loadingMessage,
-  });
-
-  final void Function() _initializeOwner;
-
-  @override
-  void onInitialize() {
-    super.onInitialize();
-    _initializeOwner();
-  }
+  _NotifierTask<T> _createTask() => _FutureNotifierTask<T>(this);
 }

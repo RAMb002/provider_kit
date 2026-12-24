@@ -133,20 +133,14 @@ AsyncStateBuilder(
 
 ```dart
 mixin RefreshWhenOnline<T> on AsyncNotifier<T> {
-  StreamSubscription<bool>? _subscription;
-
   @override
   void onInitialize() {
     super.onInitialize();
-    _subscription = connectivity.onlineChanges.listen((isOnline) {
-      if (isOnline && state.isError) refresh();
-    });
+    connectivity.onlineChanges.listen(_onOnlineChanged).disposeWith(this);
   }
 
-  @override
-  void dispose() {
-    _subscription?.cancel();
-    super.dispose();
+  void _onOnlineChanged(bool isOnline) {
+    if (isOnline && state.isError) refresh();
   }
 }
 
@@ -156,7 +150,9 @@ class ProductsNotifier extends FutureNotifier<List<Product>>
 }
 ```
 
-Always call `super`. For the same feature on a task, write the mixin on `AsyncTask`. See [Lifecycle mixins](https://pub.dev/packages/async_state#lifecycle-mixins) in the async_state documentation for details.
+Always call `super`. To do something on every refresh, override `refresh()`. The retry button and `ensureLoaded()` use the override too.
+
+For the same feature on a task, write the mixin on `AsyncTask`. See [Lifecycle mixins](https://pub.dev/packages/async_state#lifecycle-mixins) in the async_state documentation for details.
 
 ## Hooks and the observer
 

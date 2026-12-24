@@ -1,4 +1,5 @@
 import 'package:change_notifier_kit/src/base/notifier_base.dart';
+import 'package:change_notifier_kit/src/resources/notifier_resources_mixin.dart';
 import 'package:flutter/foundation.dart';
 import 'package:state_core/state_core.dart';
 
@@ -23,7 +24,11 @@ import 'package:state_core/state_core.dart';
 ///   builder: (context, count, child) => Text('$count'),
 /// );
 /// ```
-abstract class StateNotifier<State> extends NotifierBase<State> {
+///
+/// It includes [NotifierResourcesMixin], so [mutation], [debounce], and the
+/// other methods create resources that are disposed with the notifier.
+abstract class StateNotifier<State> extends NotifierBase<State>
+    with NotifierResourcesMixin {
   /// Creates a notifier that starts with [state].
   StateNotifier(this._state);
 

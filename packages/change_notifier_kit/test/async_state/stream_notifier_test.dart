@@ -29,6 +29,25 @@ void main() {
     ]);
   });
 
+  test('rebuild shows its loading message', () async {
+    final StreamController<int> events = StreamController();
+    addTearDown(events.close);
+    final TestStreamNotifier<int> notifier = TestStreamNotifier(
+      () => events.stream,
+      initialState: const AsyncData<int>(0),
+      loadingMessage: 'Connecting',
+    );
+    addTearDown(notifier.dispose);
+    await pumpEventQueue();
+    expect(notifier.state, const AsyncData<int>(0));
+    notifier.open = () => const Stream.empty();
+
+    notifier.rebuild().ignore();
+    await pumpEventQueue();
+
+    expect(notifier.state, const AsyncLoading<int>('Connecting'));
+  });
+
   test('keeps loading when the stream ends without data', () async {
     final TestStreamNotifier<int> notifier = TestStreamNotifier<int>(
       () => const Stream<int>.empty(),

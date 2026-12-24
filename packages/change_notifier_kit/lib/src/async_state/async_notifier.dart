@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:meta/meta.dart' show useResult;
 
 part 'future_notifier.dart';
+part 'internal/notifier_task.dart';
 part 'stream_notifier.dart';
 
 /// The shared base of [FutureNotifier] and [StreamNotifier]: a notifier that
@@ -18,20 +19,14 @@ part 'stream_notifier.dart';
 ///
 /// ```dart
 /// mixin RefreshWhenOnline<T> on AsyncNotifier<T> {
-///   StreamSubscription<bool>? _subscription;
-///
 ///   @override
 ///   void onInitialize() {
 ///     super.onInitialize();
-///     _subscription = connectivity.onlineChanges.listen((isOnline) {
-///       if (isOnline && state.isError) refresh();
-///     });
+///     connectivity.onlineChanges.listen(_onOnlineChanged).disposeWith(this);
 ///   }
 ///
-///   @override
-///   void dispose() {
-///     _subscription?.cancel();
-///     super.dispose();
+///   void _onOnlineChanged(bool isOnline) {
+///     if (isOnline && state.isError) refresh();
 ///   }
 /// }
 /// ```
@@ -73,7 +68,7 @@ abstract class AsyncNotifier<T> extends AsyncStateNotifier<T>
   @protected
   final String? loadingMessage;
 
-  late final AsyncTask<T> _task;
+  late final _NotifierTask<T> _task;
 
   // The state write currently passing through the task, if any.
   _StateWrite? _write;
@@ -81,7 +76,7 @@ abstract class AsyncNotifier<T> extends AsyncStateNotifier<T>
   // The error of the last error state that the task published itself.
   Object? _taskError;
 
-  AsyncTask<T> _createTask();
+  _NotifierTask<T> _createTask();
 
   /// Called once, right before the first build starts, or in a microtask
   /// after construction when no build has started by then.
@@ -112,9 +107,12 @@ abstract class AsyncNotifier<T> extends AsyncStateNotifier<T>
   ///
   /// The returned future completes with the result of the latest build, and
   /// fails with its error.
+  ///
+  /// Override it to do something on every refresh. Retry and [ensureLoaded]
+  /// use the override too.
   @override
   @mustCallSuper
-  Future<void> refresh() => _task.refresh();
+  Future<void> refresh() => _task.startRefresh();
 
   /// Replaces the current build with a new one and shows loading.
   @override
@@ -125,6 +123,28 @@ abstract class AsyncNotifier<T> extends AsyncStateNotifier<T>
   @override
   @nonVirtual
   void invalidate() => _task.invalidate();
+
+  /// Returns the loaded data, loading it first when needed.
+  ///
+  /// Use it in a method that needs the data:
+  ///
+  /// ```dart
+  /// Future<void> checkout() async {
+  ///   final Cart cart = await ensureLoaded();
+  ///
+  ///   await repository.placeOrder(cart);
+  /// }
+  /// ```
+  ///
+  /// It returns the current data without loading again, waits for a running
+  /// build, and otherwise calls [refresh] once. The future fails with the
+  /// error of a failed load, and with a [StateError] when the notifier is
+  /// disposed before there is any data.
+  ///
+  /// Never call it inside this notifier's own build, which would wait for
+  /// itself.
+  @nonVirtual
+  Future<T> ensureLoaded() => _task.ensureLoaded();
 
   /// Captures the current build generation.
   ///
@@ -188,8 +208,6 @@ abstract class AsyncNotifier<T> extends AsyncStateNotifier<T>
   }
 
   void _retry() => refresh().ignore();
-
-  AsyncState<T> _readState() => state;
 
   /// Sends [next] through the task, which drops it inside an outdated build.
   ///

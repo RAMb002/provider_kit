@@ -6,7 +6,8 @@ import 'package:flutter/foundation.dart';
 ///
 /// Extend this class when you want to use ChangeNotifierKit resources such as
 /// [StateField], [Mutation], [MutationGroup], [Debounce], and [Throttle]
-/// without manually adding [NotifierResourcesMixin].
+/// without manually adding [NotifierResourcesMixin]. For a notifier with a
+/// state of its own, extend `StateNotifier`, which provides them too.
 ///
 /// Resources created through [NotifierResourcesMixin] are automatically
 /// disposed when this notifier is disposed.

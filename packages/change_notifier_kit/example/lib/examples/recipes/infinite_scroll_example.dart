@@ -8,8 +8,7 @@ import 'package:material_ui/material_ui.dart';
 typedef ProductPage = ({List<Product> items, bool hasMore});
 
 /// Loads the first page in `build`, and the next ones with a mutation.
-class ProductFeedNotifier extends FutureNotifier<ProductPage>
-    with NotifierResourcesMixin {
+class ProductFeedNotifier extends FutureNotifier<ProductPage> {
   ProductFeedNotifier(this.api);
 
   final ShopApi api;

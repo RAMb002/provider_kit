@@ -258,6 +258,15 @@ Inside the notifier, use these helpers to update the current state:
 
 `setInitial()` · `setLoading()` · `setData(data)` · `setError(error, stackTrace)`
 
+Use `ensureLoaded()` when a method needs the data. It returns the current data, and loads it first when there is none:
+
+```dart
+Future<void> checkout() async {
+  final Cart cart = await ensureLoaded();
+  await repository.placeOrder(cart);
+}
+```
+
 ### Error handling
 
 When a build fails, the notifier publishes an `AsyncError` with a retry callback. If the notifier already has data, for example during a refresh, the data is kept, so a failed refresh does not hide what is on screen.
@@ -452,19 +461,25 @@ Dispose the group together with its owner, just like a mutation: `deleteTodo.dis
 
 ## Automatic resource disposal
 
-provider_kit provides resource mixins that automatically dispose resources when their owning `ChangeNotifier` or `State` is disposed, so you do not need to dispose each field, mutation, or debouncer yourself.
+Every notifier of provider_kit automatically disposes the resources it creates when it is disposed, so you do not need to override `dispose()` for each field, mutation, or debouncer.
 
-Use `NotifierResourcesMixin` with any `ChangeNotifier`, including the notifiers of provider_kit, and declare its resources with `late final`:
+Declare the resources with `late final`:
 
 ```dart
-class SearchNotifier extends ChangeNotifier with NotifierResourcesMixin {
-  late final StateField<String> query = stateField('');
-  late final Mutation<void> save = mutation();
-  late final MutationGroup<void> deletes = mutationGroup();
-  late final Debounce typing = debounce(
-    duration: const Duration(milliseconds: 500),
+class NoteNotifier extends StateNotifier<String> {
+  NoteNotifier(this.repository) : super('');
+
+  final NoteRepository repository;
+
+  late final Mutation<void> saveMutation = mutation();
+  late final Debounce saveDebounce = debounce(
+    duration: const Duration(seconds: 1),
   );
-  late final Throttle refreshes = throttle();
+
+  void edit(String note) {
+    state = note;
+    saveDebounce.run(() => saveMutation.run(() => repository.save(note)));
+  }
 }
 ```
 
@@ -478,7 +493,11 @@ The following resources are available:
 
 A task loads nothing until it is started, for example with `startBuild()` in the constructor, as shown in [Single state object](#single-state-object).
 
-`ResourceNotifier` is a convenience base class that combines `ChangeNotifier` with `NotifierResourcesMixin`. For the `State` of a `StatefulWidget`, use `StateResourcesMixin`:
+The same methods are available outside these notifiers:
+
+- `ResourceNotifier` — a `ChangeNotifier` that owns resources, and has no state of its own.
+- `NotifierResourcesMixin` — adds the methods to a `ChangeNotifier` that extends another class.
+- `StateResourcesMixin` — adds the methods to the `State` of a `StatefulWidget`:
 
 ```dart
 class _SearchPageState extends State<SearchPage>
@@ -573,8 +592,7 @@ typedef ProductsState = ({
   AsyncState<List<Product>> products,
 });
 
-class ProductsNotifier extends StateNotifier<ProductsState>
-    with NotifierResourcesMixin {
+class ProductsNotifier extends StateNotifier<ProductsState> {
   ProductsNotifier(this.repository)
     : super((filters: (query: '', category: null), products: AsyncLoading())) {
     _products.startBuild();

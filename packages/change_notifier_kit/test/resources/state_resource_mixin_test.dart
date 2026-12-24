@@ -135,6 +135,39 @@ void main() {
       });
     });
 
+    group('dispose', () {
+      testWidgets('disposes the resources before the rest of the state', (
+        tester,
+      ) async {
+        final List<String> log = [];
+        await tester.pumpWidget(_LoggingWidget(log));
+        final _LoggingState state = tester.state(find.byType(_LoggingWidget));
+        _Resource('first', log).disposeWith(state);
+        _Resource('second', log).disposeWith(state);
+
+        await tester.pumpWidget(const SizedBox());
+
+        expect(log, ['second', 'first', 'state']);
+      });
+
+      testWidgets(
+        'still finishes when a resource fails, and throws its error',
+        (tester) async {
+          final List<String> log = [];
+          final StateError error = StateError('dispose failed');
+          await tester.pumpWidget(_LoggingWidget(log));
+          final _LoggingState state = tester.state(find.byType(_LoggingWidget));
+          _Resource('first', log).disposeWith(state);
+          _Resource('failing', log, error: error).disposeWith(state);
+
+          await tester.pumpWidget(const SizedBox());
+
+          expect(tester.takeException(), same(error));
+          expect(log, ['failing', 'first', 'state']);
+        },
+      );
+    });
+
     group('resource factories', () {
       testWidgets('reject resource creation after state disposal', (
         tester,
@@ -235,6 +268,46 @@ void main() {
       });
     });
   });
+}
+
+/// Records its disposal, and can fail.
+class _Resource extends ChangeNotifier {
+  _Resource(this.name, this.log, {this.error});
+
+  final String name;
+  final List<String> log;
+  final Object? error;
+
+  @override
+  void dispose() {
+    log.add(name);
+    super.dispose();
+    if (error case final Object error) throw error;
+  }
+}
+
+class _LoggingWidget extends StatefulWidget {
+  const _LoggingWidget(this.log);
+
+  final List<String> log;
+
+  @override
+  State<_LoggingWidget> createState() => _LoggingState();
+}
+
+/// Records its own disposal, which the mixin's comes before.
+abstract class _LoggingStateBase extends State<_LoggingWidget> {
+  @override
+  void dispose() {
+    widget.log.add('state');
+    super.dispose();
+  }
+}
+
+class _LoggingState extends _LoggingStateBase
+    with StateResourcesMixin<_LoggingWidget> {
+  @override
+  Widget build(BuildContext context) => const SizedBox();
 }
 
 class _TestWidget extends StatefulWidget {
