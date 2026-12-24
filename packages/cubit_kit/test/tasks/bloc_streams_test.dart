@@ -125,10 +125,54 @@ void main() {
       expect(bloc.done, hasLength(1));
     });
 
-    test('stops, and ends the handler, when it is invalidated', () async {
+    test('is paused in a handler, and resumed in another one', () async {
       final ItemsBloc bloc = await _withLive(ItemsBloc());
 
-      bloc.liveTask.invalidate();
+      bloc.handle((_) => bloc.liveTask.stopBuild());
+      await pumpEventQueue();
+      expect(bloc.streams.single.hasListener, isFalse);
+      expect(bloc.done, hasLength(2));
+
+      bloc.handle((_) => bloc.liveTask.refresh());
+      await pumpEventQueue();
+      bloc.streams.last.add(2);
+      await pumpEventQueue();
+      expect(bloc.transitions, ['Handled: data 2']);
+    });
+
+    test('is paused and resumed outside a handler', () async {
+      final ItemsBloc bloc = await _withLive(ItemsBloc());
+
+      bloc.liveTask.stopBuild();
+      await pumpEventQueue();
+      bloc.liveTask.startBuild();
+      await pumpEventQueue();
+      expect(bloc.streams, hasLength(2));
+      expect(bloc.streams.first.hasListener, isFalse);
+
+      bloc.streams.last.add(2);
+      await pumpEventQueue();
+      expect(bloc.transitions, ['LiveRequested: data 2']);
+    });
+
+    test('moves to the load event of an invalidate', () async {
+      final ItemsBloc bloc = await _withLive(ItemsBloc());
+
+      bloc.liveTask.invalidate().ignore();
+      await pumpEventQueue();
+      expect(bloc.streams, hasLength(2));
+      expect(bloc.streams.first.hasListener, isFalse);
+      expect(bloc.done, hasLength(1));
+
+      bloc.streams.last.add(2);
+      await pumpEventQueue();
+      expect(bloc.transitions, ['LiveRequested: data 2']);
+    });
+
+    test('stops, and ends the handler, when it is stopped', () async {
+      final ItemsBloc bloc = await _withLive(ItemsBloc());
+
+      bloc.liveTask.stopBuild();
       await pumpEventQueue();
 
       expect(bloc.streams.single.hasListener, isFalse);

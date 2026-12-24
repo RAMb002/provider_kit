@@ -141,7 +141,8 @@ void main() {
       expect(token.isOutdated, isFalse);
     });
 
-    test('is outdated by refresh, rebuild, invalidate, and disposal', () async {
+    test('is outdated by every call that reloads or stops the '
+        'notifier', () async {
       final TestFutureNotifier<int> notifier = await _loaded();
 
       final AsyncTaskToken beforeRefresh = notifier.token();
@@ -149,13 +150,16 @@ void main() {
       final AsyncTaskToken beforeRebuild = notifier.token();
       await notifier.rebuild();
       final AsyncTaskToken beforeInvalidate = notifier.token();
-      notifier.invalidate();
+      await notifier.invalidate();
+      final AsyncTaskToken beforeStop = notifier.token();
+      notifier.stopBuild();
       final AsyncTaskToken beforeDispose = notifier.token();
       notifier.dispose();
 
       expect(beforeRefresh.isOutdated, isTrue);
       expect(beforeRebuild.isOutdated, isTrue);
       expect(beforeInvalidate.isOutdated, isTrue);
+      expect(beforeStop.isOutdated, isTrue);
       expect(beforeDispose.isOutdated, isTrue);
     });
   });

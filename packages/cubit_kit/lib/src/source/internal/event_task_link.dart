@@ -4,7 +4,8 @@
 import 'dart:async';
 
 import 'package:async_state/async_state.dart';
-import 'package:async_state/src/task/async_task.dart' show attachAsyncTaskHost;
+import 'package:async_state/src/task/async_task.dart'
+    show abandonAsyncTaskBuild, attachAsyncTaskHost;
 import 'package:async_state/src/task/internal/async_task_host.dart';
 import 'package:cubit_kit/src/source/internal/handler_run.dart';
 import 'package:meta/meta.dart';
@@ -85,7 +86,7 @@ final class EventTaskLink<State> implements AsyncTaskHost {
         scope is _LoadScope<State> &&
         identical(scope.link, this)) {
       // No handler is left to emit the state of this load, so load again.
-      _task.invalidate();
+      abandonAsyncTaskBuild(_task);
       _requestLoad(isRebuild: scope.isRebuild);
       return;
     }

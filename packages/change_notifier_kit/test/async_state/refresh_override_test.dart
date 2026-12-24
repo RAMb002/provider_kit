@@ -48,9 +48,26 @@ void main() {
       await pumpEventQueue();
 
       await notifier.rebuild();
+      notifier
+        ..stopBuild()
+        ..startBuild();
+      await pumpEventQueue();
 
       expect(notifier.refreshes, 0);
+      expect(notifier.builds, 3);
+    });
+
+    test('is used once by invalidate', () async {
+      final _FutureNotifier notifier = _FutureNotifier(() async => 1);
+      addTearDown(notifier.dispose);
+      await pumpEventQueue();
+
+      notifier.load = () async => 2;
+      await notifier.invalidate();
+
+      expect(notifier.refreshes, 1);
       expect(notifier.builds, 2);
+      expect(notifier.state, const AsyncData<int>(2));
     });
 
     test('is used by the retry of a failed build', () async {

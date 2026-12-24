@@ -16,7 +16,7 @@ The [README](../README.md) gets you started. This guide follows an async notifie
 
 A `FutureNotifier` or `StreamNotifier` starts in `AsyncLoading`, and runs its first build in a microtask, right after it's created.
 
-To show something before the first result, such as cached data, pass it as `initialState`. Data and a custom loading state stay on screen while the first build runs. To wait instead, set `startInitialBuild` to `false`: the notifier starts in `AsyncInitial`, and loads on the first `refresh()` or `rebuild()`. `loadingMessage` sets the message of every loading state the builds show.
+To show something before the first result, such as cached data, pass it as `initialState`. Data and a custom loading state stay on screen while the first build runs. To wait instead, set `startInitialBuild` to `false`: the notifier starts in `AsyncInitial`, and loads once you call `startBuild()`. `loadingMessage` sets the message of every loading state the builds show.
 
 For setup that needs the finished notifier, override `onInitialize`. It runs once, right before the first build:
 
@@ -34,24 +34,28 @@ A `StreamNotifier` cancels its previous subscription before each build. When its
 
 `refresh()` runs the build again with the same inputs, such as on pull to refresh. The current data stays on screen until the new result replaces it, and a refresh during a running build joins that build instead of starting another.
 
-`rebuild()` is for when an input of the build changed, such as a search query. It shows loading right away, and replaces the running build, whose result is then ignored.
-
-`invalidate()` stops the running build without starting another one. Its result is ignored, and the state stays as it is.
-
-Call `invalidate()` before `refresh()` to load again without showing loading:
-
-- After a change, because a running build may have read the data before the change.
-- When an input changed, but the previous results should stay on screen until the new ones arrive.
+`invalidate()` marks the data as out of date and loads it again. The current data stays on screen too, but a running build is replaced, because it may have read the data before the change:
 
 ```dart
 Future<void> addProduct(Product product) async {
   await repository.addProduct(product);
-  invalidate();
-  await refresh();
+  await invalidate();
 }
 ```
 
-`refresh()` and `rebuild()` return a future that completes with the latest build, and fails with its error. You can ignore the future. When you pass it to code that does not handle errors, such as `RefreshIndicator`, catch the error. The current data stays on screen, so this is also the place to tell the user:
+`rebuild()` is for when an input of the build changed, such as a search query. It shows loading right away, and replaces the running build. To keep the previous results on screen until the new ones arrive, call `invalidate()` instead.
+
+`stopBuild()` stops the running build without starting another one, and the state stays as it is. `startBuild()` starts loading again. Use them to pause a `StreamNotifier`, for example while the app is in the background:
+
+```dart
+void onPause() => stopBuild();
+
+void onResume() => startBuild();
+```
+
+`startBuild()` does nothing when a build has already started, even if that build failed. `invalidate()` loads nothing before the first build, or after `stopBuild()`, because the next build reads the changed data anyway.
+
+`refresh()`, `invalidate()`, and `rebuild()` return a future that completes with the latest build, and fails with its error. You can ignore the future. When you pass it to code that does not handle errors, such as `RefreshIndicator`, catch the error. The current data stays on screen, so this is also the place to tell the user:
 
 ```dart
 RefreshIndicator(
@@ -66,7 +70,7 @@ RefreshIndicator(
 );
 ```
 
-Every async notifier implements `AsyncOperations`, so code that only reloads it can depend on that interface.
+Every async notifier implements `AsyncOperations`, so code that only loads it can depend on that interface.
 
 ## Setting the state
 
@@ -80,7 +84,7 @@ While a build runs, a state it sets is applied only if the build is still curren
 
 ## Outdated work
 
-A build is outdated once `rebuild()` or `invalidate()` replaces or stops it, or the notifier is disposed. Its result is ignored, but its request still runs to the end. To stop it, listen to `whenOutdated` inside `build`:
+A build is outdated once `invalidate()` or `rebuild()` replaces it, `stopBuild()` stops it, or the notifier is disposed. Its result is ignored, but its request still runs to the end. To stop it, listen to `whenOutdated` inside `build`:
 
 ```dart
 @override
@@ -122,7 +126,7 @@ An `AsyncError` you set yourself with `state =` reaches neither, since it isn't 
 
 ## Showing the previous data
 
-`rebuild()` shows loading, which clears the screen while a new search runs. To keep showing the previous results instead, add `ExAsyncStateCacheMixin`. It remembers the last state of each kind the notifier left:
+`rebuild()` shows loading, which clears the screen while a new search runs. To show the previous results together with a loading indicator, add `ExAsyncStateCacheMixin`. It remembers the last state of each kind the notifier left:
 
 ```dart
 class SearchNotifier extends FutureNotifier<List<Product>>
@@ -171,7 +175,7 @@ class ProductsNotifier extends FutureNotifier<List<Product>>
 }
 ```
 
-Always call `super`. To do something on every refresh, override `refresh()`. The retry button and `ensureLoaded()` use the override too.
+Always call `super`. To do something on every refresh, override `refresh()`. The retry button, `invalidate()`, and `ensureLoaded()` use the override too.
 
 For the same feature on a task, write the mixin on `AsyncTask`. See [Lifecycle mixins](https://pub.dev/packages/async_state#lifecycle-mixins) in the async_state documentation for details.
 

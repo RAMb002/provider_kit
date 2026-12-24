@@ -4,8 +4,8 @@ import 'package:async_state/src/task/async_task.dart';
 ///
 /// Capture a token with [AsyncTask.token] before asynchronous work outside
 /// `build` that updates the same state, such as loading the next page. The
-/// token becomes outdated when the task moves on: after a refresh, rebuild,
-/// invalidation, or disposal.
+/// token becomes outdated when the task moves on: after the next refresh,
+/// invalidation, rebuild, stop, or disposal.
 ///
 /// Check [isOutdated] after each `await`, before using a result:
 ///

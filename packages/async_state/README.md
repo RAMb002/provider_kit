@@ -11,11 +11,12 @@
 - **Future and Stream Tasks** — Load a single result with `FutureTask` or follow continuous updates with `StreamTask`.
 - **Async Safety** — Results, events, and states from outdated builds are ignored automatically.
 - **Cancellation** — Stop outdated work, such as a network request, the moment a newer build replaces it.
-- **Refresh, Rebuild, and Invalidate** — Keep data visible while refreshing, reload when inputs change, or stop current work.
+- **Refresh, Invalidate, and Rebuild** — Refresh visible data, load it again after a change, or reload for new inputs.
+- **Pause and Resume** — Stop a task, such as a stream, and start it again later.
 - **Cached Data** — Publish cached data while fresh data loads, protected against outdated builds.
 - **Derived States** — Filter, sort, or convert the data of a state without storing a second copy.
 - **Combined States** — Combine several states into one, with a single loading state, error, and retry.
-- **Combined Operations** — Refresh, rebuild, or invalidate several tasks at once.
+- **Combined Operations** — Refresh, invalidate, or rebuild several tasks at once.
 - **Error Mapping** — Centralize user-facing error information with a single global mapper.
 - **Reusable Tasks** — Extend a task once and reuse it across features.
 - **Framework Independent** — Pure Dart, works in Dart and Flutter, with or without a state-management package.
@@ -33,9 +34,9 @@
 - [Shared Task Features](#shared-task-features)
   - [Constructor options](#constructor-options)
   - [Start the first build](#start-the-first-build)
-  - [Refresh and rebuild](#refresh-and-rebuild)
+  - [Refresh, invalidate, and rebuild](#refresh-invalidate-and-rebuild)
+  - [Stop and start again](#stop-and-start-again)
   - [Wait for the data](#wait-for-the-data)
-  - [Invalidate the current build](#invalidate-the-current-build)
   - [Outdated work](#outdated-work)
   - [Publishing states](#publishing-states)
   - [Reusable tasks](#reusable-tasks)
@@ -249,15 +250,34 @@ Both `FutureTask` and `StreamTask` share the following features.
 Call `startBuild()` where the state is created, such as in the constructor of its class or in the `initState` of a widget, to load the data right away:
 
 - The build starts once the constructor has completed, so `build` can use every field.
-- After the first build has started, `startBuild()` does nothing, even when that build failed. Use `refresh()` to load again.
+- Once a build has started, `startBuild()` does nothing, even when that build failed. Use `refresh()` to load again.
 
 Without `startBuild()`, the first call to `refresh()`, `rebuild()`, or `ensureLoaded()` starts the first build. Start the state at `AsyncLoading` when you call `startBuild()` right away, and at `AsyncInitial` otherwise.
 
-### Refresh and rebuild
+### Refresh, invalidate, and rebuild
 
-Use `refresh()` to rerun `build` with the same inputs. Use `rebuild()` when an input that determines the result changes, such as a search query or filter.
+Three methods run `build` again:
 
-When the current state is `AsyncData`, `refresh()` keeps the existing data visible while loading. The new result replaces it when available, and if the refresh fails, the existing data is preserved. `rebuild()` always publishes `AsyncLoading`, because the old data belongs to the old inputs.
+| Method | Use it | Existing data | A running build |
+| --- | --- | --- | --- |
+| `refresh()` | To load the same data again, such as for pull to refresh | Stays visible | Is joined |
+| `invalidate()` | After a change, such as saving an item | Stays visible | Is replaced |
+| `rebuild()` | When an input changes, such as a search query | Is replaced by `AsyncLoading` | Is replaced |
+
+Existing data stays visible until the new result replaces it, and is preserved if the new build fails. Without data, for example after an error, every method publishes `AsyncLoading`.
+
+`invalidate()` marks the data as out of date and loads it again. A `refresh()` would join a running build, which may have read the data before the change:
+
+```dart
+Future<void> addProduct(Product product) async {
+  await repository.addProduct(product);
+  await productsTask.invalidate();
+}
+```
+
+Before the first build, `invalidate()` loads nothing, because that build reads the changed data anyway.
+
+`rebuild()` clears the data, because it belongs to the old inputs:
 
 ```dart
 String query = '';
@@ -274,9 +294,21 @@ void search(String value) {
 }
 ```
 
-A `refresh()` while a build is running joins that build instead of starting another. Several `rebuild()` calls made before the next build starts run a single build with the latest inputs.
+Several `invalidate()` and `rebuild()` calls made before the next build starts run a single build with the latest inputs.
 
-Both return a future that completes when the latest relevant build finishes, and fails with its original error and stack trace. You can also ignore it.
+Every method returns a future that completes when the latest relevant build finishes, and fails with its original error and stack trace. You can also ignore it.
+
+### Stop and start again
+
+Use `stopBuild()` to stop the current build without starting a replacement or changing the current state. A `StreamTask` also cancels its subscription. `startBuild()` then starts loading again and keeps the existing data visible, so together they pause and resume a stream:
+
+```dart
+void onPause() => messagesTask.stopBuild();
+
+void onResume() => messagesTask.startBuild();
+```
+
+While a task is stopped, `invalidate()` loads nothing, because the next build reads the changed data anyway.
 
 ### Wait for the data
 
@@ -291,27 +323,9 @@ Future<void> checkout() async {
 
 When one load needs the result of another, prefer a single task that awaits both in its `build`.
 
-### Invalidate the current build
-
-Use `invalidate()` to stop the current build without starting a replacement or changing the current state. A `StreamTask` also cancels its subscription.
-
-```dart
-productsTask.invalidate();
-```
-
-Call it before `refresh()` to load again after a change. A `refresh()` alone joins a running build, which may have read the data before the change:
-
-```dart
-Future<void> addProduct(Product product) async {
-  await repository.addProduct(product);
-  productsTask.invalidate();
-  await productsTask.refresh();
-}
-```
-
 ### Outdated work
 
-A build becomes outdated when `rebuild()`, `invalidate()`, or `dispose()` replaces or stops it. Its later results, events, and published states are ignored automatically, so an older build never overwrites newer state.
+A build becomes outdated when `invalidate()` or `rebuild()` replaces it, or `stopBuild()` or `dispose()` stops it. Its later results, events, and published states are ignored automatically, so an older build never overwrites newer state.
 
 `refresh()` never makes a build outdated. It joins a running build, because that build's result is still the one that will be published, and it starts a new build only when none is running.
 
@@ -505,7 +519,7 @@ Extend `FutureTask` or `StreamTask` to create your own tasks. Implement `AsyncTa
 
 ### AsyncOperations
 
-`AsyncOperations` is the interface with `refresh()`, `rebuild()`, and `invalidate()`, and every task implements it. Expose a task as `AsyncOperations` to let other code reload its state without being able to publish states or dispose the task:
+`AsyncOperations` is the interface with `startBuild()`, `refresh()`, `invalidate()`, `rebuild()`, and `stopBuild()`, and every task implements it. Expose a task as `AsyncOperations` to let other code load its state without being able to publish states or dispose the task:
 
 ```dart
 AsyncOperations get products => productsTask;
@@ -521,7 +535,7 @@ final AsyncOperations dashboard = AsyncOperations.combine(
 await dashboard.refresh();
 ```
 
-`refresh()` and `rebuild()` run every operation together and complete when all of them finish. If any fail, the first failure in list order is rethrown. `invalidate()` invalidates every operation.
+`refresh()`, `invalidate()`, and `rebuild()` run every operation together and complete when all of them finish. If any fail, the first failure in list order is rethrown. `startBuild()` and `stopBuild()` start and stop every operation.
 
 The result is an `AsyncOperations` too, so it can be exposed like a single task. Each owner still disposes its own tasks.
 

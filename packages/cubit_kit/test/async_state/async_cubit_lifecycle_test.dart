@@ -246,14 +246,19 @@ void main() {
       await expectLater(refresh, completes);
     });
 
-    test('makes refresh, rebuild, and invalidate do nothing', () async {
+    test('makes every call that starts or stops a build do '
+        'nothing', () async {
       final TestFutureCubit<int> cubit = TestFutureCubit(() async => 1);
       await pumpEventQueue();
 
       await cubit.close();
       await cubit.refresh();
       await cubit.rebuild();
-      cubit.invalidate();
+      await cubit.invalidate();
+      cubit
+        ..stopBuild()
+        ..startBuild();
+      await pumpEventQueue();
 
       expect(cubit.builds, 1);
     });

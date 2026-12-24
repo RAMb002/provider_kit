@@ -16,7 +16,7 @@ The [README](../README.md) gets you started. This guide explains how Cubits and 
 
 A `FutureCubit` or `StreamCubit` starts in `AsyncLoading`, and runs its first build in a microtask, right after it is created. `BlocProvider` creates a Cubit when a widget first reads it. Set `lazy: false` on the provider to start loading earlier.
 
-To show something before the first result, such as cached data, pass it as `initialState`. Data and a custom loading state stay on screen while the first build runs. To wait instead, set `startInitialBuild` to `false`: the Cubit starts in `AsyncInitial`, and loads on the first `refresh()` or `rebuild()`. `loadingMessage` sets the message of every loading state that the builds show.
+To show something before the first result, such as cached data, pass it as `initialState`. Data and a custom loading state stay on screen while the first build runs. To wait instead, set `startInitialBuild` to `false`: the Cubit starts in `AsyncInitial`, and loads once you call `startBuild()`. `loadingMessage` sets the message of every loading state that the builds show.
 
 For setup that needs the finished Cubit, override `onInitialize`. It runs once, right before the first build:
 
@@ -34,24 +34,28 @@ A `StreamCubit` cancels its previous subscription before each build. When its st
 
 `refresh()` runs the build again with the same inputs, such as on pull to refresh. The current data stays on screen until the new result replaces it. A refresh during a running build joins that build instead of starting another.
 
-`rebuild()` is for when an input of the build changed, such as a search query. It shows loading right away, and replaces the running build, whose result is then ignored.
-
-`invalidate()` stops the running build without starting another one. Its result is ignored, and the state stays as it is.
-
-Call `invalidate()` before `refresh()` to load again without showing loading:
-
-- After a change, because a running build may have read the data before the change.
-- When an input changed, but the previous results should stay on screen until the new ones arrive.
+`invalidate()` marks the data as out of date and loads it again. The current data stays on screen too, but a running build is replaced, because it may have read the data before the change:
 
 ```dart
 Future<void> addProduct(Product product) async {
   await repository.addProduct(product);
-  invalidate();
-  await refresh();
+  await invalidate();
 }
 ```
 
-`refresh()` and `rebuild()` return a future that completes with the latest build, and fails with its error. You can ignore the future. When you pass it to code that does not handle errors, such as `RefreshIndicator`, catch the error. The Cubit has already reported it:
+`rebuild()` is for when an input of the build changed, such as a search query. It shows loading right away, and replaces the running build. To keep the previous results on screen until the new ones arrive, call `invalidate()` instead.
+
+`stopBuild()` stops the running build without starting another one, and the state stays as it is. `startBuild()` starts loading again. Use them to pause a `StreamCubit`, for example while the app is in the background:
+
+```dart
+void onPause() => stopBuild();
+
+void onResume() => startBuild();
+```
+
+`startBuild()` does nothing when a build has already started, even if that build failed. `invalidate()` loads nothing before the first build, or after `stopBuild()`, because the next build reads the changed data anyway.
+
+`refresh()`, `invalidate()`, and `rebuild()` return a future that completes with the latest build, and fails with its error. You can ignore the future. When you pass it to code that does not handle errors, such as `RefreshIndicator`, catch the error. The Cubit has already reported it:
 
 ```dart
 RefreshIndicator(
@@ -61,7 +65,7 @@ RefreshIndicator(
 );
 ```
 
-Every async Cubit implements `AsyncOperations`, so code that only reloads it can depend on that interface.
+Every async Cubit implements `AsyncOperations`, so code that only loads it can depend on that interface.
 
 ## Setting the state
 
@@ -89,7 +93,7 @@ If the request fails, the cached data is kept.
 
 ## Outdated work
 
-A build is outdated once `rebuild()` or `invalidate()` replaces or stops it, or the Cubit is closed. Its result is ignored, but its request still runs to the end. To stop the request, listen to `whenOutdated` inside `build`:
+A build is outdated once `invalidate()` or `rebuild()` replaces it, `stopBuild()` stops it, or the Cubit is closed. Its result is ignored, but its request still runs to the end. To stop the request, listen to `whenOutdated` inside `build`:
 
 ```dart
 @override
@@ -164,7 +168,7 @@ class ProductsCubit extends FutureCubit<List<Product>>
 }
 ```
 
-Always call `super`. To do something on every refresh, override `refresh()`. The retry button and `ensureLoaded()` use the override too.
+Always call `super`. To do something on every refresh, override `refresh()`. The retry button, `invalidate()`, and `ensureLoaded()` use the override too.
 
 ## Tasks in a Bloc
 
@@ -178,9 +182,11 @@ A Bloc emits states only while an event handler runs. The tasks of a `SourceBloc
 | Outside a handler, for example by a retry button | The task adds its `loadEvent`, and the handler of that event starts the load. |
 | In a handler that a transformer has cancelled | Nothing, as with `emit` in such a handler. |
 
-This applies to `refresh()`, `rebuild()`, and `ensureLoaded()`. Requests made before the `loadEvent` is handled share one event, and a requested `rebuild()` still shows loading, although the handler calls `refresh()`.
+This applies to `refresh()`, `invalidate()`, `rebuild()`, and `ensureLoaded()`. Requests made before the `loadEvent` is handled share one event, and a requested `rebuild()` still shows loading, although the handler calls `refresh()`.
 
 `startBuild()` loads only once, so it is not for handlers, where it throws. In the constructor of a Bloc, it adds the `loadEvent`, like adding the event where the Bloc is created.
+
+`stopBuild()` needs no event. It ends the handler of the load that it stops, and an event that was added before it still loads. To load again, call `refresh()` in a handler, or `startBuild()` outside one.
 
 ### Futures
 
@@ -223,9 +229,9 @@ A retry then reloads only the task that failed.
 
 A handler stays open until its loads are done, so a transformer applies to the whole load:
 
-- The default transformer and `concurrent` — `refresh()` joins a running load, and `rebuild()` replaces it, so the newest input wins.
+- The default transformer and `concurrent` — `refresh()` joins a running load, while `invalidate()` and `rebuild()` replace it, so the newest input wins.
 - `restartable` — the newest handler takes over. The states of the load are emitted for its event.
-- `droppable` — events that arrive during a load are dropped. Do not use it for an event that changes an input, such as a filter, because the newest input would be ignored.
+- `droppable` — events that arrive during a load are dropped, including the `loadEvent` that `invalidate()` or `rebuild()` adds outside a handler. Do not use it for an event that changes an input, such as a filter, because the newest input would be ignored.
 - `sequential` — the next event waits until the load is done, and then loads again.
 
 The handler of a `streamTask` stays open until its stream ends or is replaced, as with `emit.forEach`. With `sequential` or `droppable`, every later event of that type would wait or be dropped, so do not use them for the event that loads a stream.

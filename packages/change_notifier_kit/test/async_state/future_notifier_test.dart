@@ -80,7 +80,110 @@ void main() {
     expect(notifier.state, const AsyncData<int>(2));
   });
 
-  test('invalidate drops the running build without starting another', () async {
+  test('invalidate replaces the running build and keeps the data', () async {
+    final Completer<int> first = Completer<int>();
+    final TestFutureNotifier<int> notifier = TestFutureNotifier<int>(
+      () => first.future,
+      initialState: const AsyncData<int>(0),
+    );
+    addTearDown(notifier.dispose);
+    final List<AsyncState<int>> states = <AsyncState<int>>[];
+    notifier.addListener(() => states.add(notifier.state));
+    await pumpEventQueue();
+    notifier.load = () async => 2;
+
+    final Future<void> refresh = notifier.refresh();
+    final Future<void> invalidate = notifier.invalidate();
+    first.complete(1);
+    await Future.wait(<Future<void>>[refresh, invalidate]);
+
+    expect(notifier.builds, 2);
+    expect(states, <AsyncState<int>>[const AsyncData<int>(2)]);
+  });
+
+  test('invalidate fails with the error of the new build', () async {
+    final TestFutureNotifier<int> notifier = TestFutureNotifier<int>(
+      () async => 1,
+    );
+    addTearDown(notifier.dispose);
+    await pumpEventQueue();
+    notifier.load = () async => throw StateError('offline');
+
+    await expectLater(notifier.invalidate(), throwsStateError);
+
+    expect(notifier.state, const AsyncData<int>(1));
+    expect(notifier.hookErrors, isEmpty);
+  });
+
+  test('invalidate loads nothing before the first build', () async {
+    final TestFutureNotifier<int> notifier = TestFutureNotifier<int>(
+      () async => 1,
+      startInitialBuild: false,
+    );
+    addTearDown(notifier.dispose);
+
+    await notifier.invalidate();
+    await pumpEventQueue();
+
+    expect(notifier.builds, 0);
+    expect(notifier.state, const AsyncInitial<int>());
+  });
+
+  test('startBuild loads once when startInitialBuild is false', () async {
+    final TestFutureNotifier<int> notifier = TestFutureNotifier<int>(
+      () async => 1,
+      startInitialBuild: false,
+      loadingMessage: 'Loading',
+    );
+    addTearDown(notifier.dispose);
+    final List<AsyncState<int>> states = <AsyncState<int>>[];
+    notifier.addListener(() => states.add(notifier.state));
+    await pumpEventQueue();
+
+    notifier.startBuild();
+    await pumpEventQueue();
+    notifier.startBuild();
+    await pumpEventQueue();
+
+    expect(notifier.builds, 1);
+    expect(states, <AsyncState<int>>[
+      const AsyncLoading<int>('Loading'),
+      const AsyncData<int>(1),
+    ]);
+  });
+
+  test('startBuild does nothing after the initial build', () async {
+    final TestFutureNotifier<int> notifier = TestFutureNotifier<int>(
+      () async => 1,
+    )..startBuild();
+    addTearDown(notifier.dispose);
+    await pumpEventQueue();
+
+    notifier.startBuild();
+    await pumpEventQueue();
+
+    expect(notifier.builds, 1);
+  });
+
+  test('startBuild loads again after stopBuild', () async {
+    final TestFutureNotifier<int> notifier = TestFutureNotifier<int>(
+      () async => 1,
+    );
+    addTearDown(notifier.dispose);
+    await pumpEventQueue();
+    final List<AsyncState<int>> states = <AsyncState<int>>[];
+    notifier
+      ..addListener(() => states.add(notifier.state))
+      ..load = (() async => 2)
+      ..stopBuild()
+      ..startBuild();
+    await pumpEventQueue();
+
+    expect(notifier.builds, 2);
+    expect(states, <AsyncState<int>>[const AsyncData<int>(2)]);
+  });
+
+  test('stopBuild drops the running build without starting another', () async {
     final Completer<int> result = Completer<int>();
     final TestFutureNotifier<int> notifier = TestFutureNotifier<int>(
       () => result.future,
@@ -88,7 +191,7 @@ void main() {
     addTearDown(notifier.dispose);
     await pumpEventQueue();
 
-    notifier.invalidate();
+    notifier.stopBuild();
     result.complete(1);
     await pumpEventQueue();
 

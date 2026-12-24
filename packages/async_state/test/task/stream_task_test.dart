@@ -244,7 +244,7 @@ void main() {
 
         expect(owner.state, const AsyncData<int>(1));
 
-        task.invalidate();
+        task.stopBuild();
         await pumpEventQueue();
 
         expect(stream.isCancelled, isFalse);
@@ -255,7 +255,7 @@ void main() {
         () async {
           final _EagerStream stream = _EagerStream([1]);
           owner.onPublish = (AsyncState<int> next) {
-            if (next == const AsyncData<int>(1)) task.invalidate();
+            if (next == const AsyncData<int>(1)) task.stopBuild();
           };
 
           createTask(build: () => stream);
@@ -269,7 +269,7 @@ void main() {
       test('does not subscribe when build makes itself outdated', () async {
         createTask(
           build: () {
-            task.invalidate();
+            task.stopBuild();
             return streams();
           },
         );
@@ -488,11 +488,11 @@ void main() {
       });
     });
 
-    group('invalidate', () {
+    group('stopBuild', () {
       test('cancels the subscription and keeps the state', () async {
         await createLoadedTask(1);
 
-        task.invalidate();
+        task.stopBuild();
         await pumpEventQueue();
 
         expect(streams.last.hasListener, isFalse);
@@ -508,7 +508,7 @@ void main() {
 
         final Future<void> refresh = task.refresh();
         await pumpEventQueue();
-        task.invalidate();
+        task.stopBuild();
         cancellation.complete();
         await refresh;
         await pumpEventQueue();
@@ -519,7 +519,7 @@ void main() {
 
       test('a later refresh subscribes again', () async {
         await createLoadedTask(1);
-        task.invalidate();
+        task.stopBuild();
 
         await task.refresh();
         streams.last.add(2);

@@ -137,6 +137,7 @@ void main() {
         });
       }
       await Future<void>.delayed(const Duration(milliseconds: 40));
+      await pumpEventQueue();
 
       expect(bloc.loads.map((load) => load.filter), ['all', 'abc']);
       expect(bloc.added, hasLength(3));

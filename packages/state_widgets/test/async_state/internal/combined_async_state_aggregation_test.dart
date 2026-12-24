@@ -1041,5 +1041,11 @@ class _ThrowingSource extends TestAsyncSource<List<String>>
   Future<void> rebuild() async {}
 
   @override
-  void invalidate() {}
+  Future<void> invalidate() async {}
+
+  @override
+  void startBuild() {}
+
+  @override
+  void stopBuild() {}
 }

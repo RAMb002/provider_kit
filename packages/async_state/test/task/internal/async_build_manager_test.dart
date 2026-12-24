@@ -227,7 +227,7 @@ void main() {
         expect(executionCount, 0);
       });
       test(
-        'propagates an error when an operation completed before invalidation',
+        'propagates an error when an operation completed before a stop',
         () async {
           final AsyncBuildManager manager = AsyncBuildManager();
           addTearDown(manager.dispose);
@@ -241,9 +241,9 @@ void main() {
 
           completer.completeError(error, StackTrace.current);
 
-          // Queue invalidation after the operation's execution continuation,
+          // Queue the stop after the operation's execution continuation,
           // but before the waiting caller's continuation.
-          scheduleMicrotask(manager.invalidate);
+          scheduleMicrotask(manager.stop);
 
           await expectLater(waiting, throwsA(same(error)));
         },
@@ -644,7 +644,7 @@ void main() {
         expect(executionCount, 0);
       });
       test(
-        'propagates an error when an operation completed before invalidation',
+        'propagates an error when an operation completed before a stop',
         () async {
           final AsyncBuildManager manager = AsyncBuildManager();
           addTearDown(manager.dispose);
@@ -658,9 +658,9 @@ void main() {
 
           completer.completeError(error, StackTrace.current);
 
-          // Queue invalidation after the operation's execution continuation,
+          // Queue the stop after the operation's execution continuation,
           // but before the waiting caller's continuation.
-          scheduleMicrotask(manager.invalidate);
+          scheduleMicrotask(manager.stop);
 
           await expectLater(waiting, throwsA(same(error)));
         },
@@ -911,14 +911,14 @@ void main() {
         expect(failure.stackTrace.toString(), stackTrace.toString());
       });
 
-      test('returns null after an invalidation and after disposal', () async {
+      test('returns null after a stop and after disposal', () async {
         final AsyncBuildManager manager = AsyncBuildManager();
         final _ControlledExecutor executor = _ControlledExecutor(2);
 
         _registerCleanup(manager, executor);
 
         manager.refresh(executor.call).ignore();
-        manager.invalidate();
+        manager.stop();
         expect(manager.waitForCurrent(), isNull);
 
         manager.refresh(executor.call).ignore();
@@ -927,7 +927,7 @@ void main() {
       });
     });
 
-    group('invalidate', () {
+    group('stop', () {
       test('releases waiting callers without an error', () async {
         final AsyncBuildManager manager = AsyncBuildManager();
         final _ControlledExecutor executor = _ControlledExecutor(1);
@@ -937,7 +937,7 @@ void main() {
         final Future<void> initial = manager.startInitial(executor.call);
         final int token = await _within(executor.started[0].future);
 
-        manager.invalidate();
+        manager.stop();
 
         await _within(initial);
 
@@ -945,7 +945,7 @@ void main() {
         expect(executor.finished[0].isCompleted, isFalse);
       });
 
-      test('ignores a failure of work it has invalidated', () async {
+      test('ignores a failure of work it has stopped', () async {
         final AsyncBuildManager manager = AsyncBuildManager();
         final _ControlledExecutor executor = _ControlledExecutor(1);
 
@@ -954,10 +954,10 @@ void main() {
         final Future<void> initial = manager.startInitial(executor.call);
         await _within(executor.started[0].future);
 
-        manager.invalidate();
+        manager.stop();
         executor.fail(
           0,
-          StateError('Invalidated build failed'),
+          StateError('Stopped build failed'),
           StackTrace.current,
         );
 
@@ -975,8 +975,8 @@ void main() {
         final int token = await _within(executor.started[0].future);
 
         manager
-          ..invalidate()
-          ..invalidate();
+          ..stop()
+          ..stop();
 
         await _within(initial);
 
@@ -991,7 +991,7 @@ void main() {
 
         final Future<void> rebuild = manager.rebuild(executor.call);
 
-        manager.invalidate();
+        manager.stop();
 
         await _within(rebuild);
         await Future<void>.delayed(Duration.zero);
@@ -1006,7 +1006,7 @@ void main() {
         int invalidations = 0;
         manager
           ..bindOperationInvalidator(() => invalidations++)
-          ..invalidate();
+          ..stop();
 
         expect(invalidations, 1);
       });
@@ -1020,7 +1020,7 @@ void main() {
         final Future<void> initial = manager.startInitial(executor.call);
         await _within(executor.started[0].future);
 
-        manager.invalidate();
+        manager.stop();
         await _within(initial);
 
         final Future<void> refresh = manager.refresh(executor.call);
@@ -1034,7 +1034,7 @@ void main() {
       });
 
       test(
-        'propagates an error when an operation completed before invalidation',
+        'propagates an error when an operation completed before a stop',
         () async {
           final AsyncBuildManager manager = AsyncBuildManager();
           addTearDown(manager.dispose);
@@ -1048,9 +1048,9 @@ void main() {
 
           completer.completeError(error, StackTrace.current);
 
-          // Queue invalidation after the operation's execution continuation,
+          // Queue the stop after the operation's execution continuation,
           // but before the waiting caller's continuation.
-          scheduleMicrotask(manager.invalidate);
+          scheduleMicrotask(manager.stop);
 
           await expectLater(waiting, throwsA(same(error)));
         },
@@ -1099,9 +1099,147 @@ void main() {
         manager
           ..bindOperationInvalidator(() => invalidations++)
           ..dispose()
+          ..stop();
+
+        expect(invalidations, 0);
+      });
+    });
+
+    group('invalidate', () {
+      late AsyncBuildManager manager;
+      late _ControlledExecutor executor;
+
+      setUp(() {
+        manager = AsyncBuildManager();
+        executor = _ControlledExecutor(3);
+        _registerCleanup(manager, executor);
+      });
+
+      test(
+        'starts nothing, and leaves the running operation current',
+        () async {
+          int invalidations = 0;
+          manager.startInitial(executor.call).ignore();
+          manager
+            ..bindOperationInvalidator(() => invalidations++)
+            ..invalidate();
+          await Future<void>.delayed(Duration.zero);
+
+          expect(executor.calls, 1);
+          expect(manager.isCurrent(executor.tokens.single), isTrue);
+          expect(invalidations, 1);
+        },
+      );
+
+      test('lets the next refresh replace the running operation', () async {
+        final Future<void> initial = manager.startInitial(executor.call);
+        manager.invalidate();
+
+        final Future<void> refresh = manager.refresh(executor.call);
+        expect(manager.isCurrent(executor.tokens.single), isFalse);
+        expect(manager.hasPendingOperation, isTrue);
+        expect(manager.hasPendingRebuild, isFalse);
+        await _within(executor.started[1].future);
+        executor.release(1);
+        await _withinAll([initial, refresh]);
+
+        expect(executor.reasons, [
+          AsyncBuildReason.initial,
+          AsyncBuildReason.refresh,
+        ]);
+        expect(executor.finished[0].isCompleted, isFalse);
+      });
+
+      test('applies to one refresh only', () async {
+        manager
+          ..refresh(executor.call).ignore()
+          ..invalidate()
+          ..refresh(executor.call).ignore();
+        await _within(executor.started[1].future);
+
+        manager.refresh(executor.call).ignore();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(executor.calls, 2);
+      });
+
+      test('applies to no refresh after a stop', () {
+        manager
+          ..refresh(executor.call).ignore()
+          ..invalidate()
+          ..stop()
+          ..refresh(executor.call).ignore();
+
+        // Starts at once, because there is no work to replace.
+        expect(executor.calls, 2);
+        expect(manager.hasPendingOperation, isFalse);
+      });
+
+      test('applies to no refresh after a rebuild has started', () async {
+        manager
+          ..refresh(executor.call).ignore()
+          ..invalidate()
+          ..rebuild(executor.call).ignore();
+        await _within(executor.started[1].future);
+
+        manager.refresh(executor.call).ignore();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(executor.calls, 2);
+      });
+
+      test('gives a pending refresh the reason of a later rebuild', () async {
+        manager
+          ..invalidate()
+          ..refresh(executor.call).ignore()
+          ..rebuild(executor.call).ignore();
+        expect(manager.hasPendingRebuild, isTrue);
+        await _within(executor.started[0].future);
+
+        expect(executor.reasons, [AsyncBuildReason.rebuild]);
+      });
+
+      test('does nothing after disposal', () {
+        int invalidations = 0;
+        manager
+          ..bindOperationInvalidator(() => invalidations++)
+          ..dispose()
           ..invalidate();
 
         expect(invalidations, 0);
+      });
+    });
+
+    group('hasStarted', () {
+      late AsyncBuildManager manager;
+      late _ControlledExecutor executor;
+
+      setUp(() {
+        manager = AsyncBuildManager();
+        executor = _ControlledExecutor(2);
+        _registerCleanup(manager, executor);
+      });
+
+      test('is false again after a stop', () {
+        expect(manager.hasStarted, isFalse);
+        manager.startInitial(executor.call).ignore();
+        expect(manager.hasStarted, isTrue);
+
+        manager.stop();
+
+        expect(manager.hasStarted, isFalse);
+      });
+
+      test('stays as it is when work is abandoned', () async {
+        manager.abandon();
+        expect(manager.hasStarted, isFalse);
+
+        final Future<void> initial = manager.startInitial(executor.call);
+        manager.abandon();
+        await _within(initial);
+
+        expect(manager.hasStarted, isTrue);
+        expect(manager.isCurrent(executor.tokens.single), isFalse);
       });
     });
 

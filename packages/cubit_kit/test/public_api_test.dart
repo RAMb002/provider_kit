@@ -20,6 +20,7 @@ void main() {
       HandlerRun,
       ResourceOwner,
       StatePart,
+      abandonAsyncTaskBuild,
       attachAsyncTaskHost,
       lookUpSource,
       reportTaskErrors,

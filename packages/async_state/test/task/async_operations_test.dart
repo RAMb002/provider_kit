@@ -124,21 +124,30 @@ void main() {
       });
     }
 
-    group('invalidate', () {
-      test('invalidates every operation, in order', () {
-        AsyncOperations.combine(<AsyncOperations>[
-          operations('a'),
-          operations('b'),
-        ]).invalidate();
+    test('startBuild starts every operation, in order', () {
+      AsyncOperations.combine(<AsyncOperations>[
+        operations('a'),
+        operations('b'),
+      ]).startBuild();
 
-        expect(calls, <String>['a.invalidate', 'b.invalidate']);
-      });
+      expect(calls, <String>['a.startBuild', 'b.startBuild']);
+    });
 
-      test('does nothing when the list is empty', () {
-        AsyncOperations.combine(const <AsyncOperations>[]).invalidate();
+    test('stopBuild stops every operation, in order', () {
+      AsyncOperations.combine(<AsyncOperations>[
+        operations('a'),
+        operations('b'),
+      ]).stopBuild();
 
-        expect(calls, isEmpty);
-      });
+      expect(calls, <String>['a.stopBuild', 'b.stopBuild']);
+    });
+
+    test('startBuild and stopBuild do nothing when the list is empty', () {
+      AsyncOperations.combine(const <AsyncOperations>[])
+        ..startBuild()
+        ..stopBuild();
+
+      expect(calls, isEmpty);
     });
 
     test('copies the operations it combines', () {
@@ -146,9 +155,9 @@ void main() {
       final AsyncOperations combined = AsyncOperations.combine(source);
 
       source.add(operations('b'));
-      combined.invalidate();
+      combined.stopBuild();
 
-      expect(calls, <String>['a.invalidate']);
+      expect(calls, <String>['a.stopBuild']);
     });
 
     test('can be combined again', () {
@@ -158,9 +167,9 @@ void main() {
       ]);
 
       AsyncOperations.combine(<AsyncOperations>[inner, operations('c')])
-          .invalidate();
+          .stopBuild();
 
-      expect(calls, <String>['a.invalidate', 'b.invalidate', 'c.invalidate']);
+      expect(calls, <String>['a.stopBuild', 'b.stopBuild', 'c.stopBuild']);
     });
 
     group('with tasks', () {
@@ -231,11 +240,41 @@ void main() {
         expect(secondOwner.state, const AsyncData<String>('b'));
       });
 
-      test('invalidate ignores every running build', () async {
+      test('invalidate replaces every running build', () async {
         final Future<void> refresh = combined.refresh();
         await pumpEventQueue();
 
-        combined.invalidate();
+        final Future<void> invalidate = combined.invalidate();
+        firstBuilds.last.complete(2);
+        secondBuilds.last.complete('b');
+        await pumpEventQueue();
+        firstBuilds.last.complete(3);
+        secondBuilds.last.complete('c');
+        await Future.wait(<Future<void>>[refresh, invalidate]);
+
+        expect(firstOwner.state, const AsyncData<int>(3));
+        expect(secondOwner.state, const AsyncData<String>('c'));
+        expect(firstOwner.published, isNot(contains(const AsyncData<int>(2))));
+      });
+
+      test('startBuild loads every task again after stopBuild', () async {
+        combined
+          ..stopBuild()
+          ..startBuild();
+        await pumpEventQueue();
+        firstBuilds.last.complete(2);
+        secondBuilds.last.complete('b');
+        await pumpEventQueue();
+
+        expect(firstOwner.state, const AsyncData<int>(2));
+        expect(secondOwner.state, const AsyncData<String>('b'));
+      });
+
+      test('stopBuild ignores every running build', () async {
+        final Future<void> refresh = combined.refresh();
+        await pumpEventQueue();
+
+        combined.stopBuild();
         firstBuilds.last.complete(2);
         secondBuilds.last.complete('b');
         await refresh;
@@ -262,11 +301,13 @@ void main() {
 /// The combined methods that return a future.
 enum _Method {
   refresh,
+  invalidate,
   rebuild;
 
   Future<void> call(AsyncOperations operations) {
     return switch (this) {
       _Method.refresh => operations.refresh(),
+      _Method.invalidate => operations.invalidate(),
       _Method.rebuild => operations.rebuild(),
     };
   }
@@ -296,7 +337,13 @@ final class _ControlledOperations implements AsyncOperations {
   Future<void> rebuild() => _start('rebuild');
 
   @override
-  void invalidate() => _calls.add('$_name.invalidate');
+  Future<void> invalidate() => _start('invalidate');
+
+  @override
+  void startBuild() => _calls.add('$_name.startBuild');
+
+  @override
+  void stopBuild() => _calls.add('$_name.stopBuild');
 
   Future<void> _start(String method) {
     _calls.add('$_name.$method');

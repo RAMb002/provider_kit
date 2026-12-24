@@ -133,7 +133,7 @@ void main() {
         ]);
       });
 
-      test('ignores cached data published by a replaced build', () async {
+      test('ignores cached data published by a stopped build', () async {
         final Completer<int> remote = Completer<int>();
         final _CachedTask task = track(
           _CachedTask(
@@ -146,7 +146,7 @@ void main() {
         );
         await pumpEventQueue(times: 1);
 
-        task.invalidate();
+        task.stopBuild();
         await pumpEventQueue();
 
         expect(owner.published, [const AsyncLoading<int>()]);

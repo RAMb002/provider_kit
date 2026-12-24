@@ -315,7 +315,13 @@ class _NamedOperations implements AsyncOperations {
   Future<void> rebuild() async {}
 
   @override
-  void invalidate() {}
+  Future<void> invalidate() async {}
+
+  @override
+  void startBuild() {}
+
+  @override
+  void stopBuild() {}
 
   @override
   String toString() => 'operations';

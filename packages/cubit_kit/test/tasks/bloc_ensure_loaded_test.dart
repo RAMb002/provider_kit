@@ -197,19 +197,31 @@ void main() {
       expect(bloc.state, const AsyncData<int>(3));
     });
 
-    test('fails the handler when the load is invalidated', () async {
+    test('fails the handler when the load is stopped', () async {
       final List<Object> uncaught = await runCatchingUncaught(() async {
         final ItemsBloc bloc = ItemsBloc();
         bloc.handle((_) => bloc.itemsTask.ensureLoaded());
         await pumpEventQueue();
 
-        bloc.itemsTask.invalidate();
+        bloc.itemsTask.stopBuild();
         await pumpEventQueue();
         expect(bloc.errors.single, isStateError);
         await bloc.close();
       });
 
       expect(uncaught.single, isStateError);
+    });
+
+    test('adds no event when it is stopped at once', () async {
+      final ItemsBloc bloc = closeAfterTest(ItemsBloc());
+      final Future<String> items = bloc.itemsTask.ensureLoaded();
+
+      bloc.itemsTask.stopBuild();
+
+      await expectLater(items, throwsStateError);
+      await pumpEventQueue();
+      expect(bloc.added, isEmpty);
+      expect(bloc.loads, isEmpty);
     });
 
     test('stops the handler quietly when the Bloc closes', () async {

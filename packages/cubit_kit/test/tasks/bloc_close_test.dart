@@ -117,8 +117,10 @@ void main() {
 
       await bloc.itemsTask.refresh();
       await bloc.itemsTask.rebuild();
+      await bloc.itemsTask.invalidate();
       bloc.itemsTask
-        ..invalidate()
+        ..stopBuild()
+        ..startBuild()
         ..publish(const AsyncData('late'));
 
       expect(bloc.added, isEmpty);

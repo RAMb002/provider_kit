@@ -544,7 +544,7 @@ void main() {
               // ignore: unawaited_futures
               task.ensureLoaded();
               await pumpEventQueue();
-              task.invalidate();
+              task.stopBuild();
               await pumpEventQueue();
             }, (Object error, _) => uncaught.add(error));
 
@@ -714,38 +714,93 @@ void main() {
         });
 
         group('when the load is stopped', () {
-          test('fails after an invalidation, without a new load', () async {
+          test('fails, without a new load', () async {
             createTask();
             final _Outcome<int> outcome = _Outcome<int>(task.ensureLoaded());
             await pumpEventQueue();
 
-            task.invalidate();
+            task.stopBuild();
             await pumpEventQueue();
 
             expect(outcome, _hasError(isStateError));
             expect(source.loads, 1);
           });
 
-          test('fails when a requested rebuild is invalidated', () async {
+          test('fails when it is stopped before it starts a load', () async {
+            createTask(startBuild: false);
+            final _Outcome<int> outcome = _Outcome<int>(task.ensureLoaded());
+
+            task.stopBuild();
+            await pumpEventQueue();
+
+            expect(outcome, _hasError(isStateError));
+            expect(source.loads, 0);
+          });
+
+          test('fails when a requested start is stopped', () async {
+            createTask();
+            final _Outcome<int> outcome = _Outcome<int>(task.ensureLoaded());
+
+            task.stopBuild();
+            await pumpEventQueue();
+
+            expect(outcome, _hasError(isStateError));
+            expect(source.loads, 0);
+          });
+
+          for (final (String name, void Function() load) in [
+            ('startBuild', () => task.startBuild()),
+            ('refresh', () => task.refresh().ignore()),
+            ('rebuild', () => task.rebuild().ignore()),
+          ]) {
+            test('follows a $name right after a stop at once', () async {
+              createTask(startBuild: false);
+              final _Outcome<int> outcome = _Outcome<int>(task.ensureLoaded());
+
+              task.stopBuild();
+              load();
+              await pumpEventQueue();
+              expect(outcome, _isPending);
+              expect(source.loads, 1);
+
+              source.succeed(2);
+              await pumpEventQueue();
+              expect(outcome, _hasData(2));
+              expect(source.loads, 1);
+            });
+          }
+
+          test('loads when called right after it', () async {
+            createTask(startBuild: false);
+            task.stopBuild();
+            final _Outcome<int> outcome = _Outcome<int>(task.ensureLoaded());
+            await pumpEventQueue();
+
+            source.succeed(2);
+            await pumpEventQueue();
+            expect(outcome, _hasData(2));
+            expect(source.loads, 1);
+          });
+
+          test('fails when a requested rebuild is stopped', () async {
             await createLoadedTask(1);
             owner.state = const AsyncInitial<int>();
             task.rebuild().ignore();
             final _Outcome<int> outcome = _Outcome<int>(task.ensureLoaded());
 
-            task.invalidate();
+            task.stopBuild();
             await pumpEventQueue();
 
             expect(outcome, _hasError(isStateError));
             expect(source.loads, 1);
           });
 
-          test('follows a refresh right after an invalidation', () async {
+          test('follows a refresh right after it', () async {
             createTask();
             final _Outcome<int> outcome = _Outcome<int>(task.ensureLoaded());
             await pumpEventQueue();
 
-            // How to reload after a write.
-            task.invalidate();
+            task.stopBuild();
             task.refresh().ignore();
             await pumpEventQueue();
             expect(outcome, _isPending);
@@ -756,10 +811,10 @@ void main() {
             expect(outcome, _hasData(2));
           });
 
-          test('loads again when called after an invalidation', () async {
+          test('loads again when called after it', () async {
             createTask();
             await pumpEventQueue();
-            task.invalidate();
+            task.stopBuild();
 
             final _Outcome<int> outcome = _Outcome<int>(task.ensureLoaded());
             await pumpEventQueue();
@@ -791,6 +846,17 @@ void main() {
 
             expect(outcome, _hasError(isStateError));
             expect(source.loads, 0);
+          });
+
+          test('fails when it is disposed at once, even with data', () async {
+            createTask(startBuild: false);
+            owner.state = const AsyncData<int>(1);
+            final _Outcome<int> outcome = _Outcome<int>(task.ensureLoaded());
+
+            task.dispose();
+            await pumpEventQueue();
+
+            expect(outcome, _hasError(isStateError));
           });
 
           test('fails after disposal, even with data', () async {

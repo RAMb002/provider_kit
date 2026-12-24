@@ -373,6 +373,27 @@ void main() {
       expect(bloc.loads, hasLength(1));
     });
 
+    test('leaves the running load as it is when the event of an invalidate '
+        'is dropped', () async {
+      final ItemsBloc bloc = closeAfterTest(
+        ItemsBloc(onItemsRequested: droppable()),
+      )..add(const ItemsRequested());
+      await pumpEventQueue();
+
+      final bool Function() isDone = _track(bloc.itemsTask.invalidate());
+      await pumpEventQueue();
+      bloc.completeLoad('first');
+      await pumpEventQueue();
+      expect(isDone(), isTrue);
+      expect(bloc.loads, hasLength(1));
+      expect(show(bloc.state.items), 'data first');
+
+      // A handler that invalidates needs no event, so nothing is dropped.
+      bloc.handle((_) => bloc.itemsTask.invalidate());
+      await pumpEventQueue();
+      expect(bloc.loads, hasLength(2));
+    });
+
     test('is not lost when its event is delayed', () async {
       final ItemsBloc bloc = closeAfterTest(
         ItemsBloc(
@@ -384,6 +405,7 @@ void main() {
       // The build for the new inputs, not the one that is already running.
       unawaited(bloc.itemsTask.rebuild());
       await Future<void>.delayed(const Duration(milliseconds: 60));
+      await pumpEventQueue();
       expect(bloc.loads, hasLength(2));
 
       bloc.loads.first.result.complete('old');

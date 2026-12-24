@@ -46,11 +46,29 @@ final Map<String, List<_Step>> _scenarios = {
   ],
   'a reload after a write': [
     (bloc) => bloc.add(const ItemsRequested()),
+    (bloc) => bloc.handle((_) => bloc.itemsTask.invalidate()),
+    (bloc) => bloc.itemsTask.refresh(),
+  ],
+  'a reload after a write outside a handler': [
+    (bloc) => bloc.add(const ItemsRequested()),
+    (bloc) => bloc.itemsTask.invalidate(),
+    (bloc) => bloc.itemsTask.refresh(),
+    (bloc) => bloc.itemsTask.invalidate(),
+  ],
+  'a stop and a new start': [
+    (bloc) => bloc.add(const ItemsRequested()),
+    (bloc) => bloc.itemsTask
+      ..stopBuild()
+      ..startBuild(),
+    (bloc) => bloc.itemsTask.ensureLoaded(),
+  ],
+  'a stop and a reload in a handler': [
+    (bloc) => bloc.itemsTask.refresh(),
     (bloc) => bloc.handle((_) {
-      bloc.itemsTask.invalidate();
+      bloc.itemsTask.stopBuild();
       return bloc.itemsTask.refresh();
     }),
-    (bloc) => bloc.itemsTask.refresh(),
+    (bloc) => bloc.itemsTask.invalidate(),
   ],
   'handlers that need the data': [
     (bloc) => bloc.handle((_) => bloc.itemsTask.ensureLoaded()),
@@ -58,6 +76,13 @@ final Map<String, List<_Step>> _scenarios = {
     (bloc) => bloc.handle((_) => bloc.itemsTask.ensureLoaded()),
     (bloc) => bloc.itemsTask.ensureLoaded(),
   ],
+};
+
+/// The transformers that never drop an event.
+final Map<String, _Transformer> _keepingTransformers = {
+  for (final MapEntry(key: String name, value: transformer)
+      in _transformers.entries)
+    if (name != 'droppable') name: transformer,
 };
 
 void main() {
@@ -108,6 +133,42 @@ void main() {
       await bloc.close();
     }
   });
+
+  for (final MapEntry(key: String name, value: transformer)
+      in _keepingTransformers.entries) {
+    test('With $name, an invalidate always loads the changed data', () async {
+      for (final bool isInHandler in [true, false]) {
+        for (int microtasks = 0; microtasks < 25; microtasks++) {
+          String saved = 'old';
+          final ItemsBloc bloc = createBloc(transformer);
+          bloc.load = () async {
+            final String loaded = saved;
+            for (int i = 0; i < 6; i++) {
+              await null;
+            }
+            return loaded;
+          };
+
+          await run(bloc, [
+            (bloc) => bloc.add(const ItemsRequested()),
+            (bloc) {
+              saved = 'new';
+              if (!isInHandler) return bloc.itemsTask.invalidate();
+              bloc.handle((_) => bloc.itemsTask.invalidate());
+              return null;
+            },
+          ], microtasks);
+
+          expect(
+            show(bloc.state.items),
+            'data new',
+            reason: 'with $microtasks microtasks, in a handler: $isInHandler',
+          );
+          await bloc.close();
+        }
+      }
+    });
+  }
 
   for (final MapEntry(key: String name, value: transformer)
       in _transformers.entries) {

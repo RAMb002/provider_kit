@@ -126,11 +126,39 @@ void main() {
       expect(bloc.loads, hasLength(1));
     });
 
-    test('is cancelled by invalidate', () async {
+    test('adds the load event again after stopBuild', () async {
+      final ItemsBloc bloc = await withItems(ItemsBloc());
+
+      bloc.itemsTask
+        ..stopBuild()
+        ..startBuild();
+      await pumpEventQueue();
+      bloc.completeLoad('second');
+      await pumpEventQueue();
+
+      expect(bloc.added, [const ItemsRequested()]);
+      expect(bloc.transitions, ['ItemsRequested: data second']);
+    });
+
+    test('leaves the load to an event that was added before '
+        'stopBuild', () async {
+      final ItemsBloc bloc = await withItems(ItemsBloc());
+
+      bloc.itemsTask
+        ..refresh().ignore()
+        ..stopBuild()
+        ..startBuild();
+      await pumpEventQueue();
+
+      expect(bloc.added, [const ItemsRequested()]);
+      expect(bloc.loads, hasLength(2));
+    });
+
+    test('is cancelled by stopBuild', () async {
       final ItemsBloc bloc = closeAfterTest(ItemsBloc());
       bloc.itemsTask
         ..startBuild()
-        ..invalidate();
+        ..stopBuild();
       await pumpEventQueue();
 
       expect(bloc.added, isEmpty);

@@ -230,7 +230,7 @@ Both Cubits start loading as soon as they are created, and accept the following 
 
 `initialState` (default: `AsyncLoading`) · `startInitialBuild` (default: `true`) · `loadingMessage` (default: `null`)
 
-Set `startInitialBuild` to `false` to start in `AsyncInitial` and load on the first call to `refresh()` or `rebuild()`.
+Set `startInitialBuild` to `false` to start in `AsyncInitial` and load once you call `startBuild()`.
 
 > **Tip:** To control the state transitions yourself, extend `SourceCubit<AsyncState<T>>` and emit each state directly.
 
@@ -256,6 +256,17 @@ class SearchCubit extends FutureCubit<List<Product>> {
   }
 }
 ```
+
+Use `invalidate()` to load the data again after a change, such as saving a product. It keeps the existing data visible like `refresh()`, but replaces a build that is already running, because that build may have read the data before the change:
+
+```dart
+Future<void> addProduct(Product product) async {
+  await repository.addProduct(product);
+  await invalidate();
+}
+```
+
+Use `stopBuild()` and `startBuild()` to stop loading and start it again, for example to pause a `StreamCubit`. See [Reloading](doc/in_depth.md#reloading) for details.
 
 > **Outdated builds:** The results of outdated builds are ignored automatically, so a slow response never overwrites newer state. To cancel an outdated request, see [Outdated work](doc/in_depth.md#outdated-work).
 
@@ -604,7 +615,7 @@ class TodosCubit extends SourceCubit<TodosState> {
 }
 ```
 
-Creating a task loads nothing. Call `startBuild()` in the constructor to start loading together with the Cubit. A task provides the same operations as a `FutureCubit`, including `refresh()`, `rebuild()`, and `ensureLoaded()`. See [Tasks](https://pub.dev/packages/async_state#tasks) in the async_state documentation for details.
+Creating a task loads nothing. Call `startBuild()` in the constructor to start loading together with the Cubit. A task provides the same operations as a `FutureCubit`, including `refresh()`, `invalidate()`, `rebuild()`, and `ensureLoaded()`. See [Tasks](https://pub.dev/packages/async_state#tasks) in the async_state documentation for details.
 
 Show the asynchronous data with `AsyncStateView`, and pass the task as its `operations` so that its empty and error widgets can reload it:
 
@@ -677,7 +688,7 @@ StateBuilder(
 
 > **Note:** When the whole state of a Bloc is the `AsyncState`, `AsyncStateBuilder` can show it as well. It has a retry button for errors, but no reload button for empty data, because a Bloc does not implement `AsyncOperations`. Use `AsyncStateView` with `operations` to show both.
 
-Run mutations in event handlers as well. To reload the data after a change, invalidate the task first, so that it does not join a load that started before the change:
+Run mutations in event handlers as well. To reload the data after a change, call `invalidate()`, which replaces a load that started before the change:
 
 ```dart
 on<TodoAdded>((event, emit) async {
@@ -685,8 +696,7 @@ on<TodoAdded>((event, emit) async {
     () => repository.addTodo(event.title),
   );
   if (result is MutationSucceeded<void>) {
-    todosTask.invalidate();
-    await todosTask.refresh();
+    await todosTask.invalidate();
   }
 });
 ```

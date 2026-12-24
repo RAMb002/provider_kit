@@ -8,6 +8,7 @@ void main() {
     // This file stops compiling when async_state.dart exports one of these
     // names too, because each name would have two meanings.
     expect(AsyncTaskHost, isNotNull);
+    expect(abandonAsyncTaskBuild, isNotNull);
     expect(attachAsyncTaskHost, isNotNull);
     expect(Disposable, isNotNull);
 

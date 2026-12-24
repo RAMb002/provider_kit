@@ -70,8 +70,8 @@ part of 'async_task.dart';
 /// {@template async_state.stream_task.about}
 /// ### Rebuilding
 ///
-/// Call [rebuild] when inputs that determine the stream change. It invalidates
-/// the current generation immediately and schedules a replacement subscription.
+/// Call [rebuild] when inputs that determine the stream change. It makes the
+/// current subscription outdated and schedules a replacement.
 ///
 /// Multiple requests made before the replacement starts are coalesced into one
 /// operation using the latest inputs.
@@ -100,30 +100,26 @@ part of 'async_task.dart';
 /// by the stream are handled through the error policy and `onError`, and cannot
 /// be propagated through the future returned by [refresh].
 ///
-/// ### Invalidating the current build
+/// [invalidate] also restarts the subscription and keeps existing data. It
+/// replaces a setup operation that is already running instead of joining it.
 ///
-/// Call [invalidate] when the current build and its subscription should be
-/// invalidated without starting a replacement.
+/// ### Pausing and resuming
+///
+/// Call [stopBuild] to cancel the subscription, and [startBuild] to subscribe
+/// again, such as while the app is in the background:
 ///
 /// ```dart
-/// messagesTask.invalidate();
+/// void onPause() => messagesTask.stopBuild();
+/// void onResume() => messagesTask.startBuild();
 /// ```
 ///
-/// This invalidates pending or running build operations and cancels the active
-/// stream subscription. Subsequent events from the invalidated subscription and
-/// states published from its build are ignored.
+/// While it is stopped, events are missed and the owner's state is left
+/// unchanged. Any operations waiting for the stopped build complete normally.
 ///
-/// The owner's current state is left unchanged. Any operations waiting for the
-/// invalidated build complete normally; they do not wait for a replacement
-/// operation to start.
-///
-/// Subscription cancellation may still be completing when invalidation returns.
-/// A later [refresh] or [rebuild] waits for that cleanup to finish before
-/// establishing a new subscription. Failures while cancelling a subscription
-/// are reported to the current [Zone].
-///
-/// Invalidating a build does not automatically start another one. Call
-/// [refresh] or [rebuild] when a new subscription is needed.
+/// Subscription cancellation may still be completing when [stopBuild] returns.
+/// The next build waits for that cleanup to finish before establishing a new
+/// subscription. Failures while cancelling a subscription are reported to the
+/// current [Zone].
 /// {@endtemplate}
 ///
 /// {@macro async_state.async_task.ownership}

@@ -188,7 +188,7 @@ void main() {
 
     for (final (String action, void Function(FutureTask<int> task) end)
         in <(String, void Function(FutureTask<int> task))>[
-          ('invalidated', (task) => task.invalidate()),
+          ('stopped', (task) => task.stopBuild()),
           ('disposed', (task) => task.dispose()),
         ]) {
       test('for the error, after it $action a FutureTask, ends '
@@ -291,7 +291,7 @@ void main() {
 
       for (final (String action, void Function(StreamTask<int> task) end)
           in <(String, void Function(StreamTask<int> task))>[
-            ('invalidated', (task) => task.invalidate()),
+            ('stopped', (task) => task.stopBuild()),
             ('disposed', (task) => task.dispose()),
           ]) {
         for (final bool isData in <bool>[true, false]) {

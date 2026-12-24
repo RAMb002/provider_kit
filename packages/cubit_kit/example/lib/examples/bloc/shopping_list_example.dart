@@ -77,8 +77,7 @@ class ShoppingListBloc
       () => api.addItem(event.name),
     );
     if (result is MutationSucceeded<void>) {
-      itemsTask.invalidate();
-      await itemsTask.refresh();
+      await itemsTask.invalidate();
     }
   }
 

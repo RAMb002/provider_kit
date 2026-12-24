@@ -10,7 +10,8 @@ mixin _CubitTask<T> on AsyncTask<T> {
     _cubit.onInitialize();
   }
 
-  /// Goes through the Cubit, so Retry and [ensureLoaded] use its override.
+  /// Goes through the Cubit, so that Retry, [invalidate], and [ensureLoaded]
+  /// use its override.
   @override
   Future<void> refresh() => _cubit.refresh();
 

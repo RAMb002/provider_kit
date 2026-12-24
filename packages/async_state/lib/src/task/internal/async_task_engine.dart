@@ -8,6 +8,17 @@ void attachAsyncTaskHost(AsyncTask<Object?> task, AsyncTaskHost host) {
   (task as _AsyncTaskEngine<Object?>)._host = host;
 }
 
+/// Stops the current build of [task] like [AsyncTask.stopBuild], but the task
+/// still counts as started.
+///
+/// Call it in an [AsyncTaskHost] that starts the work again itself.
+@internal
+void abandonAsyncTaskBuild(AsyncTask<Object?> task) {
+  (task as _AsyncTaskEngine<Object?>)
+    .._buildManager.abandon()
+    .._releaseBuildResources();
+}
+
 /// The engine shared by [FutureTask] and [StreamTask].
 ///
 /// It coordinates builds through an [AsyncBuildManager], applies the state
@@ -46,6 +57,10 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   /// Whether [startBuild] was called and hasn't started the build yet.
   bool _isStartPending = false;
 
+  /// How often [stopBuild] was called, so that a waiting [ensureLoaded]
+  /// notices it.
+  int _stopCount = 0;
+
   bool _isDisposed = false;
 
   /// Decides when requested work may start, if attached.
@@ -71,7 +86,7 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
     if (_isStartPending) return;
 
     _isStartPending = true;
-    scheduleMicrotask(_startFirstBuild);
+    scheduleMicrotask(_startPendingBuild);
   }
 
   @override
@@ -117,11 +132,34 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
 
   @override
   @nonVirtual
-  void invalidate() {
+  Future<void> invalidate() {
+    if (_isDisposed) return Future<void>.value();
+
+    if (!_isStarted) {
+      // There is no data of this task that could be out of date.
+      _tokenGuard.invalidate();
+      return Future<void>.value();
+    }
+
+    _buildManager.invalidate();
+
+    // Goes through an overridden refresh.
+    final Future<void> operation = refresh();
+
+    // An override can return a future of its own.
+    operation.ignore();
+
+    return operation;
+  }
+
+  @override
+  @nonVirtual
+  void stopBuild() {
     if (_isDisposed) return;
 
+    _stopCount++;
     _isStartPending = false;
-    _buildManager.invalidate();
+    _buildManager.stop();
     _releaseBuildResources();
   }
 
@@ -190,13 +228,19 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
     return _execute(token, reason);
   }
 
+  /// Whether a build has started or is about to, since the last [stopBuild].
+  bool get _isStarted =>
+      _isStartPending ||
+      _buildManager.hasStarted ||
+      _buildManager.hasPendingOperation ||
+      (_host?.hasPendingLoad ?? false);
+
   /// Implements [startBuild], once the code that called it has finished.
-  void _startFirstBuild() {
+  void _startPendingBuild() {
     if (!_isStartPending) return;
     _isStartPending = false;
 
-    if (_buildManager.hasStarted || _buildManager.hasPendingRebuild) return;
-    if (_host?.hasPendingLoad ?? false) return;
+    if (_isStarted) return;
 
     _runOperation(
       () => _buildManager.startInitial(_initializeAndExecute),
@@ -217,13 +261,17 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
 
   /// Implements [ensureLoaded].
   Future<T> _waitForData() async {
-    // First run what is already scheduled in a microtask: onInitialize, which
-    // can restore data, and the first build, which this then joins.
-    if (!_isInitialized || _isStartPending) await null;
-
+    final int stopCount = _stopCount;
     bool hasWaited = false;
 
     while (!_isDisposed) {
+      // First run what is already scheduled in a microtask: onInitialize,
+      // which can restore data, and startBuild, whose build this then joins.
+      if (!_isInitialized || _isStartPending) {
+        await null;
+        continue;
+      }
+
       final AsyncData<T>? loaded = _loadedData;
       if (loaded != null) return loaded.data;
 
@@ -231,8 +279,11 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
       if (current != null) _host?.onLoadJoined();
 
       // Start at most one load, so a failing source is never reloaded in a
-      // loop. A load that the host still has to start isn't another one.
-      final bool mayRequest = !hasWaited || (_host?.hasPendingLoad ?? false);
+      // loop, and none after stopBuild. A load that the host still has to
+      // start isn't another one.
+      final bool mayRequest =
+          (!hasWaited && stopCount == _stopCount) ||
+          (_host?.hasPendingLoad ?? false);
       final Future<void>? load = current ?? (mayRequest ? refresh() : null);
       if (load == null) break;
 
@@ -260,8 +311,8 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
     }
 
     final StateError error = StateError(
-      '$runtimeType has no data: it was disposed or invalidated, or its '
-      'stream ended, before the data was loaded.',
+      '$runtimeType has no data: it was stopped or disposed, or its stream '
+      'ended, before the data was loaded.',
     );
     _host?.onDataMissing(error);
 
@@ -284,8 +335,8 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   /// Implements the lifecycle specific to a Future- or Stream-based task.
   Future<void> _execute(int token, AsyncBuildReason reason);
 
-  /// Releases resources owned by the current build when it is invalidated
-  /// or the task is disposed.
+  /// Releases resources owned by the current build when it is stopped or the
+  /// task is disposed.
   void _releaseBuildResources() {}
 
   /// Whether [token] still belongs to the active build generation.

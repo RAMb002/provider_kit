@@ -96,14 +96,59 @@ void main() {
     },
   );
 
-  test('invalidate and dispose cancel the subscription', () async {
+  test('stopBuild pauses the stream, and startBuild resumes it', () async {
+    final StreamController<int> events = StreamController<int>.broadcast();
+    addTearDown(events.close);
+    final TestStreamNotifier<int> notifier = TestStreamNotifier<int>(
+      () => events.stream,
+    );
+    addTearDown(notifier.dispose);
+    await pumpEventQueue();
+    events.add(1);
+    await pumpEventQueue();
+    final List<AsyncState<int>> states = <AsyncState<int>>[];
+    notifier
+      ..addListener(() => states.add(notifier.state))
+      ..stopBuild();
+    expect(events.hasListener, isFalse);
+    events.add(2);
+    await pumpEventQueue();
+
+    notifier.startBuild();
+    await pumpEventQueue();
+    events.add(3);
+    await pumpEventQueue();
+
+    expect(notifier.builds, 2);
+    expect(states, <AsyncState<int>>[const AsyncData<int>(3)]);
+  });
+
+  test('invalidate opens the stream again and keeps the data', () async {
+    final List<StreamController<int>> streams = <StreamController<int>>[];
+    final TestStreamNotifier<int> notifier = TestStreamNotifier<int>(() {
+      streams.add(StreamController<int>());
+      return streams.last.stream;
+    });
+    addTearDown(notifier.dispose);
+    await pumpEventQueue();
+    streams.single.add(1);
+    await pumpEventQueue();
+
+    await notifier.invalidate();
+
+    expect(streams, hasLength(2));
+    expect(streams.first.hasListener, isFalse);
+    expect(notifier.state, const AsyncData<int>(1));
+  });
+
+  test('stopBuild and dispose cancel the subscription', () async {
     int cancellations = 0;
     final TestStreamNotifier<int> notifier = TestStreamNotifier<int>(
       () => StreamController<int>(onCancel: () => cancellations++).stream,
     );
     await pumpEventQueue();
 
-    notifier.invalidate();
+    notifier.stopBuild();
     await pumpEventQueue();
     await notifier.refresh();
     notifier.dispose();

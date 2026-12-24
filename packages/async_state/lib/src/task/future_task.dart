@@ -90,7 +90,7 @@ part of 'async_task.dart';
 ///
 /// States published through [publish] inside `build` take effect immediately
 /// and can override the default state policy. They are protected against
-/// outdated builds: if the build is replaced, invalidated, or disposed, they
+/// outdated builds: if the build is replaced, stopped, or disposed, they
 /// are ignored. When the build succeeds, its returned value becomes the final
 /// state.
 ///
@@ -149,9 +149,8 @@ part of 'async_task.dart';
 /// ```
 ///
 /// Calling [rebuild] reruns `build` with the latest inputs. The previous build
-/// is invalidated, and its stale published states and results are ignored.
-/// The underlying
-/// asynchronous work isn't necessarily cancelled.
+/// becomes outdated, and its stale published states and results are ignored.
+/// The underlying asynchronous work isn't necessarily cancelled.
 ///
 /// A rebuild clears the previous data when it starts because the data may no
 /// longer match the updated inputs.
@@ -165,35 +164,42 @@ part of 'async_task.dart';
 /// an error from the current relevant operation is propagated with its
 /// original stack trace.
 ///
-/// ### Invalidate the current build
+/// ### Reload after a change
 ///
-/// Call [invalidate] to invalidate the current build without starting
-/// a replacement:
+/// Call [invalidate] after a change, such as saving an item. It replaces a
+/// build that is already running, which may have read the data before the
+/// change, and keeps existing data until the new data arrives:
 ///
 /// ```dart
-/// void cancelSearch() {
-///   productsTask.invalidate();
+/// Future<void> addProduct(Product product) async {
+///   await repository.addProduct(product);
+///   await productsTask.invalidate();
 /// }
 /// ```
 ///
-/// This invalidates the current generation. Any pending or running build
-/// becomes outdated, and its returned result and published states are
-/// ignored.
+/// ### Stop the current build
 ///
-/// The underlying Future isn't cancelled by the task. It may continue
-/// executing, but its result and published states are ignored.
+/// Call [stopBuild] to stop the current build without starting a replacement:
 ///
-/// If an operation is awaiting [refresh] or [rebuild] when invalidation
-/// occurs, its waiting future completes normally. This does not guarantee
+/// ```dart
+/// void cancelSearch() {
+///   productsTask.stopBuild();
+/// }
+/// ```
+///
+/// Any pending or running build becomes outdated, and its returned result and
+/// published states are ignored. The underlying Future isn't cancelled by the
+/// task: it may continue executing.
+///
+/// If an operation is awaiting [refresh] or [rebuild] when the build is
+/// stopped, its waiting future completes normally. This does not guarantee
 /// that new data was loaded.
 ///
-/// [invalidate] does not change the owner's state and does not automatically
-/// start another build. The existing state remains unchanged. Publish
-/// [AsyncInitial] or another state through the owner when a state reset is
-/// required.
+/// [stopBuild] does not change the owner's state. Publish [AsyncInitial] or
+/// another state through the owner when a state reset is required.
 ///
-/// Call [refresh] to start another build with the current inputs, or
-/// [rebuild] when you need to build again with updated inputs.
+/// Call [startBuild] or [refresh] to load again with the current inputs, or
+/// [rebuild] when the inputs changed.
 /// {@endtemplate}
 ///
 /// {@template async_state.future_task.reusable_tasks}

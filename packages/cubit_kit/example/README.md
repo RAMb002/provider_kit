@@ -13,7 +13,7 @@ Pages that load data have a **Simulate** menu with only the network conditions t
 | Cart | `SourceCubit`, `StateBuilder.select` |
 | Delivery options | `SourceBloc` |
 | Catalog | `FutureCubit`, refresh, retry, empty data |
-| Search | `debounceRun`, `invalidate` with `refresh` |
+| Search | `debounceRun`, `invalidate` |
 | Order tracking | `StreamCubit` |
 | Top picks | A mixin on `AsyncCubit`, with `onInitialize` and `disposeWith` |
 | Write a review | `mutation`, `StateBuilder.combine` |

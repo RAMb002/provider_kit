@@ -27,6 +27,8 @@ abstract final class ResourceOwner {}
 
 abstract final class StatePart {}
 
+void abandonAsyncTaskBuild() {}
+
 void attachAsyncTaskHost() {}
 
 void lookUpSource() {}

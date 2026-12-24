@@ -46,7 +46,7 @@ const List<ExampleSection> exampleSections = [
     ),
     ExampleEntry(
       title: 'Search',
-      features: 'debounceRun · invalidate · refresh',
+      features: 'debounceRun · invalidate',
       icon: Icons.search_rounded,
       tip: 'Type to search. The last results stay while the next ones load.',
       conditions: [

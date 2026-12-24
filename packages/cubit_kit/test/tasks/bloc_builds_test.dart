@@ -222,17 +222,26 @@ void main() {
       expect(token.isOutdated, isTrue);
     });
 
-    test('is outdated by invalidate and close', () async {
+    test('is outdated by stopBuild and close', () async {
       final ItemsBloc bloc = await withItems(ItemsBloc());
 
       final AsyncTaskToken first = await capture(bloc);
-      bloc.itemsTask.invalidate();
+      bloc.itemsTask.stopBuild();
       expect(first.isOutdated, isTrue);
 
       final AsyncTaskToken second = await capture(bloc);
       expect(second.isOutdated, isFalse);
       unawaited(bloc.close());
       expect(second.isOutdated, isTrue);
+    });
+
+    test('is outdated by an invalidate at once', () async {
+      final ItemsBloc bloc = await withItems(ItemsBloc());
+      final AsyncTaskToken token = await capture(bloc);
+
+      unawaited(bloc.itemsTask.invalidate());
+
+      expect(token.isOutdated, isTrue);
     });
   });
 
@@ -266,7 +275,8 @@ void main() {
     final Map<String, void Function(ItemsBloc bloc)> replacements = {
       'an event rebuilds': (bloc) => bloc.add(const FilterChanged('b')),
       'a rebuild is requested': (bloc) => bloc.itemsTask.rebuild(),
-      'the task is invalidated': (bloc) => bloc.itemsTask.invalidate(),
+      'an invalidate is requested': (bloc) => bloc.itemsTask.invalidate(),
+      'the task is stopped': (bloc) => bloc.itemsTask.stopBuild(),
       'the Bloc closes': (bloc) => bloc.close(),
     };
 
@@ -301,6 +311,133 @@ void main() {
   });
 
   group('invalidate', () {
+    test('in a handler replaces the running load', () async {
+      final ItemsBloc bloc = await withItems(ItemsBloc());
+      bloc.add(const ItemsRequested());
+      await pumpEventQueue();
+
+      bloc.handle((_) => bloc.itemsTask.invalidate());
+      await pumpEventQueue();
+      expect(bloc.loads, hasLength(3));
+      expect(bloc.added, hasLength(2));
+
+      bloc.loads[1].result.complete('old');
+      bloc.completeLoad('new');
+      await pumpEventQueue();
+      expect(bloc.transitions, ['Handled: data new']);
+      expect(bloc.done, hasLength(2));
+    });
+
+    test('outside a handler adds the load event, and replaces the running '
+        'load', () async {
+      final ItemsBloc bloc = await withItems(ItemsBloc());
+      bloc.add(const ItemsRequested());
+      await pumpEventQueue();
+      bool isDone = false;
+
+      unawaited(bloc.itemsTask.invalidate().whenComplete(() => isDone = true));
+      await pumpEventQueue();
+      expect(bloc.added, hasLength(2));
+      expect(bloc.loads, hasLength(3));
+
+      bloc.loads[1].result.complete('old');
+      await pumpEventQueue();
+      expect(bloc.transitions, isEmpty);
+      expect(isDone, isFalse);
+
+      bloc.completeLoad('new');
+      await pumpEventQueue();
+      expect(bloc.transitions, ['ItemsRequested: data new']);
+      expect(bloc.done, hasLength(2));
+      expect(isDone, isTrue);
+    });
+
+    test('adds one event for several calls in a row', () async {
+      final ItemsBloc bloc = await withItems(ItemsBloc());
+
+      bloc.itemsTask
+        ..invalidate().ignore()
+        ..invalidate().ignore()
+        ..refresh().ignore();
+      await pumpEventQueue();
+
+      expect(bloc.added, hasLength(1));
+      expect(bloc.loads, hasLength(2));
+    });
+
+    test('completes normally outside a handler when the load '
+        'fails', () async {
+      final ItemsBloc bloc = await withItems(ItemsBloc());
+
+      final Future<void> invalidate = bloc.itemsTask.invalidate();
+      await pumpEventQueue();
+      bloc.failLoad('offline');
+
+      await expectLater(invalidate, completes);
+      expect(bloc.state.items, const AsyncData<String>('first'));
+      expect(bloc.errors, ['offline']);
+    });
+
+    test('stops a handler that awaits it when the load fails', () async {
+      final ItemsBloc bloc = await withItems(ItemsBloc());
+      bool isAfter = false;
+      bloc.handle((_) async {
+        await bloc.itemsTask.invalidate();
+        isAfter = true;
+      });
+      await pumpEventQueue();
+      bloc.failLoad('offline');
+      await pumpEventQueue();
+
+      expect(isAfter, isFalse);
+      expect(bloc.errors, ['offline']);
+      expect(bloc.done, hasLength(1));
+    });
+
+    test('adds no event before the first load, or after stopBuild', () async {
+      final ItemsBloc bloc = closeAfterTest(ItemsBloc());
+
+      await bloc.itemsTask.invalidate();
+      await pumpEventQueue();
+      expect(bloc.added, isEmpty);
+
+      bloc.add(const ItemsRequested());
+      await pumpEventQueue();
+      bloc.itemsTask.stopBuild();
+      await bloc.itemsTask.invalidate();
+      await pumpEventQueue();
+      expect(bloc.added, hasLength(1));
+    });
+
+    test('still loads after a state was lost, and its load event '
+        'skipped', () async {
+      final ItemsBloc bloc = closeAfterTest(
+        ItemsBloc(onHandled: restartable()),
+      );
+      bloc.handle((_) => bloc.itemsTask.refresh());
+      await pumpEventQueue();
+      bloc
+        ..isSkipped = true
+        ..handle((_) {});
+      await pumpEventQueue();
+      bloc.completeLoad('lost');
+      await pumpEventQueue();
+      bloc
+        ..isSkipped = false
+        ..clearRecords();
+
+      bloc.itemsTask.startBuild();
+      await pumpEventQueue();
+      expect(bloc.added, isEmpty);
+
+      bloc.itemsTask.invalidate().ignore();
+      await pumpEventQueue();
+      expect(bloc.added, [const ItemsRequested()]);
+      expect(bloc.loads, hasLength(2));
+    });
+  });
+
+  group('stopBuild', () {
     test('ignores the running build, and needs no event', () async {
       final ItemsBloc bloc = await withItems(ItemsBloc());
       bloc.add(const ItemsRequested());
@@ -309,7 +446,7 @@ void main() {
       unawaited(bloc.itemsTask.refresh().whenComplete(() => isDone = true));
       await pumpEventQueue();
 
-      bloc.itemsTask.invalidate();
+      bloc.itemsTask.stopBuild();
       await pumpEventQueue();
       expect(isDone, isTrue);
       expect(bloc.done, hasLength(2));
@@ -324,7 +461,7 @@ void main() {
       final ItemsBloc bloc = closeAfterTest(ItemsBloc())
         ..add(const ItemsRequested());
       await pumpEventQueue();
-      bloc.itemsTask.invalidate();
+      bloc.itemsTask.stopBuild();
 
       bloc.add(const ItemsRequested());
       await pumpEventQueue();

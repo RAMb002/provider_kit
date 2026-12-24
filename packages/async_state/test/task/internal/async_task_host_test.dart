@@ -3,7 +3,8 @@
 import 'dart:async';
 
 import 'package:async_state/async_state.dart';
-import 'package:async_state/src/task/async_task.dart' show attachAsyncTaskHost;
+import 'package:async_state/src/task/async_task.dart'
+    show abandonAsyncTaskBuild, attachAsyncTaskHost;
 import 'package:async_state/src/task/internal/async_task_host.dart';
 import 'package:test/test.dart';
 
@@ -160,6 +161,64 @@ void main() {
       expect(host.requests, [false, true]);
       expect(builds.count, 0);
       expect(owner.published, isEmpty);
+    });
+
+    test('replaces the running load once the host starts an '
+        'invalidate', () async {
+      final _Host host = _Host();
+      final FutureTask<int> task = createTask(host);
+      task.refresh().ignore();
+
+      host.startsWork = false;
+      task.invalidate().ignore();
+      await pumpEventQueue();
+      expect(host.requests, [false, false]);
+      expect(builds.count, 1);
+
+      host.startsWork = true;
+      final Future<void> refresh = task.refresh();
+      await pumpEventQueue();
+      expect(builds.count, 2);
+      builds.calls.first.complete(1);
+      builds.last.complete(2);
+      await refresh;
+
+      expect(owner.published, [
+        const AsyncLoading<int>(),
+        const AsyncData<int>(2),
+      ]);
+    });
+
+    test('passes an invalidate on while a requested load has not '
+        'started', () async {
+      final _Host host = _Host(startsWork: false);
+      final FutureTask<int> task = createTask(host);
+      await task.refresh();
+
+      await task.invalidate();
+      expect(host.requests, [false]);
+
+      host.hasPendingLoad = true;
+      await task.invalidate();
+      expect(host.requests, [false, false]);
+    });
+
+    test('still counts as started when its build is abandoned', () async {
+      final _Host host = _Host();
+      final FutureTask<int> task = createTask(host);
+      final Future<void> refresh = task.refresh();
+
+      abandonAsyncTaskBuild(task);
+      await refresh;
+      builds.last.complete(1);
+      task.startBuild();
+      await pumpEventQueue();
+      expect(builds.count, 1);
+      expect(owner.published, [const AsyncLoading<int>()]);
+
+      task.invalidate().ignore();
+      await pumpEventQueue();
+      expect(builds.count, 2);
     });
 
     test('loads when the host starts held work later', () async {
@@ -446,12 +505,12 @@ void main() {
         expect(await data, 2);
       });
 
-      test('waits for the load when the running one is invalidated', () async {
+      test('waits for the load when the running one is stopped', () async {
         await requestDuringLoad(isRebuild: false);
         final Future<int> data = task.ensureLoaded();
         await pumpEventQueue();
 
-        task.invalidate();
+        task.stopBuild();
         await pumpEventQueue();
 
         startRequested();
@@ -465,7 +524,7 @@ void main() {
         final Future<int> data = task.ensureLoaded();
         await pumpEventQueue();
 
-        task.invalidate();
+        task.stopBuild();
         await pumpEventQueue();
         host
           ..hasPendingLoad = false
@@ -599,6 +658,7 @@ void main() {
 
     final Map<String, void Function(StreamTask<int> task)> replacements = {
       'refresh': (task) => task.refresh().ignore(),
+      'invalidate': (task) => task.invalidate().ignore(),
       'rebuild': (task) => task.rebuild().ignore(),
     };
 
@@ -616,15 +676,27 @@ void main() {
       });
     }
 
-    test('ends on invalidate', () async {
+    test('ends on stopBuild', () async {
       final _Host host = _Host();
       final StreamTask<int> task = createStreamTask(host);
       await task.refresh();
 
-      task.invalidate();
+      task.stopBuild();
       await pumpEventQueue();
 
       expect(host.ended, [true]);
+    });
+
+    test('ends when the build is abandoned', () async {
+      final _Host host = _Host();
+      final StreamTask<int> task = createStreamTask(host);
+      await task.refresh();
+
+      abandonAsyncTaskBuild(task);
+      await pumpEventQueue();
+
+      expect(host.ended, [true]);
+      expect(streams.single.hasListener, isFalse);
     });
 
     test('ends on dispose', () async {
@@ -668,7 +740,7 @@ void main() {
         host,
         build: () {
           final StreamController<int> stream = StreamController<int>(
-            onListen: () => task.invalidate(),
+            onListen: () => task.stopBuild(),
           );
           streams.add(stream);
           return stream.stream;

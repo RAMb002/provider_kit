@@ -228,8 +228,11 @@ part 'stream_task.dart';
 /// Errors from outdated operations are ignored, while errors from the latest
 /// relevant operation can be propagated to the caller.
 ///
-/// Refreshing or rebuilding makes previously captured tokens outdated. See
-/// [token].
+/// A [refresh] joins a build that is already running. After a change, such as
+/// saving an item, that build may have read the data before the change. Call
+/// [invalidate] instead, which replaces it.
+///
+/// Every reload makes previously captured tokens outdated. See [token].
 /// {@endtemplate}
 ///
 /// {@template async_state.async_task.outdated_work}
@@ -286,7 +289,7 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   @mustCallSuper
   void onInitialize();
 
-  /// Starts the first build, unless a build has already started.
+  /// Starts loading, unless a build has already started.
   ///
   /// Call it where the state is created, to load the data right away:
   ///
@@ -298,15 +301,16 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   ///
   /// - The build starts in a microtask, once the constructor that calls this
   ///   has completed.
-  /// - It keeps an [AsyncData] or [AsyncLoading] that the owner started with.
-  /// - After the first build has started, this does nothing, even when that
-  ///   build failed or something else started it. Use [refresh] to load again.
-  /// - [invalidate] cancels a build that hasn't started yet.
+  /// - It keeps the current [AsyncData] or [AsyncLoading].
+  /// - Once a build has started, this does nothing, even when that build failed
+  ///   or something else started it. Use [refresh] to load again.
+  /// - After [stopBuild], it starts loading again, such as to resume a stream.
   ///
   /// A failure becomes a state and is passed to `onError`. To wait for the
   /// data, use [ensureLoaded].
   ///
   /// Calling this method after [dispose] has no effect.
+  @override
   void startBuild();
 
   /// Refreshes data using the current inputs.
@@ -327,7 +331,8 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   /// Subclasses of [FutureTask] and [StreamTask] can override this method to
   /// customize refreshing, for example to show [AsyncLoading] instead of
   /// preserving existing data. Overrides must call `super.refresh()`.
-  /// [AsyncError.onRetry] also goes through the override.
+  /// [AsyncError.onRetry], [invalidate], and [ensureLoaded] also go through the
+  /// override.
   ///
   /// ```dart
   /// @override
@@ -338,6 +343,35 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   /// ```
   @override
   Future<void> refresh();
+
+  /// Marks the data as out of date and loads it again.
+  ///
+  /// Call it after a change, such as saving an item:
+  ///
+  /// ```dart
+  /// Future<void> addProduct(Product product) async {
+  ///   await repository.addProduct(product);
+  ///   await productsTask.invalidate();
+  /// }
+  /// ```
+  ///
+  /// Unlike [refresh], it doesn't join a build that is already running: that
+  /// build may have read the data before the change, so it becomes outdated
+  /// and is replaced. Unlike [rebuild], it keeps existing data on screen until
+  /// the new data arrives.
+  ///
+  /// - The new build starts in a microtask. Multiple requests made before it
+  ///   starts share it.
+  /// - It goes through [refresh], so an override of that method applies.
+  /// - Before the first build, and after [stopBuild], this loads nothing: the
+  ///   next build reads the changed data anyway.
+  ///
+  /// The returned future behaves like the one of [refresh]. Callers that
+  /// already wait for a replaced build follow the new one.
+  ///
+  /// Calling this method after [dispose] has no effect.
+  @override
+  Future<void> invalidate();
 
   /// Schedules a rebuild using the latest inputs.
   ///
@@ -373,7 +407,7 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   /// ```
   ///
   /// - When the current state is [AsyncData], returns its data without
-  ///   loading again, even while a [refresh] is running.
+  ///   loading again, even while a [refresh] or an [invalidate] is running.
   /// - While loading, waits for that load. If a [rebuild] replaces it, waits
   ///   for the replacement. For [StreamTask], waits for the first event.
   /// - Otherwise, such as after an error, calls [refresh] once and waits for
@@ -381,8 +415,8 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   ///
   /// If the load fails without leaving any data, the returned future fails
   /// with its error, and nothing is loaded again until the next call. It
-  /// fails with a [StateError] when the task is invalidated or disposed, or
-  /// when its stream ends, before there is any data.
+  /// fails with a [StateError] when the task is stopped or disposed, or when
+  /// its stream ends, before there is any data.
   ///
   /// Callers may also ignore the returned future; its errors are then not
   /// reported as unhandled.
@@ -402,21 +436,27 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   ///   each other: they would wait forever.
   Future<T> ensureLoaded();
 
-  /// Invalidates the current build without starting a replacement.
+  /// Stops the current build, until [startBuild] or a reload starts another.
   ///
   /// Pending and running build operations become outdated. Their results,
   /// events, and state publications are ignored. Callers waiting for them
   /// complete normally.
   ///
-  /// For [StreamTask], the active stream subscription is also cancelled.
+  /// For [StreamTask], the active stream subscription is also cancelled, so
+  /// this pauses a stream that [startBuild] resumes:
+  ///
+  /// ```dart
+  /// void onPause() => messagesTask.stopBuild();
+  /// void onResume() => messagesTask.startBuild();
+  /// ```
   ///
   /// This method does not change the owner's state. Publish an
   /// [AsyncInitial] or another state through the owner when a state reset is
   /// required.
   ///
-  /// Unlike [rebuild], this method does not schedule another build.
+  /// Calling this method after [dispose] has no effect.
   @override
-  void invalidate();
+  void stopBuild();
 
   /// Publishes [next] through the owner's `setState`, protected against
   /// outdated builds.
@@ -424,7 +464,7 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   /// Use this to publish intermediate states from within `build`, such as
   /// cached data while a fresh result loads. Inside `build`, including after
   /// `await`, the state is published only while that build is current;
-  /// states from a replaced, invalidated, or disposed build are ignored.
+  /// states from a replaced, stopped, or disposed build are ignored.
   ///
   /// Outside `build`, the state is published directly.
   ///
@@ -448,8 +488,8 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   /// not protected against outdated builds.
   void publish(AsyncState<T> next);
 
-  /// Completes when the running build becomes outdated: after a rebuild, an
-  /// invalidation, or disposal.
+  /// Completes when the running build becomes outdated: when [rebuild] or
+  /// [invalidate] replaces it, or [stopBuild] or [dispose] stops it.
   ///
   /// Pass it to work that can be cancelled, such as a network request, so the
   /// work stops as soon as its result would be ignored:
@@ -471,8 +511,8 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   /// Captures the task's current work, for asynchronous work outside `build`
   /// that updates the same state.
   ///
-  /// The returned token becomes outdated after a refresh, rebuild,
-  /// invalidation, or disposal:
+  /// The returned token becomes outdated after the next [refresh],
+  /// [invalidate], [rebuild], [stopBuild], or [dispose]:
   ///
   /// ```dart
   /// Future<void> loadNextPage() async {
@@ -499,7 +539,8 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   /// task never publishes to an owner that has been disposed. [StreamTask]
   /// also cancels its stream subscription.
   ///
-  /// Later calls to [refresh], [rebuild], and [invalidate] have no effect.
+  /// Later calls to [startBuild], [refresh], [invalidate], [rebuild], and
+  /// [stopBuild] have no effect.
   ///
   /// Call this when the owner is disposed.
   ///

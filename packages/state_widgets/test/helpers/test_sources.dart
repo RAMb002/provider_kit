@@ -125,7 +125,13 @@ class ReloadableAsyncSource<T> extends TestAsyncSource<T>
   Future<void> rebuild() async => rebuildCount++;
 
   @override
-  void invalidate() {}
+  Future<void> invalidate() async {}
+
+  @override
+  void startBuild() {}
+
+  @override
+  void stopBuild() {}
 }
 
 /// A source of [AsyncState] whose [refresh] and [rebuild] fail.
@@ -141,7 +147,13 @@ class FailingAsyncSource<T> extends TestAsyncSource<T>
   Future<void> rebuild() async => throw StateError('rebuild failed');
 
   @override
-  void invalidate() {}
+  Future<void> invalidate() async {}
+
+  @override
+  void startBuild() {}
+
+  @override
+  void stopBuild() {}
 }
 
 /// A source whose state a [FutureTask] loads with [load], as an app's own
@@ -165,7 +177,13 @@ class TaskSource<T> extends TestAsyncSource<T> implements AsyncOperations {
   Future<void> rebuild() => _task.rebuild();
 
   @override
-  void invalidate() => _task.invalidate();
+  Future<void> invalidate() => _task.invalidate();
+
+  @override
+  void startBuild() => _task.startBuild();
+
+  @override
+  void stopBuild() => _task.stopBuild();
 
   @override
   void dispose() {

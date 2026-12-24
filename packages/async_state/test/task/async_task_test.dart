@@ -132,10 +132,33 @@ void main() {
           ]);
         });
 
-        test('invalidate ignores the running build', () async {
+        test('invalidate replaces the running build', () async {
+          final Future<void> refresh = operations.refresh();
+          final Future<void> invalidate = operations.invalidate();
+          await pumpEventQueue();
+          builds.calls[1].complete(2);
+          builds.last.complete(3);
+          await Future.wait(<Future<void>>[refresh, invalidate]);
+
+          expect(builds.count, 3);
+          expect(owner.published, <AsyncData<int>>[const AsyncData<int>(3)]);
+        });
+
+        test('startBuild loads again after stopBuild', () async {
+          operations
+            ..stopBuild()
+            ..startBuild();
+          await pumpEventQueue();
+          builds.last.complete(2);
+          await pumpEventQueue();
+
+          expect(owner.published, <AsyncData<int>>[const AsyncData<int>(2)]);
+        });
+
+        test('stopBuild ignores the running build', () async {
           final Future<void> refresh = operations.refresh();
           await pumpEventQueue();
-          operations.invalidate();
+          operations.stopBuild();
           await refresh;
           builds.last.complete(2);
           await pumpEventQueue();
@@ -778,14 +801,14 @@ void main() {
       });
     });
 
-    group('invalidate', () {
+    group('stopBuild', () {
       test('ignores the running build and keeps the state', () async {
         await createLoadedTask(1);
 
         final Future<void> refresh = task.refresh();
         await pumpEventQueue();
 
-        task.invalidate();
+        task.stopBuild();
         await refresh;
 
         builds.last.complete(2);
@@ -795,12 +818,12 @@ void main() {
         expect(owner.published, isEmpty);
       });
 
-      test('ignores an error from the invalidated build', () async {
+      test('ignores an error from the stopped build', () async {
         createTask();
         await pumpEventQueue();
 
-        task.invalidate();
-        builds.last.completeError(const TestError('invalidated'));
+        task.stopBuild();
+        builds.last.completeError(const TestError('stopped'));
         await pumpEventQueue();
 
         expect(owner.state, const AsyncLoading<int>());
@@ -811,7 +834,7 @@ void main() {
         await createLoadedTask(1);
 
         final Future<void> rebuild = task.rebuild();
-        task.invalidate();
+        task.stopBuild();
         await rebuild;
         await pumpEventQueue();
 
@@ -821,7 +844,7 @@ void main() {
 
       test('a later refresh starts a new build', () async {
         await createLoadedTask(1);
-        task.invalidate();
+        task.stopBuild();
 
         final Future<void> refresh = task.refresh();
         builds.last.complete(2);
@@ -835,7 +858,7 @@ void main() {
         await createLoadedTask(1);
         task.dispose();
 
-        expect(task.invalidate, returnsNormally);
+        expect(task.stopBuild, returnsNormally);
         expect(owner.published, isEmpty);
       });
     });
@@ -1136,7 +1159,7 @@ void main() {
         expect(owner.state, const AsyncLoading<int>());
       });
 
-      test('ignores states published by an invalidated build', () async {
+      test('ignores states published by a stopped build', () async {
         final Completer<int> cache = Completer<int>();
 
         createTask(
@@ -1147,7 +1170,7 @@ void main() {
         );
         await pumpEventQueue();
 
-        task.invalidate();
+        task.stopBuild();
         cache.complete(99);
         await pumpEventQueue();
 
@@ -1170,7 +1193,7 @@ void main() {
           );
           await pumpEventQueue(times: 1);
 
-          task.invalidate();
+          task.stopBuild();
           await timerFired.future;
 
           expect(owner.published, isNot(contains(const AsyncData<int>(99))));
@@ -1286,7 +1309,7 @@ void main() {
       });
 
       test(
-        'becomes outdated after refresh, rebuild, invalidate and dispose',
+        'becomes outdated after every call that reloads or stops the task',
         () async {
           await createLoadedTask(1);
 
@@ -1299,8 +1322,12 @@ void main() {
           expect(beforeRebuild.isOutdated, isTrue);
 
           final AsyncTaskToken beforeInvalidate = task.token();
-          task.invalidate();
+          task.invalidate().ignore();
           expect(beforeInvalidate.isOutdated, isTrue);
+
+          final AsyncTaskToken beforeStop = task.token();
+          task.stopBuild();
+          expect(beforeStop.isOutdated, isTrue);
 
           final AsyncTaskToken beforeDispose = task.token();
           task.dispose();
@@ -1412,11 +1439,11 @@ void main() {
         expect(await hasCompleted(signals.first), isTrue);
       });
 
-      test('completes when the build is invalidated', () async {
+      test('completes when the build is stopped', () async {
         final List<Future<void>> signals = createSignallingTask();
         await pumpEventQueue();
 
-        task.invalidate();
+        task.stopBuild();
 
         expect(await hasCompleted(signals.single), isTrue);
       });
@@ -1466,7 +1493,7 @@ void main() {
           );
           await pumpEventQueue();
 
-          task.invalidate();
+          task.stopBuild();
           delay.complete();
           await pumpEventQueue();
 
@@ -1586,7 +1613,10 @@ final class _FakeTask<T> implements AsyncTask<T> {
   Future<T> ensureLoaded() => throw UnimplementedError();
 
   @override
-  void invalidate() {}
+  Future<void> invalidate() async {}
+
+  @override
+  void stopBuild() {}
 
   @override
   void publish(AsyncState<T> next) {}

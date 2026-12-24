@@ -227,7 +227,7 @@ Both notifiers start loading as soon as they are created, and accept the followi
 
 `initialState` (default: `AsyncLoading`) · `startInitialBuild` (default: `true`) · `loadingMessage` (default: `null`)
 
-Set `startInitialBuild` to `false` to start in `AsyncInitial` and load on the first call to `refresh()` or `rebuild()`.
+Set `startInitialBuild` to `false` to start in `AsyncInitial` and load once you call `startBuild()`.
 
 ### Refresh and rebuild
 
@@ -251,6 +251,17 @@ class SearchNotifier extends FutureNotifier<List<Product>> {
   }
 }
 ```
+
+Use `invalidate()` to load the data again after a change, such as saving a product. It keeps the existing data visible like `refresh()`, but replaces a build that is already running, because that build may have read the data before the change:
+
+```dart
+Future<void> addProduct(Product product) async {
+  await repository.addProduct(product);
+  await invalidate();
+}
+```
+
+Use `stopBuild()` and `startBuild()` to stop loading and start it again, for example to pause a `StreamNotifier`. See [Reloading](https://github.com/RAMb002/provider_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md#reloading) for details.
 
 > **Outdated builds:** The results of outdated builds are ignored automatically, so a slow response never overwrites newer state. To cancel an outdated request, see [Outdated work](https://github.com/RAMb002/provider_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md#outdated-work).
 

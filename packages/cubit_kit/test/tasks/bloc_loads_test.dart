@@ -229,14 +229,13 @@ void main() {
       expect(bloc.done, hasLength(1));
     });
 
-    test('reloads after a write, with invalidate and refresh', () async {
+    test('reloads after a write, with invalidate', () async {
       final ItemsBloc bloc = await withItems(ItemsBloc());
       final Completer<void> written = Completer();
 
       bloc.handle((_) async {
         await written.future;
-        bloc.itemsTask.invalidate();
-        await bloc.itemsTask.refresh();
+        await bloc.itemsTask.invalidate();
       });
       // A refresh from before the write, which may miss it.
       bloc.add(const ItemsRequested());
@@ -252,12 +251,12 @@ void main() {
       expect(bloc.done, hasLength(2));
     });
 
-    test('ends the handler of a build that is invalidated', () async {
+    test('ends the handler of a build that is stopped', () async {
       final ItemsBloc bloc = closeAfterTest(ItemsBloc())
         ..add(const ItemsRequested());
       await pumpEventQueue();
 
-      bloc.itemsTask.invalidate();
+      bloc.itemsTask.stopBuild();
       await pumpEventQueue();
       expect(bloc.done, hasLength(1));
 

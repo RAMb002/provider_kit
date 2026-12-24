@@ -18,6 +18,13 @@ final class CombinedAsyncOperations implements AsyncOperations {
   final List<AsyncOperations> _operations;
 
   @override
+  void startBuild() {
+    for (final AsyncOperations operation in _operations) {
+      operation.startBuild();
+    }
+  }
+
+  @override
   Future<void> refresh() {
     return _runAll((AsyncOperations operation) => operation.refresh());
   }
@@ -28,9 +35,14 @@ final class CombinedAsyncOperations implements AsyncOperations {
   }
 
   @override
-  void invalidate() {
+  Future<void> invalidate() {
+    return _runAll((AsyncOperations operation) => operation.invalidate());
+  }
+
+  @override
+  void stopBuild() {
     for (final AsyncOperations operation in _operations) {
-      operation.invalidate();
+      operation.stopBuild();
     }
   }
 

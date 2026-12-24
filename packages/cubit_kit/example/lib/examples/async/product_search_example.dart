@@ -19,19 +19,18 @@ class ProductSearchCubit extends FutureCubit<List<Product>> {
 
   /// Searches 300 ms after the last keystroke.
   ///
-  /// `rebuild()` would show loading. `invalidate()` and `refresh()` replace
-  /// the running search too, but keep the last results on screen.
+  /// `rebuild()` would show loading. `invalidate()` replaces the running
+  /// search too, but keeps the last results on screen.
   void search(String query) {
     debounceRun(() {
       _query = query;
       invalidate();
-      refresh();
     });
   }
 }
 
-/// `debounceRun`, and `invalidate` with `refresh`: the previous results stay
-/// on screen while the next search loads.
+/// `debounceRun` and `invalidate`: the previous results stay on screen while
+/// the next search loads.
 class ProductSearchExample extends StatelessWidget {
   const ProductSearchExample({super.key});
 

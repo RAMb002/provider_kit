@@ -234,7 +234,8 @@ void main() {
       expect(notifier.state, const AsyncLoading<int>());
     });
 
-    test('makes refresh and rebuild do nothing', () async {
+    test('makes every call that starts or stops a build do '
+        'nothing', () async {
       final TestFutureNotifier<int> notifier = TestFutureNotifier<int>(
         () async => 1,
       );
@@ -243,7 +244,11 @@ void main() {
       notifier.dispose();
       await notifier.refresh();
       await notifier.rebuild();
-      notifier.invalidate();
+      await notifier.invalidate();
+      notifier
+        ..stopBuild()
+        ..startBuild();
+      await pumpEventQueue();
 
       expect(notifier.builds, 1);
     });

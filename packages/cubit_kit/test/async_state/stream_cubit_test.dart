@@ -124,14 +124,56 @@ void main() {
     expect(cubit.state, const AsyncData<int>(2));
   });
 
-  test('invalidate and close cancel the stream', () async {
+  test('stopBuild pauses the stream, and startBuild resumes it', () async {
+    final StreamController<int> events = StreamController.broadcast();
+    addTearDown(events.close);
+    final TestStreamCubit<int> cubit = TestStreamCubit(() => events.stream);
+    addTearDown(cubit.close);
+    await pumpEventQueue();
+    events.add(1);
+    await pumpEventQueue();
+    final List<AsyncState<int>> states = [];
+    cubit.stream.listen(states.add);
+
+    cubit.stopBuild();
+    expect(events.hasListener, isFalse);
+    events.add(2);
+    await pumpEventQueue();
+    cubit.startBuild();
+    await pumpEventQueue();
+    events.add(3);
+    await pumpEventQueue();
+
+    expect(cubit.builds, 2);
+    expect(states, const [AsyncData<int>(3)]);
+  });
+
+  test('invalidate opens the stream again and keeps the data', () async {
+    final List<StreamController<int>> streams = [];
+    final TestStreamCubit<int> cubit = TestStreamCubit(() {
+      streams.add(StreamController());
+      return streams.last.stream;
+    });
+    addTearDown(cubit.close);
+    await pumpEventQueue();
+    streams.single.add(1);
+    await pumpEventQueue();
+
+    await cubit.invalidate();
+
+    expect(streams, hasLength(2));
+    expect(streams.first.hasListener, isFalse);
+    expect(cubit.state, const AsyncData<int>(1));
+  });
+
+  test('stopBuild and close cancel the stream', () async {
     int cancellations = 0;
     final TestStreamCubit<int> cubit = TestStreamCubit(
       () => StreamController<int>(onCancel: () => cancellations++).stream,
     );
     await pumpEventQueue();
 
-    cubit.invalidate();
+    cubit.stopBuild();
     await pumpEventQueue();
     expect(cancellations, 1);
 

@@ -5,4 +5,6 @@ abstract final class AsyncTaskHost {}
 
 abstract final class Disposable {}
 
+void abandonAsyncTaskBuild() {}
+
 void attachAsyncTaskHost() {}

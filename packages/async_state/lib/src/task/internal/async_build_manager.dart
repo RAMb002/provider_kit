@@ -20,14 +20,17 @@ final class AsyncBuildManager {
   /// The operation currently considered active.
   _AsyncBuildOperation? _activeOperation;
 
-  /// A rebuild scheduled but not yet started.
-  _AsyncBuildOperation? _pendingRebuild;
+  /// An operation scheduled but not yet started.
+  _AsyncBuildOperation? _pendingOperation;
 
   /// The latest requested operation, retained after completion so waiting
   /// rebuilds and refreshes can follow its replacement when necessary.
   _AsyncBuildOperation? _latestOperation;
 
   bool _hasStarted = false;
+
+  /// Whether [invalidate] was called and no operation has started since.
+  bool _isOutOfDate = false;
 
   bool _disposed = false;
 
@@ -50,18 +53,24 @@ final class AsyncBuildManager {
   /// Completes when the generation of [token] becomes outdated.
   Future<void> whenOutdated(int token) => _generationGuard.whenOutdated(token);
 
-  /// Whether any operation has started, even if it has finished since.
+  /// Whether any operation has started since the last [stop], even if it has
+  /// finished since.
   bool get hasStarted => _hasStarted;
 
-  /// Whether a requested rebuild hasn't started yet.
-  bool get hasPendingRebuild => _pendingRebuild != null;
+  /// Whether a scheduled operation hasn't started yet.
+  bool get hasPendingOperation => _pendingOperation != null;
+
+  /// Whether that operation is a rebuild.
+  bool get hasPendingRebuild =>
+      _pendingOperation?.reason == AsyncBuildReason.rebuild;
 
   /// Waits for the pending or running operation like [refresh], but never
   /// starts one and leaves captured tokens valid.
   ///
   /// Returns `null` when there is no such operation.
   Future<void>? waitForCurrent() {
-    final _AsyncBuildOperation? operation = _pendingRebuild ?? _activeOperation;
+    final _AsyncBuildOperation? operation =
+        _pendingOperation ?? _activeOperation;
 
     if (operation == null || !_isCurrentOperation(operation)) return null;
 
@@ -72,7 +81,7 @@ final class AsyncBuildManager {
   Future<void> startInitial(AsyncBuildExecutor execute) {
     if (_disposed) return Future<void>.value();
 
-    final _AsyncBuildOperation? pending = _pendingRebuild;
+    final _AsyncBuildOperation? pending = _pendingOperation;
     if (pending != null) {
       return _waitForLatestOperation(pending);
     }
@@ -108,12 +117,29 @@ final class AsyncBuildManager {
 
     _invalidateOperations();
 
+    return _schedule(AsyncBuildReason.rebuild, execute);
+  }
+
+  /// Marks the data and the running operation as out of date.
+  ///
+  /// The next [refresh] replaces the running operation instead of joining it.
+  void invalidate() {
+    if (_disposed) return;
+
+    _invalidateOperations();
+    _isOutOfDate = true;
+  }
+
+  /// Makes current work outdated, and starts an operation in a microtask.
+  Future<void> _schedule(AsyncBuildReason reason, AsyncBuildExecutor execute) {
     final int token = _generationGuard.next();
-    final _AsyncBuildOperation? pending = _pendingRebuild;
+    final _AsyncBuildOperation? pending = _pendingOperation;
 
     if (pending != null) {
       // Reuse the pending operation, but make it represent the latest request.
-      pending.token = token;
+      pending
+        ..token = token
+        ..reason = reason;
       _latestOperation = pending;
 
       _supersedeOutdatedRunningOperations();
@@ -123,20 +149,20 @@ final class AsyncBuildManager {
 
     final _AsyncBuildOperation operation = _AsyncBuildOperation(
       token: token,
-      reason: AsyncBuildReason.rebuild,
+      reason: reason,
     );
 
-    _pendingRebuild = operation;
+    _pendingOperation = operation;
     _latestOperation = operation;
 
     // Wake callers waiting on previously running operations.
     _supersedeOutdatedRunningOperations();
 
     scheduleMicrotask(() {
-      if (!identical(_pendingRebuild, operation)) return;
+      if (!identical(_pendingOperation, operation)) return;
 
       // The token is fixed once execution starts.
-      _pendingRebuild = null;
+      _pendingOperation = null;
 
       if (!_isCurrentOperation(operation)) {
         operation.complete();
@@ -149,12 +175,22 @@ final class AsyncBuildManager {
     return _waitForLatestOperation(operation);
   }
 
-  /// Invalidates pending and running operations without starting replacements.
+  /// Stops pending and running operations without starting replacements, so
+  /// that [startInitial] can start again.
   ///
-  /// Waiting callers are released, and future state updates from invalidated
+  /// Waiting callers are released, and future state updates from stopped
   /// operations are rejected.
-  void invalidate() {
+  void stop() {
+    abandon();
+    _hasStarted = false;
+  }
+
+  /// Stops pending and running operations like [stop], but [hasStarted] stays
+  /// as it is.
+  void abandon() {
     if (_disposed) return;
+
+    _isOutOfDate = false;
 
     // Invalidate independent operations, such as captured staleness checks.
     _invalidateOperations();
@@ -162,14 +198,14 @@ final class AsyncBuildManager {
     // Invalidate managed build generations.
     _generationGuard.next();
 
-    // Cancel any rebuild that has not started yet.
-    final _AsyncBuildOperation? pending = _pendingRebuild;
-    _pendingRebuild = null;
-    pending?.invalidate();
+    // Cancel any operation that has not started yet.
+    final _AsyncBuildOperation? pending = _pendingOperation;
+    _pendingOperation = null;
+    pending?.stop();
 
-    // Invalidate running operations and release their waiting callers.
+    // Stop running operations and release their waiting callers.
     for (final _AsyncBuildOperation operation in _runningOperations.toList()) {
-      operation.invalidate();
+      operation.stop();
     }
 
     _activeOperation = null;
@@ -184,7 +220,7 @@ final class AsyncBuildManager {
   ///
   /// Errors from operations replaced while still running are ignored.
   /// Errors from operations that finish before being replaced are propagated
-  /// to their waiting callers, even if the manager is invalidated afterward.
+  /// to their waiting callers, even if the manager is stopped afterward.
   Future<void> _waitForLatestOperation(
     _AsyncBuildOperation initialOperation,
   ) async {
@@ -193,7 +229,7 @@ final class AsyncBuildManager {
     while (!_disposed) {
       await operation.changed;
 
-      if (_disposed || operation.isInvalidated) return;
+      if (_disposed || operation.isStopped) return;
 
       final bool wasReplaced = operation.isSuperseded;
       final bool hasFinished = operation.hasExecutionCompleted;
@@ -225,7 +261,7 @@ final class AsyncBuildManager {
       }
 
       // An operation should not signal a change without reaching
-      // a completed, invalidated, or replaced state.
+      // a completed, stopped, or replaced state.
       // coverage:ignore-start
       assert(
         operation.isCompleted,
@@ -257,6 +293,9 @@ final class AsyncBuildManager {
 
   /// Joins valid work or starts a fresh refresh.
   ///
+  /// Work that [invalidate] marked as out of date is replaced. Requests made
+  /// before the replacement starts share it.
+  ///
   /// When the awaited operation becomes outdated, follows its replacement.
   /// Disposal releases the waiting caller without waiting for underlying
   /// asynchronous work to finish.
@@ -265,10 +304,15 @@ final class AsyncBuildManager {
 
     _invalidateOperations();
 
-    final _AsyncBuildOperation? pending = _pendingRebuild;
+    final _AsyncBuildOperation? pending = _pendingOperation;
 
     if (pending != null) {
       await _waitForLatestOperation(pending);
+      return;
+    }
+
+    if (_isOutOfDate) {
+      await _schedule(AsyncBuildReason.refresh, execute);
       return;
     }
 
@@ -327,6 +371,7 @@ final class AsyncBuildManager {
     }
 
     _hasStarted = true;
+    _isOutOfDate = false;
     _activeOperation = operation;
     _runningOperations.add(operation);
 
@@ -365,8 +410,8 @@ final class AsyncBuildManager {
     _generationGuard.invalidate();
 
     // Release pending callers.
-    _pendingRebuild?.complete();
-    _pendingRebuild = null;
+    _pendingOperation?.complete();
+    _pendingOperation = null;
 
     // Release callers awaiting running operations. The underlying asynchronous
     // work may continue, but its results are no longer valid.
@@ -396,7 +441,7 @@ final class _AsyncBuildOperation {
 
   int token;
 
-  final AsyncBuildReason reason;
+  AsyncBuildReason reason;
 
   final Completer<void> _changedCompleter = Completer<void>();
 
@@ -406,7 +451,7 @@ final class _AsyncBuildOperation {
   Object? _error;
   StackTrace? _stackTrace;
 
-  bool _isInvalidated = false;
+  bool _isStopped = false;
 
   bool _isSuperseded = false;
   bool _hasExecutionCompleted = false;
@@ -414,13 +459,13 @@ final class _AsyncBuildOperation {
   bool get isSuperseded => _isSuperseded;
   bool get hasExecutionCompleted => _hasExecutionCompleted;
 
-  bool get isInvalidated => _isInvalidated;
+  bool get isStopped => _isStopped;
 
-  /// Invalidates the operation and releases its waiting callers.
-  void invalidate() {
-    if (_isInvalidated) return;
+  /// Stops the operation and releases its waiting callers.
+  void stop() {
+    if (_isStopped) return;
 
-    _isInvalidated = true;
+    _isStopped = true;
     complete();
   }
 
@@ -435,7 +480,7 @@ final class _AsyncBuildOperation {
 
   /// Wakes waiting callers so they can follow the replacement operation.
   void markSuperseded() {
-    if (_isSuperseded || _isInvalidated || _isCompleted) return;
+    if (_isSuperseded || _isStopped || _isCompleted) return;
 
     _isSuperseded = true;
     _signalChanged();

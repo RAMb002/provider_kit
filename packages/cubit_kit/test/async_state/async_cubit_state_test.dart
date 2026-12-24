@@ -312,7 +312,8 @@ void main() {
       expect(cubit.token().isOutdated, isFalse);
     });
 
-    test('is outdated by refresh, rebuild, invalidate, and close', () async {
+    test('is outdated by every call that reloads or stops the '
+        'Cubit', () async {
       final TestFutureCubit<int> cubit = await _loaded();
 
       final AsyncTaskToken beforeRefresh = cubit.token();
@@ -320,13 +321,16 @@ void main() {
       final AsyncTaskToken beforeRebuild = cubit.token();
       await cubit.rebuild();
       final AsyncTaskToken beforeInvalidate = cubit.token();
-      cubit.invalidate();
+      await cubit.invalidate();
+      final AsyncTaskToken beforeStop = cubit.token();
+      cubit.stopBuild();
       final AsyncTaskToken beforeClose = cubit.token();
       await cubit.close();
 
       expect(beforeRefresh.isOutdated, isTrue);
       expect(beforeRebuild.isOutdated, isTrue);
       expect(beforeInvalidate.isOutdated, isTrue);
+      expect(beforeStop.isOutdated, isTrue);
       expect(beforeClose.isOutdated, isTrue);
     });
   });

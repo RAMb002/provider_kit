@@ -37,7 +37,7 @@ abstract class FutureCubit<T> extends AsyncCubit<T> {
   ///
   /// - [initialState] defaults to [AsyncLoading] with [loadingMessage], or
   ///   [AsyncInitial] when [startInitialBuild] is `false`.
-  /// - [startInitialBuild] set to `false` waits for [refresh] or [rebuild].
+  /// - [startInitialBuild] set to `false` loads nothing until [startBuild].
   /// - [loadingMessage] is the message of the loading state builds show.
   FutureCubit({
     super.initialState,

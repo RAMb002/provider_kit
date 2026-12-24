@@ -10,7 +10,8 @@ mixin _NotifierTask<T> on AsyncTask<T> {
     _notifier.onInitialize();
   }
 
-  /// Goes through the notifier, so Retry and [ensureLoaded] use its override.
+  /// Goes through the notifier, so that Retry, [invalidate], and [ensureLoaded]
+  /// use its override.
   @override
   Future<void> refresh() => _notifier.refresh();
 

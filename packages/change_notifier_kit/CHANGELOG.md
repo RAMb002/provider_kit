@@ -8,9 +8,10 @@
 - Add `FutureNotifier` and `StreamNotifier`, which load their `AsyncState`
   from `build`, and their shared base `AsyncNotifier` for mixins. They
   support `initialState`, `startInitialBuild`, `loadingMessage`,
-  `onInitialize`, `refresh`, `rebuild`, `invalidate`, `ensureLoaded`,
-  `token`, `whenOutdated`, and the `setInitial`, `setLoading`, `setData`,
-  and `setError` helpers. States set by outdated builds are ignored.
+  `onInitialize`, `startBuild`, `refresh`, `invalidate`, `rebuild`,
+  `stopBuild`, `ensureLoaded`, `token`, `whenOutdated`, and the
+  `setInitial`, `setLoading`, `setData`, and `setError` helpers. States set
+  by outdated builds are ignored.
 - Run the `onError` hook only for failures that became the error state, and
   report every failure to the observer.
 - Add `ExAsyncStateCacheMixin`, which remembers the last state of each kind,

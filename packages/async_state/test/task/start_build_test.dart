@@ -361,10 +361,10 @@ void main() {
           expect(owner.published, isEmpty);
         });
 
-        test('is cancelled by invalidate, and can then start again', () async {
+        test('is cancelled by stopBuild, and can then start again', () async {
           task
             ..startBuild()
-            ..invalidate();
+            ..stopBuild();
           await pumpEventQueue();
 
           expect(source.builds, 0);
@@ -380,7 +380,7 @@ void main() {
             'cancelled', () async {
           task
             ..startBuild()
-            ..invalidate()
+            ..stopBuild()
             ..startBuild();
           await pumpEventQueue();
 
@@ -390,22 +390,160 @@ void main() {
         test('starts the build when a rebuild was cancelled first', () async {
           task
             ..rebuild().ignore()
-            ..invalidate()
+            ..stopBuild()
             ..startBuild();
           await pumpEventQueue();
 
           expect(source.builds, 1);
         });
 
-        test('does nothing after a running build was invalidated', () async {
-          task.startBuild();
-          await pumpEventQueue();
-          task
-            ..invalidate()
-            ..startBuild();
-          await pumpEventQueue();
+        group('after stopBuild', () {
+          /// Loads [data], then stops the task.
+          Future<void> stopWithData(int data) async {
+            task.startBuild();
+            await pumpEventQueue();
+            source.succeed(data);
+            await pumpEventQueue();
 
-          expect(source.builds, 1);
+            task.stopBuild();
+            await pumpEventQueue();
+            owner.published.clear();
+          }
+
+          test('loads again, and keeps the data meanwhile', () async {
+            await stopWithData(1);
+
+            task.startBuild();
+            await pumpEventQueue();
+
+            expect(source.builds, 2);
+            expect(owner.published, isEmpty);
+
+            source.succeed(2);
+            await pumpEventQueue();
+
+            expect(owner.published, [const AsyncData<int>(2)]);
+          });
+
+          test('starts one build when called several times', () async {
+            await stopWithData(1);
+
+            task
+              ..startBuild()
+              ..startBuild();
+            await pumpEventQueue();
+            task.startBuild();
+            await pumpEventQueue();
+
+            expect(source.builds, 2);
+          });
+
+          test('starts a new build when the stopped one was running', () async {
+            task.startBuild();
+            await pumpEventQueue();
+
+            task
+              ..stopBuild()
+              ..startBuild();
+            await pumpEventQueue();
+            source.succeed(2);
+            await pumpEventQueue();
+
+            expect(source.builds, 2);
+            expect(owner.state, const AsyncData<int>(2));
+          });
+
+          test('shows loading in place of an error', () async {
+            task.startBuild();
+            await pumpEventQueue();
+            source.fail(const TestError('load'));
+            await pumpEventQueue();
+            task.stopBuild();
+            owner.published.clear();
+
+            task.startBuild();
+            await pumpEventQueue();
+            source.succeed(2);
+            await pumpEventQueue();
+
+            expect(owner.published, [
+              const AsyncLoading<int>(),
+              const AsyncData<int>(2),
+            ]);
+          });
+
+          test('keeps the data when the new build fails', () async {
+            await stopWithData(1);
+
+            task.startBuild();
+            await pumpEventQueue();
+            source.fail(const TestError('load'));
+            await pumpEventQueue();
+
+            expect(owner.published, isEmpty);
+            expect(errors, [const TestError('load')]);
+          });
+
+          test('can stop and start again any number of times', () async {
+            await stopWithData(1);
+            task.startBuild();
+            await pumpEventQueue();
+            await stopWithData(2);
+
+            task.startBuild();
+            await pumpEventQueue();
+            source.succeed(3);
+            await pumpEventQueue();
+
+            expect(source.builds, 3);
+            expect(owner.state, const AsyncData<int>(3));
+          });
+
+          final Map<String, void Function()> loads = {
+            'refresh': () => task.refresh().ignore(),
+            'rebuild': () => task.rebuild().ignore(),
+          };
+
+          for (final MapEntry(key: String load, value: call) in loads.entries) {
+            test('does nothing when $load loads again first', () async {
+              await stopWithData(1);
+              call();
+              await pumpEventQueue();
+              source.succeed(2);
+              await pumpEventQueue();
+
+              task.startBuild();
+              await pumpEventQueue();
+
+              expect(source.builds, 2);
+            });
+          }
+
+          test('does nothing after the task is disposed', () async {
+            await stopWithData(1);
+
+            task
+              ..startBuild()
+              ..dispose();
+            await pumpEventQueue();
+
+            expect(source.builds, 1);
+          });
+
+          test('lets a waiting ensureLoaded follow the new build', () async {
+            task.startBuild();
+            final Future<int> data = task.ensureLoaded();
+            await pumpEventQueue();
+
+            task
+              ..stopBuild()
+              ..startBuild();
+            await pumpEventQueue();
+            source.succeed(2);
+
+            expect(await data, 2);
+            expect(source.builds, 2);
+          });
         });
 
         test('starts nothing when the task is disposed first', () async {
@@ -471,6 +609,86 @@ void main() {
 
       expect(owner.state, const AsyncData<int>(1));
       expect(task.refreshes, 0);
+    });
+
+    test('resumes a stream that stopBuild paused', () async {
+      final TestOwner<int> owner = TestOwner<int>();
+      final StreamController<int> events = StreamController<int>.broadcast();
+      addTearDown(events.close);
+      final StreamTask<int> task = StreamTask<int>(
+        build: () => events.stream,
+        getState: owner.getState,
+        setState: owner.setState,
+      )..startBuild();
+      addTearDown(task.dispose);
+      await pumpEventQueue();
+      events.add(1);
+      await pumpEventQueue();
+
+      task.stopBuild();
+      expect(events.hasListener, isFalse);
+      events.add(2);
+      await pumpEventQueue();
+      expect(owner.state, const AsyncData<int>(1));
+
+      task.startBuild();
+      await pumpEventQueue();
+      expect(events.hasListener, isTrue);
+      expect(owner.state, const AsyncData<int>(1));
+      events.add(3);
+      await pumpEventQueue();
+
+      expect(owner.published, [
+        const AsyncLoading<int>(),
+        const AsyncData<int>(1),
+        const AsyncData<int>(3),
+      ]);
+    });
+
+    test('waits until the paused stream is cancelled', () async {
+      final Completer<void> cancellation = Completer<void>();
+      final TestOwner<int> owner = TestOwner<int>();
+      int builds = 0;
+      final StreamTask<int> task = StreamTask<int>(
+        build: () {
+          builds++;
+          return StreamController<int>(onCancel: () => cancellation.future)
+              .stream;
+        },
+        getState: owner.getState,
+        setState: owner.setState,
+      )..startBuild();
+      addTearDown(task.dispose);
+      await pumpEventQueue();
+
+      task
+        ..stopBuild()
+        ..startBuild();
+      await pumpEventQueue();
+      expect(builds, 1);
+
+      cancellation.complete();
+      await pumpEventQueue();
+      expect(builds, 2);
+    });
+
+    test('opens a stream that is done again after stopBuild', () async {
+      final TestOwner<int> owner = TestOwner<int>();
+      int builds = 0;
+      final StreamTask<int> task = StreamTask<int>(
+        build: () => Stream<int>.value(++builds),
+        getState: owner.getState,
+        setState: owner.setState,
+      )..startBuild();
+      addTearDown(task.dispose);
+      await pumpEventQueue();
+
+      task
+        ..stopBuild()
+        ..startBuild();
+      await pumpEventQueue();
+
+      expect(owner.state, const AsyncData<int>(2));
     });
 
     test('does not open a stream again after it is done', () async {

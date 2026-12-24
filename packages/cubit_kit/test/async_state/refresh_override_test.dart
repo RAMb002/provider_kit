@@ -42,9 +42,26 @@ void main() {
       await pumpEventQueue();
 
       await cubit.rebuild();
+      cubit
+        ..stopBuild()
+        ..startBuild();
+      await pumpEventQueue();
 
       expect(cubit.refreshes, 0);
+      expect(cubit.builds, 3);
+    });
+
+    test('is used once by invalidate', () async {
+      final _FutureCubit cubit = _FutureCubit(() async => 1);
+      addTearDown(cubit.close);
+      await pumpEventQueue();
+
+      cubit.load = () async => 2;
+      await cubit.invalidate();
+
+      expect(cubit.refreshes, 1);
       expect(cubit.builds, 2);
+      expect(cubit.state, const AsyncData<int>(2));
     });
 
     test('is used by the retry of a failed build', () async {

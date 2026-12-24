@@ -33,9 +33,12 @@ part 'stream_cubit.dart';
 ///   unless `startInitialBuild` is `false`.
 /// - [refresh] runs the build again and keeps the current data while it
 ///   loads. It joins a build that is already running.
+/// - [invalidate] also keeps the current data, but replaces a build that is
+///   already running. Call it after a change, such as saving an item.
 /// - [rebuild] replaces the current build and shows loading. Call it when an
 ///   input of the build changes.
-/// - [invalidate] stops the current build without starting another.
+/// - [stopBuild] stops the current build, and [startBuild] starts loading
+///   again.
 ///
 /// A failure becomes an [AsyncError] with a retry only when there is no data
 /// and no error yet. Otherwise the state stays as it is. Either way, the
@@ -136,26 +139,63 @@ abstract class AsyncCubit<T> extends SourceCubit<AsyncState<T>>
   @nonVirtual
   Future<void> get whenOutdated => _task.whenOutdated;
 
+  /// Starts loading, unless a build has already started.
+  ///
+  /// The Cubit calls it when it is created, unless `startInitialBuild` is
+  /// `false`. After [stopBuild], it starts loading again and keeps the current
+  /// data while it loads.
+  @override
+  @nonVirtual
+  void startBuild() => _task.startBuild();
+
   /// Runs the build again, keeping the current data while it loads.
   ///
   /// The returned future completes with the result of the latest build, and
   /// fails with its error.
   ///
-  /// Override it to do something on every refresh. Retry and [ensureLoaded]
-  /// use the override too.
+  /// Override it to do something on every refresh. Retry, [invalidate], and
+  /// [ensureLoaded] use the override too.
   @override
   @mustCallSuper
   Future<void> refresh() => _task.startRefresh();
+
+  /// Marks the data as out of date and loads it again, keeping the current
+  /// data while it loads.
+  ///
+  /// Call it after a change, such as saving an item:
+  ///
+  /// ```dart
+  /// Future<void> add(Product product) async {
+  ///   await repository.add(product);
+  ///   await invalidate();
+  /// }
+  /// ```
+  ///
+  /// A build that is already running may have read the data before the change,
+  /// so it is replaced. [refresh] would join it instead.
+  ///
+  /// It loads nothing before the first build, or after [stopBuild]: the next
+  /// build reads the changed data anyway.
+  @override
+  @nonVirtual
+  Future<void> invalidate() => _task.invalidate();
 
   /// Replaces the current build with a new one and shows loading.
   @override
   @nonVirtual
   Future<void> rebuild() => _task.rebuild();
 
-  /// Stops the current build without starting another.
+  /// Stops the current build, until [startBuild] or a reload starts another.
+  ///
+  /// The state stays as it is. For a [StreamCubit], this pauses the stream:
+  ///
+  /// ```dart
+  /// void onPause() => stopBuild();
+  /// void onResume() => startBuild();
+  /// ```
   @override
   @nonVirtual
-  void invalidate() => _task.invalidate();
+  void stopBuild() => _task.stopBuild();
 
   /// Returns the loaded data, loading it first when needed.
   ///
@@ -181,9 +221,9 @@ abstract class AsyncCubit<T> extends SourceCubit<AsyncState<T>>
 
   /// Captures the current build generation.
   ///
-  /// The token becomes outdated on the next refresh, rebuild, or
-  /// invalidation, and when the Cubit closes. Check it after an await, before
-  /// setting the state:
+  /// The token becomes outdated after the next [refresh], [invalidate],
+  /// [rebuild], or [stopBuild], and when the Cubit closes. Check it after an
+  /// await, before setting the state:
   ///
   /// ```dart
   /// Future<void> loadMore() async {
