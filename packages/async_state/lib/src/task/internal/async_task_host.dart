@@ -25,9 +25,23 @@ abstract interface class AsyncTaskHost {
     required bool isRebuild,
   });
 
-  /// Whether a rebuild was requested whose work hasn't started yet, so the
-  /// current data is about to be replaced.
+  /// Whether a load was requested whose work hasn't started yet.
+  ///
+  /// While it is `true`, no future that [runOperation] returned for work that
+  /// didn't start may complete.
+  bool get hasPendingLoad;
+
+  /// Whether that load is a rebuild, so the current data is about to be
+  /// replaced.
   bool get hasPendingRebuild;
+
+  /// Called when [AsyncTask.ensureLoaded] waits for a load that is already
+  /// running.
+  void onLoadJoined();
+
+  /// Called when [AsyncTask.ensureLoaded] is about to fail with [error],
+  /// because there is no data and nothing is loading it.
+  void onDataMissing(StateError error);
 
   /// Called when a stream was opened and is still active.
   ///

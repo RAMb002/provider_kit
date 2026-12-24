@@ -30,6 +30,15 @@ final class _Host implements AsyncTaskHost {
   /// Whether each opened stream has ended, in order.
   final List<bool> ended = <bool>[];
 
+  /// How often `ensureLoaded` joined a running load.
+  int joined = 0;
+
+  /// The errors of `ensureLoaded` calls that found no data.
+  final List<Object> missing = <Object>[];
+
+  @override
+  bool hasPendingLoad = false;
+
   @override
   bool hasPendingRebuild = false;
 
@@ -44,6 +53,12 @@ final class _Host implements AsyncTaskHost {
     held.add(operation);
     return answer;
   }
+
+  @override
+  void onLoadJoined() => joined++;
+
+  @override
+  void onDataMissing(StateError error) => missing.add(error);
 
   @override
   void onStreamStarted(Future<void> ended) {
@@ -294,6 +309,170 @@ void main() {
       builds.last.complete(2);
       await pumpEventQueue();
       expect(data, 2);
+    });
+
+    group('while a requested load has not started', () {
+      late _Host host;
+      late FutureTask<int> task;
+      late Future<void> running;
+      late Completer<void> requested;
+
+      /// Requests a load that the host holds back while another one runs.
+      Future<void> requestDuringLoad({required bool isRebuild}) async {
+        host = _Host();
+        task = createTask(host);
+        running = task.refresh();
+
+        requested = Completer<void>();
+        host
+          ..startsWork = false
+          ..answer = requested.future
+          ..hasPendingLoad = true
+          ..hasPendingRebuild = isRebuild;
+        unawaited(isRebuild ? task.rebuild() : task.refresh());
+      }
+
+      /// Starts the requested load.
+      void startRequested() {
+        host
+          ..startsWork = true
+          ..hasPendingLoad = false
+          ..hasPendingRebuild = false;
+        host.held.first().whenComplete(requested.complete).ignore();
+      }
+
+      test('waits for the rebuild after the running load', () async {
+        await requestDuringLoad(isRebuild: true);
+        int? data;
+        unawaited(task.ensureLoaded().then((value) => data = value));
+
+        builds.last.complete(1);
+        await pumpEventQueue();
+        expect(owner.state, const AsyncData<int>(1));
+        expect(data, isNull);
+
+        startRequested();
+        await pumpEventQueue();
+        builds.last.complete(2);
+        await pumpEventQueue();
+        expect(data, 2);
+        expect(builds.count, 2);
+      });
+
+      test('waits for the rebuild when the running load fails', () async {
+        await requestDuringLoad(isRebuild: true);
+        final Future<int> data = task.ensureLoaded();
+
+        final Future<void> failure = expectLater(
+          running,
+          throwsA(const TestError('replaced')),
+        );
+        builds.last.completeError(const TestError('replaced'));
+        await failure;
+        await pumpEventQueue();
+
+        startRequested();
+        await pumpEventQueue();
+        builds.last.complete(2);
+        expect(await data, 2);
+      });
+
+      test('waits for the load when the running one is invalidated', () async {
+        await requestDuringLoad(isRebuild: false);
+        final Future<int> data = task.ensureLoaded();
+        await pumpEventQueue();
+
+        task.invalidate();
+        await pumpEventQueue();
+
+        startRequested();
+        await pumpEventQueue();
+        builds.last.complete(2);
+        expect(await data, 2);
+      });
+
+      test('fails when the host gives the load up', () async {
+        await requestDuringLoad(isRebuild: true);
+        final Future<int> data = task.ensureLoaded();
+        await pumpEventQueue();
+
+        task.invalidate();
+        await pumpEventQueue();
+        host
+          ..hasPendingLoad = false
+          ..hasPendingRebuild = false;
+        requested.complete();
+
+        await expectLater(data, throwsStateError);
+        expect(builds.count, 1);
+      });
+    });
+
+    test('announces a running load that it joins', () async {
+      final _Host host = _Host();
+      final FutureTask<int> task = createTask(host);
+      unawaited(task.refresh());
+
+      final Future<int> data = task.ensureLoaded();
+      await pumpEventQueue();
+      expect(host.requests, [false]);
+      expect(host.joined, 1);
+
+      builds.last.complete(1);
+      expect(await data, 1);
+      expect(host.joined, 1);
+    });
+
+    test('does not announce a load that it requested itself', () async {
+      final _Host host = _Host();
+      final FutureTask<int> task = createTask(host);
+
+      final Future<int> data = task.ensureLoaded();
+      await pumpEventQueue();
+      builds.last.complete(1);
+      await data;
+
+      expect(host.joined, 0);
+    });
+
+    test('announces the error before it fails without data', () async {
+      final _Host host = _Host(startsWork: false);
+      final FutureTask<int> task = createTask(host);
+
+      await expectLater(
+        task.ensureLoaded(),
+        throwsA(
+          isStateError.having(
+            (error) => identical(error, host.missing.single),
+            'is the announced error',
+            isTrue,
+          ),
+        ),
+      );
+    });
+
+    test('announces the error of a disposed task', () async {
+      final _Host host = _Host();
+      final FutureTask<int> task = createTask(host);
+      final Future<int> data = task.ensureLoaded();
+      await pumpEventQueue();
+
+      task.dispose();
+
+      await expectLater(data, throwsStateError);
+      expect(host.missing, hasLength(1));
+    });
+
+    test('announces nothing when the load failed', () async {
+      final _Host host = _Host();
+      final FutureTask<int> task = createTask(host);
+      final Future<int> data = task.ensureLoaded();
+      await pumpEventQueue();
+
+      builds.last.completeError(const TestError('failed'));
+
+      await expectLater(data, throwsA(const TestError('failed')));
+      expect(host.missing, isEmpty);
     });
 
     test('returns loaded data without asking the host', () async {

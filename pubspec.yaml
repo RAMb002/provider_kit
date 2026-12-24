@@ -13,5 +13,7 @@ workspace:
   - packages/rate_kit
   - packages/change_notifier_kit
   - packages/change_notifier_kit/example
+  - packages/cubit_kit
+  - packages/cubit_kit/example
   - packages/provider_kit
   - packages/provider_kit/example

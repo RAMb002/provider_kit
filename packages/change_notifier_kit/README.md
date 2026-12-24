@@ -59,7 +59,7 @@ change_notifier_kit includes [async_state](https://pub.dev/packages/async_state)
 
 Notifiers are passed to widgets through their `source` callback. Create a notifier in the `State` of a `StatefulWidget`, and dispose it in `dispose`.
 
-> **Note:** If your app uses provider, use [provider_kit](https://pub.dev/packages/provider_kit) instead. It includes change_notifier_kit and adds support for the provider package. If your app uses bloc, use bloc_kit.
+> **Note:** If your app uses provider, use [provider_kit](https://pub.dev/packages/provider_kit) instead. It includes change_notifier_kit and adds support for the provider package. If your app uses bloc, use [cubit_kit](https://pub.dev/packages/cubit_kit).
 
 A shop app that demonstrates every feature is available in the [example](example/) folder.
 

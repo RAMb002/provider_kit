@@ -196,10 +196,13 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
       final AsyncData<T>? loaded = _loadedData;
       if (loaded != null) return loaded.data;
 
+      final Future<void>? current = _currentLoad();
+      if (current != null) _host?.onLoadJoined();
+
       // Start at most one load, so a failing source is never reloaded in a
-      // loop.
-      final Future<void>? load =
-          _currentLoad() ?? (hasWaited ? null : refresh());
+      // loop. A load that the host still has to start isn't another one.
+      final bool mayRequest = !hasWaited || (_host?.hasPendingLoad ?? false);
+      final Future<void>? load = current ?? (mayRequest ? refresh() : null);
       if (load == null) break;
 
       hasWaited = true;
@@ -211,7 +214,8 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
         final AsyncData<T>? published = _loadedData;
         if (published != null) return published.data;
 
-        rethrow;
+        // A rebuild that the host still has to start replaces this build.
+        if (!(_host?.hasPendingRebuild ?? false)) rethrow;
       }
     }
 
@@ -224,10 +228,13 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
       }
     }
 
-    throw StateError(
+    final StateError error = StateError(
       '$runtimeType has no data: it was disposed or invalidated, or its '
       'stream ended, before the data was loaded.',
     );
+    _host?.onDataMissing(error);
+
+    throw error;
   }
 
   /// The owner's current data, unless a requested rebuild is about to

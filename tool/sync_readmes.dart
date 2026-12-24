@@ -19,6 +19,10 @@
 // "See [Mutation](https://pub.dev/packages/mutations#mutation) in the
 // mutations documentation for details.".
 //
+// An include can replace a word of the section, also in its plural form:
+//
+//   <!-- #include state_widgets:state-widgets notifier=Cubit -->
+//
 //   dart run tool/sync_readmes.dart          Updates every include.
 //   dart run tool/sync_readmes.dart --check  Fails when an include is stale.
 
@@ -26,7 +30,9 @@ import 'dart:io';
 
 final RegExp _regionStart = RegExp(r'^<!-- #region ([\w-]+) -->$');
 final RegExp _regionEnd = RegExp(r'^<!-- #endregion -->$');
-final RegExp _includeStart = RegExp(r'^<!-- #include ([\w-]+):([\w-]+) -->$');
+final RegExp _includeStart = RegExp(
+  r'^<!-- #include ([\w-]+):([\w-]+)(?: (\w+)=(\w+))? -->$',
+);
 final RegExp _includeEnd = RegExp(r'^<!-- #endinclude -->$');
 final RegExp _anchorLink = RegExp(r'\]\(#([^)]+)\)');
 final RegExp _relativeLink = RegExp(r'\]\((?!https?://|#|mailto:)([^)]+)\)');
@@ -109,10 +115,16 @@ String _sync(String content, File file, Directory packages) {
 
     final String package = include.group(1)!;
     final String region = include.group(2)!;
+    final String section = _section(packages, package, region, file, index);
+    final String? word = include.group(3);
     output
       ..add(lines[index])
       ..add('')
-      ..add(_section(packages, package, region, file, index))
+      ..add(
+        word == null
+            ? section
+            : _replaceWord(section, word, include.group(4)!, file, index),
+      )
       ..add('')
       ..add(lines[end]);
     index = end;
@@ -181,6 +193,22 @@ String _section(
   return '$text\n\n'
       'See [$heading]($url#${_anchor(heading)}) in the $package documentation '
       'for details.';
+}
+
+/// [section] with [replacement] instead of [word], except in links.
+String _replaceWord(
+  String section,
+  String word,
+  String replacement,
+  File includer,
+  int includeLine,
+) {
+  final RegExp pattern = RegExp('(?<![\\w#/-])$word(?=s?(?![\\w/-]))');
+  if (!pattern.hasMatch(section)) {
+    _fail(includer, includeLine, 'The section has no word "$word".');
+  }
+
+  return section.replaceAll(pattern, replacement);
 }
 
 /// The text of the last heading before [line], outside code blocks, without
