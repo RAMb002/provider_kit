@@ -201,6 +201,8 @@ part 'stream_task.dart';
 ///   protected.
 /// - Don't call [rebuild] from `onError`; if the source keeps failing, every
 ///   failure starts another build.
+/// - An error thrown by `setState` while data is published is handled like a
+///   failure of the build.
 /// - Errors thrown by `onError` are reported to the current [Zone] and don't
 ///   interrupt the task.
 /// {@endtemplate}

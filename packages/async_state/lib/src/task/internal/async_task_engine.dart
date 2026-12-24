@@ -350,14 +350,21 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   ///
   /// Existing data or an existing error is preserved. Without either, the
   /// failure is published as [AsyncError]. The failure is always passed to
-  /// `onError`.
+  /// `onError`, even when the owner throws while the state is published.
   void _handleFailure(int token, Object error, StackTrace stackTrace) {
     if (!_isCurrent(token)) return;
 
     final AsyncState<T> currentState = _getState();
 
     if (!currentState.isData && !currentState.isError) {
-      _publish(token, AsyncError<T>(error, stackTrace, onRetry: _retry));
+      try {
+        _publish(token, AsyncError<T>(error, stackTrace, onRetry: _retry));
+      } catch (ownerError, ownerStackTrace) {
+        // The owner replaced or disposed the failing build.
+        if (!_isCurrent(token)) rethrow;
+
+        Zone.current.handleUncaughtError(ownerError, ownerStackTrace);
+      }
     }
 
     if (_isDisposed) return;

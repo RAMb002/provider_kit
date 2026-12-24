@@ -224,7 +224,7 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
     final StreamSubscription<T> subscription = stream.listen(
       (T data) {
         try {
-          _publish(token, AsyncData<T>(data));
+          _publishEvent(token, data);
         } finally {
           _completeOnce(firstEvent);
         }
@@ -262,6 +262,26 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
         _buildManager.whenOutdated(token),
       ]),
     );
+  }
+
+  /// Publishes [data], and handles an error thrown by the owner as a failure
+  /// of the build for [token].
+  void _publishEvent(int token, T data) {
+    try {
+      _publish(token, AsyncData<T>(data));
+    } catch (error, stackTrace) {
+      if (_isCurrent(token) && _canReportFailure) {
+        _handleFailure(token, error, stackTrace);
+      } else {
+        Zone.current.handleUncaughtError(error, stackTrace);
+      }
+    }
+  }
+
+  /// Whether a failure reaches `onError` or becomes the state.
+  bool get _canReportFailure {
+    final AsyncState<T> state = _getState();
+    return _onError != null || !(state.isData || state.isError);
   }
 
   /// Also waits for the first event of a subscription that has none yet.

@@ -299,6 +299,16 @@ Use `invalidate()` to stop the current build without starting a replacement or c
 productsTask.invalidate();
 ```
 
+Call it before `refresh()` to load again after a change. A `refresh()` alone joins a running build, which may have read the data before the change:
+
+```dart
+Future<void> addProduct(Product product) async {
+  await repository.addProduct(product);
+  productsTask.invalidate();
+  await productsTask.refresh();
+}
+```
+
 ### Outdated work
 
 A build becomes outdated when `rebuild()`, `invalidate()`, or `dispose()` replaces or stops it. Its later results, events, and published states are ignored automatically, so an older build never overwrites newer state.
@@ -358,7 +368,7 @@ Future<void> loadNextPage() async {
 }
 ```
 
-The token becomes outdated after a refresh, rebuild, invalidation, or disposal, so a page loaded for old data is never appended to new data. Check `isOutdated` after each `await`. The request itself is not cancelled. It runs to the end, and its result is ignored.
+The token becomes outdated after the next refresh, rebuild, invalidation, or disposal, so a page loaded for old data is not appended to the data that replaces it. A refresh that was already running when you captured the token does not make it outdated. When that can happen, compare the data from before and after the `await` instead. Check `isOutdated` after each `await`. The request itself is not cancelled. It runs to the end, and its result is ignored.
 
 ### Publishing states
 
@@ -447,7 +457,7 @@ Always call `super`. A task disposed before its first microtask never runs `onIn
 
 ### Error handling
 
-When a build fails, the task publishes an `AsyncError` whose `onRetry` calls `refresh()`. If data is still shown, for example during a refresh, the data is kept instead.
+When a build fails, the task publishes an `AsyncError` whose `onRetry` calls `refresh()`. If data is still shown, for example during a refresh, the data is kept instead. An error that your `setState` throws while data is published is handled the same way.
 
 Besides the original error and stack trace, `AsyncError` contains an `ErrorInfo` object with user-facing error details, such as a message and error code. This allows your UI to display a meaningful error through `errorInfo.message` without needing to understand individual exception types.
 
