@@ -16,17 +16,17 @@ class CategoryBrowserNotifier extends StateNotifier<CategoryBrowserState>
     with NotifierResourcesMixin {
   CategoryBrowserNotifier(this.api)
     : super((category: null, products: const AsyncLoading())) {
-    _products = futureTask(
-      build: () => api.fetchProducts(category: state.category),
-      getState: () => state.products,
-      setState: (products) =>
-          state = (category: state.category, products: products),
-    );
+    _products.startBuild();
   }
 
   final ShopApi api;
 
-  late final FutureTask<List<Product>> _products;
+  late final FutureTask<List<Product>> _products = futureTask(
+    build: () => api.fetchProducts(category: state.category),
+    getState: () => state.products,
+    setState: (products) =>
+        state = (category: state.category, products: products),
+  );
 
   void selectCategory(Category? category) {
     state = (category: category, products: state.products);

@@ -137,7 +137,7 @@ class TaskSource<T> extends TestAsyncSource<T> implements AsyncOperations {
       build: load,
       getState: () => state,
       setState: (next) => state = next,
-    );
+    )..startBuild();
   }
 
   late final FutureTask<T> _task;

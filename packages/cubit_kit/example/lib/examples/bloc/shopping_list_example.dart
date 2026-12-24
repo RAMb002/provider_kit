@@ -55,6 +55,7 @@ class ShoppingListBloc
 
   final ShopApi api;
 
+  // ignore: experimental_member_use
   late final FutureTask<List<ShoppingItem>> itemsTask = futureTask(
     build: () => api.fetchShoppingList(sortedByName: state.sortedByName),
     loadEvent: const ListRequested(),

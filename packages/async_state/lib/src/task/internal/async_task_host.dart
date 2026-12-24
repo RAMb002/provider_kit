@@ -10,12 +10,17 @@ import 'package:meta/meta.dart';
 /// It isn't part of the public API: packages of this project import it from
 /// `src` and attach it with `attachAsyncTaskHost`.
 ///
-/// The initial build isn't announced. An owner that must control it creates
-/// the task with `startInitialBuild: false`.
 @internal
 abstract interface class AsyncTaskHost {
-  /// Called for every [AsyncTask.refresh] and [AsyncTask.rebuild], until the
-  /// task is disposed.
+  /// Called for every [AsyncTask.startBuild], until the task is disposed.
+  ///
+  /// Throw an error to reject the call. Otherwise, the task asks for the
+  /// first build through [runOperation], in a microtask.
+  void onStartBuild();
+
+  /// Called for every [AsyncTask.refresh] and [AsyncTask.rebuild], and for a
+  /// first build that [AsyncTask.startBuild] starts, until the task is
+  /// disposed.
   ///
   /// The caller receives the returned future. Call [operation] to start the
   /// work, or answer the caller in another way and let the work start later

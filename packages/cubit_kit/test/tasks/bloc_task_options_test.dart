@@ -31,40 +31,6 @@ class _WholeStreamBloc extends SourceBloc<String, AsyncState<int>> {
   );
 }
 
-/// Loads as soon as its task is created.
-class _EagerBloc extends SourceBloc<ItemsEvent, ItemsState> {
-  _EagerBloc() : super(const ItemsState()) {
-    on<ItemsRequested>((event, emit) => itemsTask.refresh());
-    on<LiveRequested>((event, emit) => liveTask.refresh());
-    itemsTask;
-    liveTask;
-  }
-
-  final List<ItemsEvent> added = [];
-
-  late final FutureTask<String> itemsTask = futureTask(
-    build: () async => 'first',
-    loadEvent: const ItemsRequested(),
-    select: (state) => state.items,
-    update: (state, items) => state.copyWith(items: items),
-    startInitialBuild: true,
-  );
-
-  late final StreamTask<int> liveTask = streamTask(
-    build: () => Stream.value(1),
-    loadEvent: const LiveRequested(),
-    select: (state) => state.live,
-    update: (state, live) => state.copyWith(live: live),
-    startInitialBuild: true,
-  );
-
-  @override
-  void onEvent(ItemsEvent event) {
-    super.onEvent(event);
-    added.add(event);
-  }
-}
-
 /// Creates tasks with the options of a test.
 class _OptionsBloc extends SourceBloc<int, ItemsState> {
   _OptionsBloc() : super(const ItemsState());
@@ -161,28 +127,5 @@ void main() {
       ),
       throwsUsefulError,
     );
-  });
-
-  group('startInitialBuild', () {
-    test('adds the load event when the task is created', () async {
-      final _EagerBloc bloc = _EagerBloc();
-      addTearDown(bloc.close);
-      expect(bloc.added, isEmpty);
-
-      await pumpEventQueue();
-
-      expect(bloc.added, [const ItemsRequested(), const LiveRequested()]);
-      expect(show(bloc.state.items), 'data first');
-      expect(show(bloc.state.live), 'data 1');
-    });
-
-    test('adds nothing when the Bloc closes at once', () async {
-      final _EagerBloc bloc = _EagerBloc();
-
-      await bloc.close();
-      await pumpEventQueue();
-
-      expect(bloc.added, isEmpty);
-    });
   });
 }

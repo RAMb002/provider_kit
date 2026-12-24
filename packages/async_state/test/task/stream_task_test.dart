@@ -55,15 +55,15 @@ void main() {
 
   StreamTask<int> createTask({
     Stream<int> Function()? build,
-    bool startInitialBuild = true,
+    bool startBuild = true,
   }) {
     task = StreamTask<int>(
       build: build ?? streams.call,
       getState: owner.getState,
       setState: owner.setState,
       onError: (Object error, _) => reportedErrors.add(error),
-      startInitialBuild: startInitialBuild,
     );
+    if (startBuild) task.startBuild();
     createdTasks.add(task);
     return task;
   }
@@ -106,7 +106,7 @@ void main() {
       });
 
       test('does not subscribe automatically when disabled', () async {
-        createTask(startInitialBuild: false);
+        createTask(startBuild: false);
         await pumpEventQueue();
 
         expect(streams.count, 0);
@@ -140,7 +140,7 @@ void main() {
           build: () => controller.stream,
           getState: listOwner.getState,
           setState: listOwner.setState,
-        );
+        )..startBuild();
         addTearDown(listTask.dispose);
         await pumpEventQueue();
 
@@ -167,7 +167,7 @@ void main() {
           source: controller.stream,
           getState: owner.getState,
           setState: owner.setState,
-        );
+        )..startBuild();
         createdTasks.add(subclass);
         await pumpEventQueue();
 
@@ -182,7 +182,7 @@ void main() {
           getState: owner.getState,
           setState: owner.setState,
           onError: (Object error, _) => reportedErrors.add(error),
-        );
+        )..startBuild();
         createdTasks.add(missing);
         await pumpEventQueue();
 
@@ -202,7 +202,7 @@ void main() {
 
     group('subscription', () {
       test('refresh completes once subscribed, before any event', () async {
-        createTask(startInitialBuild: false);
+        createTask(startBuild: false);
 
         await task.refresh();
 
@@ -211,7 +211,7 @@ void main() {
       });
 
       test('later stream errors do not fail the refresh', () async {
-        createTask(startInitialBuild: false);
+        createTask(startBuild: false);
 
         await task.refresh();
         streams.last.addError(const TestError('stream'));

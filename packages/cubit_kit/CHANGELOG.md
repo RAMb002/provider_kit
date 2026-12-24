@@ -6,7 +6,7 @@
 - Add `FutureCubit` and `StreamCubit`, which load their `AsyncState` from
   `build`, and their shared base `AsyncCubit` for mixins.
 - Add `futureTask` and `streamTask`, which load one part of the state. In a
-  Bloc, they load and emit inside its event handlers.
+  Bloc, they are experimental, and load and emit inside its event handlers.
 - Add `mutation`, `mutationGroup`, `debounce`, and `throttle`, and
   `disposeWith` for other objects. Everything is disposed when its Cubit or
   Bloc closes.

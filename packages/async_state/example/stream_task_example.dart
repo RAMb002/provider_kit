@@ -20,6 +20,7 @@ Future<void> main() async {
   );
 
   printState(messagesState);
+  messagesTask.startBuild();
 
   // Lets the stream deliver its messages.
   await Future<void>.delayed(const Duration(milliseconds: 500));

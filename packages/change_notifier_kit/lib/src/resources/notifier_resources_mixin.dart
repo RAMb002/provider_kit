@@ -139,7 +139,7 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   /// write, such as one field of a larger state:
   ///
   /// ```dart
-  /// _products = futureTask(
+  /// late final FutureTask<List<Product>> productsTask = futureTask(
   ///   build: repository.fetchProducts,
   ///   getState: () => state.products,
   ///   setState: (products) =>
@@ -153,10 +153,10 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
   /// {@endtemplate}
   ///
   /// {@template change_notifier_kit.resources_mixin.task_creation}
-  /// The task starts its first build when it's created, unless
-  /// `startInitialBuild` is `false`. Create it with its owner, in a
-  /// notifier's constructor or in `State.initState`, rather than in a
-  /// `late final` initializer, which runs only on first use.
+  /// Creating the task loads nothing. Call its `startBuild()` in the
+  /// notifier's constructor, or in `State.initState`, to load the data right
+  /// away. Without it, the task loads on the first call to `refresh()`,
+  /// `rebuild()`, or `ensureLoaded()`.
   /// {@endtemplate}
   ///
   /// The task is automatically disposed when the notifier is disposed.
@@ -166,7 +166,6 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
     required void Function(AsyncState<T> next) setState,
     void Function(Object error, StackTrace stackTrace)? onError,
     String? loadingMessage,
-    bool startInitialBuild = true,
   }) {
     return _resourceOwner.own(
       FutureTask<T>(
@@ -175,7 +174,6 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
         setState: setState,
         onError: onError,
         loadingMessage: loadingMessage,
-        startInitialBuild: startInitialBuild,
       ),
       onDispose: (resource) => resource.dispose(),
     );
@@ -197,7 +195,6 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
     required void Function(AsyncState<T> next) setState,
     void Function(Object error, StackTrace stackTrace)? onError,
     String? loadingMessage,
-    bool startInitialBuild = true,
   }) {
     return _resourceOwner.own(
       StreamTask<T>(
@@ -206,7 +203,6 @@ mixin NotifierResourcesMixin on ChangeNotifier implements ResourceScope {
         setState: setState,
         onError: onError,
         loadingMessage: loadingMessage,
-        startInitialBuild: startInitialBuild,
       ),
       onDispose: (resource) => resource.dispose(),
     );

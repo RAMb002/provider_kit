@@ -182,12 +182,12 @@ void main() {
           build: firstBuilds.call,
           getState: firstOwner.getState,
           setState: firstOwner.setState,
-        );
+        )..startBuild();
         secondTask = FutureTask<String>(
           build: secondBuilds.call,
           getState: secondOwner.getState,
           setState: secondOwner.setState,
-        );
+        )..startBuild();
         combined = AsyncOperations.combine(<AsyncOperations>[
           firstTask,
           secondTask,

@@ -23,7 +23,7 @@ void main() {
     Future<int> Function()? build,
     void Function(Object error, StackTrace stackTrace)? onError,
     String? loadingMessage,
-    bool startInitialBuild = true,
+    bool startBuild = true,
   }) {
     task = FutureTask<int>(
       build: build ?? builds.call,
@@ -31,8 +31,8 @@ void main() {
       setState: owner.setState,
       onError: onError ?? (Object error, _) => reportedErrors.add(error),
       loadingMessage: loadingMessage,
-      startInitialBuild: startInitialBuild,
     );
+    if (startBuild) task.startBuild();
     createdTasks.add(task);
     return task;
   }
@@ -71,12 +71,11 @@ void main() {
   group('AsyncTask', () {
     group('interface', () {
       test('FutureTask and StreamTask are AsyncTasks', () {
-        final FutureTask<int> future = createTask(startInitialBuild: false);
+        final FutureTask<int> future = createTask(startBuild: false);
         final StreamTask<int> stream = StreamTask<int>(
           build: Stream<int>.empty,
           getState: owner.getState,
           setState: owner.setState,
-          startInitialBuild: false,
         );
         createdTasks.add(stream);
 
@@ -87,7 +86,7 @@ void main() {
         final _FakeTask<int> fake = _FakeTask<int>();
         final List<AsyncTask<int>> tasks = <AsyncTask<int>>[
           fake,
-          createTask(startInitialBuild: false),
+          createTask(startBuild: false),
         ];
 
         final List<Future<void>> refreshes = <Future<void>>[
@@ -165,7 +164,7 @@ void main() {
       );
 
       test('does not start automatically when disabled', () async {
-        createTask(startInitialBuild: false);
+        createTask(startBuild: false);
         await pumpEventQueue();
 
         expect(builds.count, 0);
@@ -328,7 +327,7 @@ void main() {
       test('does not republish an equal AsyncLoading', () async {
         owner.state = const AsyncLoading<int>();
 
-        createTask(startInitialBuild: false);
+        createTask(startBuild: false);
         task.rebuild().ignore();
         await pumpEventQueue();
 
@@ -354,7 +353,7 @@ void main() {
       });
 
       test('publishes AsyncLoading when there is no data', () async {
-        createTask(startInitialBuild: false);
+        createTask(startBuild: false);
 
         task.refresh().ignore();
         await pumpEventQueue();
@@ -363,7 +362,7 @@ void main() {
       });
 
       test('replaces an owner AsyncLoading with the default one', () async {
-        createTask(startInitialBuild: false, loadingMessage: 'Default.');
+        createTask(startBuild: false, loadingMessage: 'Default.');
         owner.state = const AsyncLoading<int>('Custom.');
 
         task.refresh().ignore();
@@ -481,7 +480,7 @@ void main() {
           build: builds.call,
           getState: owner.getState,
           setState: owner.setState,
-        );
+        )..startBuild();
         createdTasks.add(task);
         await pumpEventQueue();
         builds.last.complete(1);
@@ -568,7 +567,7 @@ void main() {
           build: builds.call,
           getState: owner.getState,
           setState: owner.setState,
-        );
+        )..startBuild();
         task = forced;
         createdTasks.add(task);
         await pumpEventQueue();
@@ -962,7 +961,7 @@ void main() {
           build: builds.call,
           getState: owner.getState,
           setState: owner.setState,
-        );
+        )..startBuild();
         createdTasks.add(task);
         await pumpEventQueue();
         builds.last.completeError(const TestError('build'));
@@ -1205,7 +1204,7 @@ void main() {
       });
 
       test('publishes directly from the build of another task', () async {
-        createTask(startInitialBuild: false);
+        createTask(startBuild: false);
         final TestOwner<int> otherOwner = TestOwner<int>();
         final FutureTask<int> other = FutureTask<int>(
           build: () async {
@@ -1214,7 +1213,7 @@ void main() {
           },
           getState: otherOwner.getState,
           setState: otherOwner.setState,
-        );
+        )..startBuild();
         addTearDown(other.dispose);
 
         await pumpEventQueue();
@@ -1357,7 +1356,7 @@ void main() {
       }
 
       test('throws a StateError outside build', () {
-        createTask(startInitialBuild: false);
+        createTask(startBuild: false);
 
         expect(
           () => task.whenOutdated,
@@ -1573,6 +1572,9 @@ final class _FakeTask<T> implements AsyncTask<T> {
 
   @override
   void onInitialize() {}
+
+  @override
+  void startBuild() {}
 
   @override
   Future<void> refresh() async => refreshCount++;

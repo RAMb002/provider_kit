@@ -743,7 +743,7 @@ void main() {
             },
             getState: owner.getState,
             setState: owner.setState,
-          ),
+          )..startBuild(),
         );
 
         return (owner: owner, builds: builds);

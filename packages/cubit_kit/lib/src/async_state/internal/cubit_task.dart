@@ -19,7 +19,7 @@ mixin _CubitTask<T> on AsyncTask<T> {
 }
 
 final class _FutureCubitTask<T> extends FutureTask<T> with _CubitTask<T> {
-  _FutureCubitTask(this._cubit, {super.startInitialBuild})
+  _FutureCubitTask(this._cubit)
     : super(
         getState: () => _cubit.state,
         setState: _cubit._applyTaskState,
@@ -35,7 +35,7 @@ final class _FutureCubitTask<T> extends FutureTask<T> with _CubitTask<T> {
 }
 
 final class _StreamCubitTask<T> extends StreamTask<T> with _CubitTask<T> {
-  _StreamCubitTask(this._cubit, {super.startInitialBuild})
+  _StreamCubitTask(this._cubit)
     : super(
         getState: () => _cubit.state,
         setState: _cubit._applyTaskState,

@@ -20,7 +20,7 @@ class _ProductsNotifier extends StateNotifier<_ProductsState>
       build: _load,
       getState: () => state.products,
       setState: (next) => state = (filters: state.filters, products: next),
-    );
+    )..startBuild();
   }
 
   final Future<List<String>> Function() _load;
@@ -30,6 +30,29 @@ class _ProductsNotifier extends StateNotifier<_ProductsState>
   void search(String query) {
     state = (filters: (query: query), products: state.products);
   }
+}
+
+/// Starts one of its `late final` tasks in its constructor.
+class _LateNotifier extends StateNotifier<AsyncState<int>>
+    with NotifierResourcesMixin {
+  _LateNotifier() : super(const AsyncLoading()) {
+    started.startBuild();
+  }
+
+  int builds = 0;
+  int waitingBuilds = 0;
+
+  late final FutureTask<int> started = futureTask(
+    build: () async => ++builds,
+    getState: () => state,
+    setState: (next) => state = next,
+  );
+
+  late final FutureTask<int> waiting = futureTask(
+    build: () async => ++waitingBuilds,
+    getState: () => state,
+    setState: (next) => state = next,
+  );
 }
 
 /// Records the lifecycle calls of the task it's mixed into.
@@ -88,17 +111,16 @@ class _TaskWidgetState extends State<_TaskWidget>
       build: () => widget.events,
       getState: () => _count,
       setState: (next) => setState(() => _count = next),
-    );
+    )..startBuild();
     labelTask = futureTask(
       build: () async => 'count',
       getState: () => _label,
       setState: (next) => setState(() => _label = next),
-    );
+    )..startBuild();
     ownedTask = _RecordingFutureTask<int>(
       build: () async => 1,
       getState: () => const AsyncInitial(),
       setState: (_) {},
-      startInitialBuild: false,
     ).disposeWith(this);
   }
 
@@ -126,6 +148,20 @@ void main() {
       expect(notifier.state.products.data, ['apple']);
     });
 
+    test('a late task loads only when it is started', () async {
+      final _LateNotifier notifier = _LateNotifier();
+      addTearDown(notifier.dispose);
+
+      expect(notifier.waiting.isDisposed, isFalse);
+      expect(notifier.builds, 0);
+
+      await pumpEventQueue();
+
+      expect(notifier.builds, 1);
+      expect(notifier.waitingBuilds, 0);
+      expect(notifier.state, const AsyncData<int>(1));
+    });
+
     test('futureTask forwards its options', () async {
       final _Host host = _Host();
       addTearDown(host.dispose);
@@ -138,7 +174,6 @@ void main() {
         setState: host.write,
         onError: (error, _) => errors.add(error),
         loadingMessage: 'Loading',
-        startInitialBuild: false,
       );
       await pumpEventQueue();
 
@@ -157,11 +192,13 @@ void main() {
       final StreamController<int> events = StreamController();
       addTearDown(events.close);
 
-      host.streamTask(
-        build: () => events.stream,
-        getState: () => host.value,
-        setState: host.write,
-      );
+      host
+          .streamTask(
+            build: () => events.stream,
+            getState: () => host.value,
+            setState: host.write,
+          )
+          .startBuild();
 
       events.add(1);
       await pumpEventQueue();
@@ -183,12 +220,12 @@ void main() {
         build: () async => 1,
         getState: () => host.value,
         setState: host.write,
-      );
+      )..startBuild();
       final StreamTask<int> stream = host.streamTask(
         build: () => events.stream,
         getState: () => host.value,
         setState: host.write,
-      );
+      )..startBuild();
       await pumpEventQueue();
 
       host.dispose();
@@ -206,7 +243,7 @@ void main() {
           build: () async => 1,
           getState: () => host.value,
           setState: host.write,
-        );
+        )..startBuild();
 
         expect(task.disposeWith(host), same(task));
 
@@ -250,7 +287,7 @@ void main() {
         build: () async => builds++,
         getState: () => host.value,
         setState: host.write,
-      );
+      )..startBuild();
       expect(() => owned.disposeWith(host), throwsStateError);
       expect(owned.isDisposed, isTrue);
       await pumpEventQueue();

@@ -101,6 +101,16 @@ final class EventTaskLink<State> implements AsyncTaskHost {
   }
 
   @override
+  void onStartBuild() {
+    if (!(_zone.current?.run.isOpen ?? false)) return;
+
+    throw StateError(
+      'startBuild() was called in an event handler. It loads only once, so the '
+      'handler would do nothing for a retry. Call refresh() instead.',
+    );
+  }
+
+  @override
   Future<void> runOperation(
     Future<void> Function() operation, {
     required bool isRebuild,

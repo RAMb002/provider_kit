@@ -26,7 +26,7 @@ sealed class _Source {
   AsyncTask<int> createTask(
     TestOwner<int> owner, {
     void Function(Object error, StackTrace stackTrace)? onError,
-    bool startInitialBuild = true,
+    bool startBuild = true,
   });
 
   /// Creates a task that counts its [refresh] calls through an override.
@@ -58,15 +58,17 @@ final class _FutureSource extends _Source {
   FutureTask<int> createTask(
     TestOwner<int> owner, {
     void Function(Object error, StackTrace stackTrace)? onError,
-    bool startInitialBuild = true,
+    bool startBuild = true,
   }) {
-    return FutureTask<int>(
+    final FutureTask<int> task = FutureTask<int>(
       build: _build,
       getState: owner.getState,
       setState: owner.setState,
       onError: onError,
-      startInitialBuild: startInitialBuild,
     );
+    if (startBuild) task.startBuild();
+
+    return task;
   }
 
   @override
@@ -75,7 +77,6 @@ final class _FutureSource extends _Source {
       build: _build,
       getState: owner.getState,
       setState: owner.setState,
-      startInitialBuild: false,
     );
   }
 }
@@ -106,15 +107,17 @@ final class _StreamSource extends _Source {
   StreamTask<int> createTask(
     TestOwner<int> owner, {
     void Function(Object error, StackTrace stackTrace)? onError,
-    bool startInitialBuild = true,
+    bool startBuild = true,
   }) {
-    return StreamTask<int>(
+    final StreamTask<int> task = StreamTask<int>(
       build: _build,
       getState: owner.getState,
       setState: owner.setState,
       onError: onError,
-      startInitialBuild: startInitialBuild,
     );
+    if (startBuild) task.startBuild();
+
+    return task;
   }
 
   @override
@@ -123,7 +126,6 @@ final class _StreamSource extends _Source {
       build: _build,
       getState: owner.getState,
       setState: owner.setState,
-      startInitialBuild: false,
     );
   }
 }
@@ -148,7 +150,6 @@ final class _CachedTask extends FutureTask<int> {
     required super.build,
     required super.getState,
     required super.setState,
-    super.startInitialBuild,
   });
 
   @override
@@ -164,7 +165,7 @@ final class _IdleRefreshTask extends FutureTask<int> {
     required super.build,
     required super.getState,
     required super.setState,
-  }) : super(startInitialBuild: false);
+  });
 
   @override
   // ignore: must_call_super
@@ -245,12 +246,12 @@ void main() {
         late List<Object> reportedErrors;
         late AsyncTask<int> task;
 
-        AsyncTask<int> createTask({bool startInitialBuild = true}) {
+        AsyncTask<int> createTask({bool startBuild = true}) {
           return task = track(
             source.createTask(
               owner,
               onError: (Object error, _) => reportedErrors.add(error),
-              startInitialBuild: startInitialBuild,
+              startBuild: startBuild,
             ),
           );
         }
@@ -320,7 +321,7 @@ void main() {
           });
 
           test('returns data the owner set itself', () async {
-            createTask(startInitialBuild: false);
+            createTask(startBuild: false);
             owner.state = const AsyncData<int>(5);
 
             final _Outcome<int> outcome = _Outcome<int>(task.ensureLoaded());
@@ -391,7 +392,7 @@ void main() {
 
         group('without a load', () {
           test('starts one when the task never started', () async {
-            createTask(startInitialBuild: false);
+            createTask(startBuild: false);
             await pumpEventQueue();
             expect(source.loads, 0);
 
@@ -410,7 +411,7 @@ void main() {
 
           test('starts one for a new task without an initial build', () async {
             final _Outcome<int> outcome = _Outcome<int>(
-              createTask(startInitialBuild: false).ensureLoaded(),
+              createTask(startBuild: false).ensureLoaded(),
             );
             await pumpEventQueue();
             source.succeed(1);
@@ -840,7 +841,6 @@ void main() {
             build: builds.call,
             getState: owner.getState,
             setState: owner.setState,
-            startInitialBuild: false,
           ),
         );
 
@@ -880,7 +880,7 @@ void main() {
           },
           getState: owner.getState,
           setState: owner.setState,
-        ),
+        )..startBuild(),
       );
 
       expect(await task.ensureLoaded(), isNull);
@@ -899,7 +899,7 @@ void main() {
             build: build ?? source._build,
             getState: owner.getState,
             setState: owner.setState,
-          ),
+          )..startBuild(),
         );
       }
 
@@ -1076,7 +1076,7 @@ void main() {
                   },
                   getState: ordersOwner.getState,
                   setState: ordersOwner.setState,
-                ),
+                )..startBuild(),
               );
               if (dependentFirst) createUserTask();
               await pumpEventQueue();
@@ -1190,7 +1190,6 @@ void main() {
             build: () => users.stream,
             getState: userOwner.getState,
             setState: userOwner.setState,
-            startInitialBuild: false,
           ),
         );
         final FutureTask<int> ordersTask = track(
@@ -1198,7 +1197,7 @@ void main() {
             build: () async => 10 * await userTask.ensureLoaded(),
             getState: ordersOwner.getState,
             setState: ordersOwner.setState,
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue();
         users.add(1);

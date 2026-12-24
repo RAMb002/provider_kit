@@ -55,8 +55,9 @@ abstract class AsyncCubit<T> extends SourceCubit<AsyncState<T>>
                  ? AsyncLoading<T>(loadingMessage)
                  : AsyncInitial<T>()),
        ) {
-    // The task calls onInitialize right before its initial build.
-    _task = _createTask(startInitialBuild);
+    // The task calls onInitialize right before its first build.
+    _task = _createTask();
+    if (startInitialBuild) _task.startBuild();
   }
 
   /// The message of the loading state that builds show.
@@ -69,10 +70,10 @@ abstract class AsyncCubit<T> extends SourceCubit<AsyncState<T>>
   /// way through the other.
   AsyncState<T>? _passing;
 
-  _CubitTask<T> _createTask(bool startInitialBuild);
+  _CubitTask<T> _createTask();
 
-  /// Called once in a microtask after construction, before the initial
-  /// build starts.
+  /// Called once, right before the first build starts, or in a microtask
+  /// after construction when no build has started by then.
   ///
   /// Use it for setup that needs the fully constructed Cubit, such as
   /// starting subscriptions. Always call `super.onInitialize()`.

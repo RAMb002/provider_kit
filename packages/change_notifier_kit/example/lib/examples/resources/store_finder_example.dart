@@ -58,19 +58,20 @@ class _StoreFinderExampleState extends State<StoreFinderExample>
     text: 'EC1A 1BB',
   ).disposeWith(this);
 
-  late final OnlineFutureTask<List<Store>> stores;
+  late final OnlineFutureTask<List<Store>> stores =
+      OnlineFutureTask<List<Store>>(
+        connection: widget.api.network.isOnline,
+        build: () => widget.api.findStores(postcode.text),
+        getState: () => _stores,
+        setState: (state) => setState(() => _stores = state),
+      ).disposeWith(this);
 
   AsyncState<List<Store>> _stores = const AsyncLoading();
 
   @override
   void initState() {
     super.initState();
-    stores = OnlineFutureTask<List<Store>>(
-      connection: widget.api.network.isOnline,
-      build: () => widget.api.findStores(postcode.text),
-      getState: () => _stores,
-      setState: (state) => setState(() => _stores = state),
-    ).disposeWith(this);
+    stores.startBuild();
   }
 
   @override

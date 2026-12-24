@@ -24,7 +24,6 @@ Future<void> main() async {
       resultsState = next;
       printState(next);
     },
-    startInitialBuild: false,
   );
 
   // The user types "lam" quickly. Each keystroke replaces the search

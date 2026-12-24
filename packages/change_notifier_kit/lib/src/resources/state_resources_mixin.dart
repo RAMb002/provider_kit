@@ -99,7 +99,6 @@ mixin StateResourcesMixin<T extends StatefulWidget> on State<T>
     required void Function(AsyncState<TValue> next) setState,
     void Function(Object error, StackTrace stackTrace)? onError,
     String? loadingMessage,
-    bool startInitialBuild = true,
   }) {
     return _resourceOwner.own(
       FutureTask<TValue>(
@@ -108,7 +107,6 @@ mixin StateResourcesMixin<T extends StatefulWidget> on State<T>
         setState: setState,
         onError: onError,
         loadingMessage: loadingMessage,
-        startInitialBuild: startInitialBuild,
       ),
       onDispose: (resource) => resource.dispose(),
     );
@@ -123,7 +121,6 @@ mixin StateResourcesMixin<T extends StatefulWidget> on State<T>
     required void Function(AsyncState<TValue> next) setState,
     void Function(Object error, StackTrace stackTrace)? onError,
     String? loadingMessage,
-    bool startInitialBuild = true,
   }) {
     return _resourceOwner.own(
       StreamTask<TValue>(
@@ -132,7 +129,6 @@ mixin StateResourcesMixin<T extends StatefulWidget> on State<T>
         setState: setState,
         onError: onError,
         loadingMessage: loadingMessage,
-        startInitialBuild: startInitialBuild,
       ),
       onDispose: (resource) => resource.dispose(),
     );

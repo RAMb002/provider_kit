@@ -168,6 +168,8 @@ Always call `super`. To do something on every refresh, override `refresh()`. The
 
 ## Tasks in a Bloc
 
+> **Important:** Tasks in a Bloc are experimental and can change in any release.
+
 A Bloc emits states only while an event handler runs. The tasks of a `SourceBloc` follow the same rule:
 
 | Where the load is requested | What happens |
@@ -177,6 +179,8 @@ A Bloc emits states only while an event handler runs. The tasks of a `SourceBloc
 | In a handler that a transformer has cancelled | Nothing, as with `emit` in such a handler. |
 
 This applies to `refresh()`, `rebuild()`, and `ensureLoaded()`. Requests made before the `loadEvent` is handled share one event, and a requested `rebuild()` still shows loading, although the handler calls `refresh()`.
+
+`startBuild()` loads only once, so it is not for handlers, where it throws. In the constructor of a Bloc, it adds the `loadEvent`, like adding the event where the Bloc is created.
 
 ### Futures
 

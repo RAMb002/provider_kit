@@ -161,6 +161,23 @@ void main() {
       },
     );
 
+    test(
+      'runs before the build of a refresh right after construction',
+      () async {
+        final List<String> log = <String>[];
+        final _OrderedNotifier notifier = _OrderedNotifier(
+          log,
+          startInitialBuild: false,
+        );
+        addTearDown(notifier.dispose);
+
+        await notifier.refresh();
+        await pumpEventQueue();
+
+        expect(log, <String>['constructor body', 'onInitialize', 'build']);
+      },
+    );
+
     test('runs without an initial build', () async {
       final List<String> log = <String>[];
       final _OrderedNotifier notifier = _OrderedNotifier(

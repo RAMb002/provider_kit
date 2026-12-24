@@ -52,7 +52,7 @@ abstract class FutureNotifier<T> extends AsyncNotifier<T> {
   Future<T> build();
 
   @override
-  AsyncTask<T> _createTask(bool startInitialBuild) {
+  AsyncTask<T> _createTask() {
     return _NotifierFutureTask<T>(
       onInitialize,
       build: build,
@@ -60,7 +60,6 @@ abstract class FutureNotifier<T> extends AsyncNotifier<T> {
       setState: _applyTaskState,
       onError: _reportTaskError,
       loadingMessage: loadingMessage,
-      startInitialBuild: startInitialBuild,
     );
   }
 }
@@ -75,7 +74,6 @@ final class _NotifierFutureTask<T> extends FutureTask<T> {
     required super.setState,
     super.onError,
     super.loadingMessage,
-    super.startInitialBuild,
   });
 
   final void Function() _initializeOwner;

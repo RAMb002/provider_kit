@@ -40,7 +40,5 @@ abstract class StreamCubit<T> extends AsyncCubit<T> {
   Stream<T> build();
 
   @override
-  _CubitTask<T> _createTask(bool startInitialBuild) {
-    return _StreamCubitTask<T>(this, startInitialBuild: startInitialBuild);
-  }
+  _CubitTask<T> _createTask() => _StreamCubitTask<T>(this);
 }

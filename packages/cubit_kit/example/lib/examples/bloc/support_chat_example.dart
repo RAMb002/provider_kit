@@ -33,6 +33,7 @@ class SupportChatBloc
 
   final ShopApi api;
 
+  // ignore: experimental_member_use
   late final StreamTask<List<ChatMessage>> messagesTask = streamTask(
     build: api.watchChat,
     loadEvent: const ChatOpened(),

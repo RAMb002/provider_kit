@@ -42,6 +42,18 @@ final class _Host implements AsyncTaskHost {
   @override
   bool hasPendingRebuild = false;
 
+  /// The error that rejects `startBuild`, if any.
+  Object? startError;
+
+  /// How often `startBuild` was called.
+  int starts = 0;
+
+  @override
+  void onStartBuild() {
+    starts++;
+    if (startError case final Object error) throw error;
+  }
+
   @override
   Future<void> runOperation(
     Future<void> Function() operation, {
@@ -74,7 +86,6 @@ final class _LoggingTask extends FutureTask<int> {
     required super.build,
     required super.getState,
     required super.setState,
-    super.startInitialBuild,
   });
 
   int refreshes = 0;
@@ -95,12 +106,11 @@ void main() {
     builds = ControlledBuilds<int>();
   });
 
-  FutureTask<int> createTask(_Host host, {bool startInitialBuild = false}) {
+  FutureTask<int> createTask(_Host host) {
     final FutureTask<int> task = FutureTask<int>(
       build: builds.call,
       getState: owner.getState,
       setState: owner.setState,
-      startInitialBuild: startInitialBuild,
     );
     addTearDown(task.dispose);
     attachAsyncTaskHost(task, host);
@@ -212,7 +222,6 @@ void main() {
         build: builds.call,
         getState: owner.getState,
         setState: owner.setState,
-        startInitialBuild: false,
       );
       addTearDown(task.dispose);
       attachAsyncTaskHost(task, host);
@@ -223,21 +232,81 @@ void main() {
       expect(host.requests, [false]);
     });
 
-    test('does not announce the initial build', () async {
-      final _Host host = _Host(startsWork: false);
-      createTask(host, startInitialBuild: true);
-      await pumpEventQueue();
-
-      expect(host.requests, isEmpty);
-      expect(builds.count, 1);
-    });
-
     test('announces nothing once disposed', () async {
       final _Host host = _Host(startsWork: false);
       final FutureTask<int> task = createTask(host)..dispose();
 
+      task.startBuild();
       await task.refresh();
       await task.rebuild();
+
+      expect(host.starts, 0);
+      expect(host.requests, isEmpty);
+      expect(builds.count, 0);
+    });
+  });
+
+  group('startBuild with a host', () {
+    test('asks the host once for the first build', () async {
+      final _Host host = _Host();
+      final FutureTask<int> task = createTask(host)..startBuild();
+
+      expect(host.starts, 1);
+      expect(host.requests, isEmpty);
+
+      await pumpEventQueue();
+      expect(host.requests, [false]);
+
+      builds.last.complete(1);
+      await pumpEventQueue();
+      task.startBuild();
+      await pumpEventQueue();
+
+      expect(owner.state, const AsyncData<int>(1));
+      expect(host.requests, [false]);
+      expect(builds.count, 1);
+    });
+
+    test('starts the build when the host lets it work later', () async {
+      owner = TestOwner<int>(const AsyncLoading<int>('Starting'));
+      final _Host host = _Host(startsWork: false);
+      createTask(host).startBuild();
+      await pumpEventQueue();
+
+      expect(builds.count, 0);
+
+      final Future<void> build = host.held.single();
+      builds.last.complete(1);
+      await build;
+
+      expect(owner.published, <AsyncState<int>>[const AsyncData<int>(1)]);
+    });
+
+    test('asks for nothing while a requested load has not started', () async {
+      final _Host host = _Host(startsWork: false)..hasPendingLoad = true;
+      createTask(host).startBuild();
+      await pumpEventQueue();
+
+      expect(host.requests, isEmpty);
+    });
+
+    test('asks for nothing while a rebuild is about to start', () async {
+      final _Host host = _Host();
+      createTask(host)
+        ..startBuild()
+        ..rebuild().ignore();
+      await pumpEventQueue();
+
+      expect(host.requests, [true]);
+      expect(builds.count, 1);
+    });
+
+    test('starts nothing when the host rejects it', () async {
+      final _Host host = _Host()..startError = StateError('not here');
+      final FutureTask<int> task = createTask(host);
+
+      expect(task.startBuild, throwsStateError);
+      await pumpEventQueue();
 
       expect(host.requests, isEmpty);
       expect(builds.count, 0);
@@ -493,7 +562,6 @@ void main() {
     StreamTask<int> createStreamTask(
       _Host host, {
       Stream<int> Function()? build,
-      bool startInitialBuild = false,
     }) {
       final StreamTask<int> task = StreamTask<int>(
         build:
@@ -504,7 +572,6 @@ void main() {
             },
         getState: owner.getState,
         setState: owner.setState,
-        startInitialBuild: startInitialBuild,
       );
       addTearDown(task.dispose);
       attachAsyncTaskHost(task, host);
@@ -571,12 +638,12 @@ void main() {
       expect(host.ended, [true]);
     });
 
-    test('announces the stream of the initial build', () async {
+    test('announces the stream that startBuild opens', () async {
       final _Host host = _Host();
-      createStreamTask(host, startInitialBuild: true);
+      createStreamTask(host).startBuild();
       await pumpEventQueue();
 
-      expect(host.requests, isEmpty);
+      expect(host.requests, [false]);
       expect(host.ended, [false]);
     });
 

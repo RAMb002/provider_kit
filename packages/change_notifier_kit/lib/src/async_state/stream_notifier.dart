@@ -40,7 +40,7 @@ abstract class StreamNotifier<T> extends AsyncNotifier<T> {
   Stream<T> build();
 
   @override
-  AsyncTask<T> _createTask(bool startInitialBuild) {
+  AsyncTask<T> _createTask() {
     return _NotifierStreamTask<T>(
       onInitialize,
       build: build,
@@ -48,7 +48,6 @@ abstract class StreamNotifier<T> extends AsyncNotifier<T> {
       setState: _applyTaskState,
       onError: _reportTaskError,
       loadingMessage: loadingMessage,
-      startInitialBuild: startInitialBuild,
     );
   }
 }
@@ -63,7 +62,6 @@ final class _NotifierStreamTask<T> extends StreamTask<T> {
     required super.setState,
     super.onError,
     super.loadingMessage,
-    super.startInitialBuild,
   });
 
   final void Function() _initializeOwner;

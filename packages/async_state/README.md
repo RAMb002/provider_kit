@@ -32,6 +32,7 @@
   - [StreamTask](#streamtask)
 - [Shared Task Features](#shared-task-features)
   - [Constructor options](#constructor-options)
+  - [Start the first build](#start-the-first-build)
   - [Refresh and rebuild](#refresh-and-rebuild)
   - [Wait for the data](#wait-for-the-data)
   - [Invalidate the current build](#invalidate-the-current-build)
@@ -198,18 +199,26 @@ The state can live anywhere: a class field, a widget's state, or a property of a
 `FutureTask<T>` loads a single result through a `Future`. Provide `build`, and the task publishes `AsyncLoading`, then `AsyncData` or `AsyncError`.
 
 ```dart
-final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
-  build: repository.fetchProducts,
-  getState: () => state,
-  setState: (AsyncState<List<Product>> next) => state = next,
-);
+class ProductsController {
+  ProductsController(this.repository) {
+    productsTask.startBuild();
+  }
 
-await productsTask.refresh();
+  final ProductRepository repository;
 
-productsTask.dispose();
+  AsyncState<List<Product>> state = const AsyncLoading<List<Product>>();
+
+  late final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
+    build: repository.fetchProducts,
+    getState: () => state,
+    setState: (AsyncState<List<Product>> next) => state = next,
+  );
+
+  void dispose() => productsTask.dispose();
+}
 ```
 
-The task starts its first build automatically, right after construction, so start the state at `AsyncLoading`.
+The field is `late` because its initializer uses other members of the class. Creating the task loads nothing; `startBuild()` starts the first build.
 
 ### StreamTask
 
@@ -222,9 +231,7 @@ final StreamTask<List<Message>> messagesTask = StreamTask<List<Message>>(
   setState: (AsyncState<List<Message>> next) => state = next,
 );
 
-await messagesTask.refresh();
-
-messagesTask.dispose();
+messagesTask.startBuild();
 ```
 
 Stream errors are handled like build failures, and later data recovers from an error. When the stream completes, the current state is kept.
@@ -235,9 +242,16 @@ Both `FutureTask` and `StreamTask` share the following features.
 
 ### Constructor options
 
-`build` · `getState` · `setState` · `onError` (default: `null`) · `loadingMessage` (default: `null`) · `startInitialBuild` (default: `true`).
+`build` · `getState` · `setState` · `onError` (default: `null`) · `loadingMessage` (default: `null`).
 
-Set `startInitialBuild` to `false` to start manually using `refresh()` or `rebuild()`, and start the owner at `AsyncInitial`.
+### Start the first build
+
+Call `startBuild()` where the state is created, such as in the constructor of its class or in the `initState` of a widget, to load the data right away:
+
+- The build starts once the constructor has completed, so `build` can use every field.
+- After the first build has started, `startBuild()` does nothing, even when that build failed. Use `refresh()` to load again.
+
+Without `startBuild()`, the first call to `refresh()`, `rebuild()`, or `ensureLoaded()` starts the first build. Start the state at `AsyncLoading` when you call `startBuild()` right away, and at `AsyncInitial` otherwise.
 
 ### Refresh and rebuild
 
@@ -391,7 +405,7 @@ class ProductsTask extends FutureTask<List<Product>> {
 }
 ```
 
-The first build starts after the constructor completes, so `build()` can use the task's fields. Inside an overridden `build()`, call `publish()` and `whenOutdated` directly.
+Inside an overridden `build()`, call `publish()` and `whenOutdated` directly.
 
 To show `AsyncLoading` instead of keeping data during a refresh, override `refresh()`:
 
@@ -503,7 +517,7 @@ The result is an `AsyncOperations` too, so it can be exposed like a single task.
 
 ## Testing
 
-Tasks are plain Dart objects, so they can be tested directly. Set `startInitialBuild` to `false` to control when loading starts:
+Tasks are plain Dart objects, so they can be tested directly. Await `refresh()` to wait for the load:
 
 ```dart
 test('loads products', () async {
@@ -513,7 +527,6 @@ test('loads products', () async {
     build: () async => <String>['Lamp', 'Chair'],
     getState: () => state,
     setState: (AsyncState<List<String>> next) => state = next,
-    startInitialBuild: false,
   );
   addTearDown(task.dispose);
 

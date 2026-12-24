@@ -81,24 +81,28 @@ class _ShopCubit extends SourceCubit<_ShopState> {
 
 /// Creates its tasks without touching them.
 class _LazyCubit extends SourceCubit<AsyncState<int>> {
-  _LazyCubit({this.startInitialBuild = true}) : super(const AsyncInitial());
+  _LazyCubit() : super(const AsyncInitial());
 
-  final bool startInitialBuild;
   int builds = 0;
 
   late final FutureTask<int> task = futureTask(
     build: () async => ++builds,
     getState: () => state,
     setState: emit,
-    startInitialBuild: startInitialBuild,
   );
 
   late final StreamTask<int> liveTask = streamTask(
     build: () => Stream.value(++builds),
     getState: () => state,
     setState: emit,
-    startInitialBuild: startInitialBuild,
   );
+}
+
+/// Starts a task in its constructor.
+class _EagerCubit extends _LazyCubit {
+  _EagerCubit() {
+    task.startBuild();
+  }
 }
 
 void main() {
@@ -135,26 +139,38 @@ void main() {
       expect(cubit.state.products.data, ['apple']);
     });
 
+    test('loads once when the constructor starts a late field', () async {
+      final _EagerCubit cubit = _EagerCubit();
+      addTearDown(cubit.close);
+      expect(cubit.builds, 0);
+
+      await pumpEventQueue();
+
+      expect(cubit.builds, 1);
+      expect(cubit.state, const AsyncData<int>(1));
+    });
+
     final Map<String, AsyncTask<int> Function(_LazyCubit cubit)> lateFields = {
       'FutureTask': (cubit) => cubit.task,
       'StreamTask': (cubit) => cubit.liveTask,
     };
 
     for (final MapEntry(key: String type, value: read) in lateFields.entries) {
-      test('a late $type that nothing reads loads nothing', () async {
+      test('a $type loads once with startBuild', () async {
         final _LazyCubit cubit = _LazyCubit();
         addTearDown(cubit.close);
-        await pumpEventQueue();
-        expect(cubit.builds, 0);
 
-        read(cubit);
+        read(cubit).startBuild();
         await pumpEventQueue();
+        read(cubit).startBuild();
+        await pumpEventQueue();
+
         expect(cubit.builds, 1);
         expect(cubit.state, const AsyncData<int>(1));
       });
 
-      test('a $type without startInitialBuild waits for refresh', () async {
-        final _LazyCubit cubit = _LazyCubit(startInitialBuild: false);
+      test('reading a late $type loads nothing until refresh', () async {
+        final _LazyCubit cubit = _LazyCubit();
         addTearDown(cubit.close);
 
         final AsyncTask<int> task = read(cubit);
@@ -308,7 +324,7 @@ void main() {
       // A task class of its own publishes through the Cubit's emit.
       // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
       setState: cubit.emit,
-    ).disposeWith(cubit);
+    ).disposeWith(cubit)..startBuild();
     await pumpEventQueue();
     expect(cubit.state, const AsyncData<int>(42));
 

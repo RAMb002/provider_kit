@@ -64,8 +64,9 @@ abstract class AsyncNotifier<T> extends AsyncStateNotifier<T>
                  ? AsyncLoading<T>(loadingMessage)
                  : AsyncInitial<T>()),
        ) {
-    // The task calls onInitialize right before its initial build.
-    _task = _createTask(startInitialBuild);
+    // The task calls onInitialize right before its first build.
+    _task = _createTask();
+    if (startInitialBuild) _task.startBuild();
   }
 
   /// The message of the loading state that builds show.
@@ -80,10 +81,10 @@ abstract class AsyncNotifier<T> extends AsyncStateNotifier<T>
   // The error of the last error state that the task published itself.
   Object? _taskError;
 
-  AsyncTask<T> _createTask(bool startInitialBuild);
+  AsyncTask<T> _createTask();
 
-  /// Called once in a microtask after construction, before the initial
-  /// build starts.
+  /// Called once, right before the first build starts, or in a microtask
+  /// after construction when no build has started by then.
   ///
   /// Use it for setup that needs the fully constructed notifier, such as
   /// starting subscriptions. Always call `super.onInitialize()`.

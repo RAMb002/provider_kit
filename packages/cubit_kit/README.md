@@ -8,7 +8,7 @@
 ## Features
 
 - **Async Cubits** — `FutureCubit` and `StreamCubit` load their own data and manage its loading, data, and error states.
-- **Async Blocs** — `SourceBloc` loads any part of its state inside its event handlers, so every state still belongs to an event.
+- **Async Blocs** (experimental) — `SourceBloc` loads any part of its state inside its event handlers, so every state still belongs to an event.
 - **Async Safety** — The results of outdated loads are ignored, so a slow response never overwrites newer state.
 - **Reactive Widgets** — Builders, listeners, and consumers for responding to state changes and handling side effects.
 - **Combined State** — Combine several Cubits and Blocs into a single, typed state.
@@ -586,7 +586,7 @@ Load the field with a `futureTask` or `streamTask` [resource](#automatic-resourc
 ```dart
 class TodosCubit extends SourceCubit<TodosState> {
   TodosCubit(this.repository) : super(const TodosState()) {
-    todosTask.refresh();
+    todosTask.startBuild();
   }
 
   final TodoRepository repository;
@@ -604,7 +604,7 @@ class TodosCubit extends SourceCubit<TodosState> {
 }
 ```
 
-A `late final` task is created on first use, so call `refresh()` in the constructor to start loading together with the Cubit. A task provides the same operations as a `FutureCubit`, including `refresh()`, `rebuild()`, and `ensureLoaded()`. See [Tasks](https://pub.dev/packages/async_state#tasks) in the async_state documentation for details.
+Creating a task loads nothing. Call `startBuild()` in the constructor to start loading together with the Cubit. A task provides the same operations as a `FutureCubit`, including `refresh()`, `rebuild()`, and `ensureLoaded()`. See [Tasks](https://pub.dev/packages/async_state#tasks) in the async_state documentation for details.
 
 Show the asynchronous data with `AsyncStateView`, and pass the task as its `operations` so that its empty and error widgets can reload it:
 
@@ -622,6 +622,8 @@ StateBuilder(
 See [AsyncStateView](https://pub.dev/packages/state_widgets#asyncstateview) in the state_widgets documentation for details.
 
 ## Loading data in a Bloc
+
+> **Important:** Tasks in a Bloc are experimental and can change in any release. The analyzer therefore reports every use of `futureTask()` and `streamTask()` in a Bloc. Add `// ignore: experimental_member_use` above the task to accept this. Tasks in a Cubit are not affected.
 
 A `SourceBloc` loads its data with the same tasks. Create the task with `futureTask()` or `streamTask()`, and call it in the event handlers that load the data:
 

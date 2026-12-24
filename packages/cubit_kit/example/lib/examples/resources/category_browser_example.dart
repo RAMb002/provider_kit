@@ -16,7 +16,7 @@ typedef CategoryBrowserState = ({
 class CategoryBrowserCubit extends SourceCubit<CategoryBrowserState> {
   CategoryBrowserCubit(this.api)
     : super((category: null, products: const AsyncLoading())) {
-    productsTask.refresh();
+    productsTask.startBuild();
   }
 
   final ShopApi api;

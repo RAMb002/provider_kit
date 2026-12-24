@@ -41,7 +41,7 @@ void main() {
             build: builds.call,
             getState: owner.getState,
             setState: owner.setState,
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue();
         builds.last.complete(1);
@@ -62,7 +62,7 @@ void main() {
             build: () async => page * 10,
             getState: owner.getState,
             setState: owner.setState,
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue();
 
@@ -85,7 +85,7 @@ void main() {
             categoryId: 3,
             getState: owner.getState,
             setState: owner.setState,
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue();
 
@@ -100,7 +100,7 @@ void main() {
             events: events,
             getState: owner.getState,
             setState: owner.setState,
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue();
 
@@ -117,7 +117,7 @@ void main() {
             remote: () => remote.future,
             getState: owner.getState,
             setState: owner.setState,
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue();
 
@@ -142,7 +142,7 @@ void main() {
             cacheDelay: true,
             getState: owner.getState,
             setState: owner.setState,
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue(times: 1);
 
@@ -158,7 +158,7 @@ void main() {
             build: () async => 5,
             getState: owner.getState,
             setState: owner.setState,
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue();
 
@@ -173,7 +173,7 @@ void main() {
             getState: owner.getState,
             setState: owner.setState,
             onError: (Object error, _) => reportedErrors.add(error),
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue();
 
@@ -192,11 +192,7 @@ void main() {
 
       test('fails a requested refresh', () async {
         final FutureTask<int> task = track(
-          FutureTask<int>(
-            getState: owner.getState,
-            setState: owner.setState,
-            startInitialBuild: false,
-          ),
+          FutureTask<int>(getState: owner.getState, setState: owner.setState),
         );
 
         await expectLater(task.refresh(), throwsUnimplementedError);
@@ -210,7 +206,7 @@ void main() {
             build: () async => 1,
             getState: owner.getState,
             setState: owner.setState,
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue();
 
@@ -226,7 +222,7 @@ void main() {
             build: () => Future<int>.value(1),
             getState: owner.getState,
             setState: owner.setState,
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue();
 
@@ -240,7 +236,7 @@ void main() {
             build: () async => [],
             getState: listOwner.getState,
             setState: listOwner.setState,
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue();
 
@@ -255,7 +251,7 @@ void main() {
             build: () async => null,
             getState: nullableOwner.getState,
             setState: nullableOwner.setState,
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue();
 
@@ -275,7 +271,7 @@ void main() {
               build: () => Future<int>.error(error, stackTrace),
               getState: owner.getState,
               setState: owner.setState,
-            ),
+            )..startBuild(),
           );
           await pumpEventQueue();
 
@@ -294,7 +290,7 @@ void main() {
             getState: owner.getState,
             setState: owner.setState,
             onError: (Object error, _) => reportedErrors.add(error),
-          ),
+          )..startBuild(),
         );
         await pumpEventQueue();
 
@@ -308,7 +304,6 @@ void main() {
             build: () => throw const TestError('sync'),
             getState: owner.getState,
             setState: owner.setState,
-            startInitialBuild: false,
           ),
         );
 

@@ -87,6 +87,9 @@ abstract class SourceBloc<Event, State> extends Bloc<Event, State>
   /// when this closes.
   ///
   /// {@template cubit_kit.source_bloc.task}
+  /// **Experimental:** tasks in a Bloc can change in any release. Those in a
+  /// Cubit are not affected.
+  ///
   /// Call the task in event handlers. Its states are emitted in the handler
   /// that loads it, and the handler stays open until the load is done:
   ///
@@ -100,16 +103,17 @@ abstract class SourceBloc<Event, State> extends Bloc<Event, State>
   /// - [select] and [update] read and replace the part of the state that the
   ///   task loads. Leave both out when the whole state is the [AsyncState].
   /// - [loadingMessage] is the message of the loading states it emits.
-  /// - [startInitialBuild] adds [loadEvent] right after the task is created.
-  ///   A `late final` field creates its task on first use, so add the event
-  ///   where the Bloc is created instead:
-  ///   `TodosBloc()..add(const TodosRequested())`.
+  /// - To load with the Bloc, add the event where the Bloc is created:
+  ///   `TodosBloc()..add(const TodosRequested())`. Calling the task's
+  ///   `startBuild()` in the constructor adds [loadEvent] too. In a handler
+  ///   it throws, because it loads only once; call `refresh()` there.
   /// - Every failed load is passed to [addError], and then to [onError].
   ///
   /// Throws an [ArgumentError] when only one of [select] and [update] is
   /// passed, or when both are left out although the state isn't the
   /// [AsyncState].
   /// {@endtemplate}
+  @experimental
   @protected
   FutureTask<T> futureTask<T>({
     required Future<T> Function() build,
@@ -118,7 +122,6 @@ abstract class SourceBloc<Event, State> extends Bloc<Event, State>
     State Function(State state, AsyncState<T> next)? update,
     void Function(Object error, StackTrace stackTrace)? onError,
     String? loadingMessage,
-    bool startInitialBuild = false,
   }) {
     final StatePart<State, T> part = StatePart(select: select, update: update);
     final EventTaskLink<State> link = _createLink(loadEvent);
@@ -128,9 +131,8 @@ abstract class SourceBloc<Event, State> extends Bloc<Event, State>
       setState: (next) => link.emit(() => part.write(state, next)),
       onError: _reportErrors(link, onError),
       loadingMessage: loadingMessage,
-      startInitialBuild: false,
     );
-    _connect(link, task, startInitialBuild: startInitialBuild);
+    _connect(link, task);
 
     return task;
   }
@@ -143,6 +145,7 @@ abstract class SourceBloc<Event, State> extends Bloc<Event, State>
   /// so don't use a `sequential` or `droppable` transformer for its event.
   ///
   /// {@macro cubit_kit.source_bloc.task}
+  @experimental
   @protected
   StreamTask<T> streamTask<T>({
     required Stream<T> Function() build,
@@ -151,7 +154,6 @@ abstract class SourceBloc<Event, State> extends Bloc<Event, State>
     State Function(State state, AsyncState<T> next)? update,
     void Function(Object error, StackTrace stackTrace)? onError,
     String? loadingMessage,
-    bool startInitialBuild = false,
   }) {
     final StatePart<State, T> part = StatePart(select: select, update: update);
     final EventTaskLink<State> link = _createLink(loadEvent);
@@ -161,9 +163,8 @@ abstract class SourceBloc<Event, State> extends Bloc<Event, State>
       setState: (next) => link.emit(() => part.write(state, next)),
       onError: _reportErrors(link, onError),
       loadingMessage: loadingMessage,
-      startInitialBuild: false,
     );
-    _connect(link, task, startInitialBuild: startInitialBuild);
+    _connect(link, task);
 
     return task;
   }
@@ -188,19 +189,9 @@ abstract class SourceBloc<Event, State> extends Bloc<Event, State>
     };
   }
 
-  void _connect(
-    EventTaskLink<State> link,
-    AsyncTask<Object?> task, {
-    required bool startInitialBuild,
-  }) {
+  void _connect(EventTaskLink<State> link, AsyncTask<Object?> task) {
     link.connect(task);
     _tasks.add(link);
-
-    if (startInitialBuild) {
-      scheduleMicrotask(() {
-        if (!task.isDisposed) link.addLoadEvent();
-      });
-    }
   }
 
   /// Creates a [Mutation] that is disposed when this closes.

@@ -149,6 +149,23 @@ void main() {
       expect(log, ['constructor body', 'onInitialize', 'build']);
     });
 
+    test(
+      'runs before the build of a refresh right after construction',
+      () async {
+        final List<String> log = [];
+        final _OrderedCubit cubit = _OrderedCubit(
+          log,
+          startInitialBuild: false,
+        );
+        addTearDown(cubit.close);
+
+        await cubit.refresh();
+        await pumpEventQueue();
+
+        expect(log, ['constructor body', 'onInitialize', 'build']);
+      },
+    );
+
     test('runs without an initial build', () async {
       final List<String> log = [];
       final _OrderedCubit cubit = _OrderedCubit(log, startInitialBuild: false);

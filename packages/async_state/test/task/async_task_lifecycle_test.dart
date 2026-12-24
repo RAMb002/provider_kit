@@ -54,6 +54,35 @@ final class _DisposingTask extends FutureTask<int> {
   }
 }
 
+/// Restores a cached value, as a cache mixin would.
+final class _RestoringTask extends FutureTask<int> {
+  _RestoringTask({
+    required super.build,
+    required super.getState,
+    required super.setState,
+  });
+
+  @override
+  void onInitialize() {
+    super.onInitialize();
+    publish(const AsyncData<int>(100));
+  }
+}
+
+final class _RefreshingTask extends FutureTask<int> {
+  _RefreshingTask({
+    required super.build,
+    required super.getState,
+    required super.setState,
+  });
+
+  @override
+  void onInitialize() {
+    super.onInitialize();
+    refresh();
+  }
+}
+
 void main() {
   late TestOwner<int> owner;
 
@@ -65,7 +94,6 @@ void main() {
         build: () async => 1,
         getState: owner.getState,
         setState: owner.setState,
-        startInitialBuild: false,
       );
 
       expect(task.state, const AsyncLoading<int>());
@@ -87,7 +115,7 @@ void main() {
           },
           getState: owner.getState,
           setState: owner.setState,
-        );
+        )..startBuild();
 
         expect(task.calls, isEmpty);
 
@@ -110,7 +138,6 @@ void main() {
         build: () async => ++buildCount,
         getState: owner.getState,
         setState: owner.setState,
-        startInitialBuild: false,
       );
 
       await Future<void>.delayed(Duration.zero);
@@ -122,11 +149,14 @@ void main() {
 
     test('a task disposed before its microtask skips onInitialize', () async {
       int buildCount = 0;
-      final _RecordingFutureTask<int> task = _RecordingFutureTask<int>(
-        build: () async => ++buildCount,
-        getState: owner.getState,
-        setState: owner.setState,
-      )..dispose();
+      final _RecordingFutureTask<int> task =
+          _RecordingFutureTask<int>(
+              build: () async => ++buildCount,
+              getState: owner.getState,
+              setState: owner.setState,
+            )
+            ..startBuild()
+            ..dispose();
 
       await Future<void>.delayed(Duration.zero);
 
@@ -145,7 +175,7 @@ void main() {
             build: () async => 1,
             getState: owner.getState,
             setState: owner.setState,
-          );
+          )..startBuild();
           await Future<void>.delayed(Duration.zero);
         }, (error, stackTrace) => uncaught.add(error));
 
@@ -161,12 +191,129 @@ void main() {
         build: () async => ++buildCount,
         getState: owner.getState,
         setState: owner.setState,
-      );
+      )..startBuild();
 
       await Future<void>.delayed(Duration.zero);
 
       expect(task.isDisposed, isTrue);
       expect(buildCount, 0);
+    });
+
+    final Map<String, void Function(AsyncTask<int> task)> loads = {
+      'startBuild': (task) => task.startBuild(),
+      'refresh': (task) => task.refresh().ignore(),
+      'rebuild': (task) => task.rebuild().ignore(),
+      'ensureLoaded': (task) => task.ensureLoaded().ignore(),
+    };
+
+    for (final MapEntry(key: String name, value: load) in loads.entries) {
+      test('onInitialize runs once, before the build of a $name right after '
+          'construction', () async {
+        late final _RecordingFutureTask<int> task;
+        task = _RecordingFutureTask<int>(
+          build: () async {
+            task.calls.add('build');
+            return 1;
+          },
+          getState: owner.getState,
+          setState: owner.setState,
+        );
+
+        load(task);
+        await pumpEventQueue();
+
+        expect(task.calls, ['initialize: AsyncLoading<int>', 'build']);
+        expect(owner.state, const AsyncData<int>(1));
+        task.dispose();
+      });
+    }
+
+    test('onInitialize runs before a stream is opened right after '
+        'construction', () async {
+      late final _RecordingStreamTask<int> task;
+      task = _RecordingStreamTask<int>(
+        build: () {
+          task.calls.add('build');
+          return Stream<int>.value(1);
+        },
+        getState: owner.getState,
+        setState: owner.setState,
+      );
+
+      task.refresh().ignore();
+      await pumpEventQueue();
+
+      expect(task.calls, ['initialize: AsyncLoading<int>', 'build']);
+      task.dispose();
+    });
+
+    test('data restored in onInitialize stays while a refresh right after '
+        'construction loads', () async {
+      final _RestoringTask task = _RestoringTask(
+        build: () async => 1,
+        getState: owner.getState,
+        setState: owner.setState,
+      );
+
+      await task.refresh();
+
+      expect(owner.published, [
+        const AsyncData<int>(100),
+        const AsyncData<int>(1),
+      ]);
+      task.dispose();
+    });
+
+    test(
+      'a refresh in onInitialize joins the build that is starting',
+      () async {
+        int buildCount = 0;
+        final _RefreshingTask task = _RefreshingTask(
+          build: () async => ++buildCount,
+          getState: owner.getState,
+          setState: owner.setState,
+        );
+
+        await task.refresh();
+        await pumpEventQueue();
+
+        expect(buildCount, 1);
+        task.dispose();
+      },
+    );
+
+    test('an error in onInitialize does not fail a refresh right after '
+        'construction', () async {
+      final List<Object> uncaught = [];
+
+      await runZonedGuarded(() async {
+        final _ThrowingTask task = _ThrowingTask(
+          build: () async => 1,
+          getState: owner.getState,
+          setState: owner.setState,
+        );
+        await task.refresh();
+        await pumpEventQueue();
+        task.dispose();
+      }, (error, stackTrace) => uncaught.add(error));
+
+      expect(uncaught, [isA<StateError>()]);
+      expect(owner.state, const AsyncData<int>(1));
+    });
+
+    test('a task disposed in onInitialize starts no build for a refresh right '
+        'after construction', () async {
+      int buildCount = 0;
+      final _DisposingTask task = _DisposingTask(
+        build: () async => ++buildCount,
+        getState: owner.getState,
+        setState: owner.setState,
+      );
+
+      await task.refresh();
+
+      expect(buildCount, 0);
+      expect(owner.published, isEmpty);
     });
 
     test('a mixin on AsyncTask also works on StreamTask', () async {
@@ -175,7 +322,7 @@ void main() {
         build: () => controller.stream,
         getState: owner.getState,
         setState: owner.setState,
-      );
+      )..startBuild();
 
       await Future<void>.delayed(Duration.zero);
       controller.add(3);

@@ -27,6 +27,8 @@ final class AsyncBuildManager {
   /// rebuilds and refreshes can follow its replacement when necessary.
   _AsyncBuildOperation? _latestOperation;
 
+  bool _hasStarted = false;
+
   bool _disposed = false;
 
   void Function()? _onInvalidateOperations;
@@ -47,6 +49,9 @@ final class AsyncBuildManager {
 
   /// Completes when the generation of [token] becomes outdated.
   Future<void> whenOutdated(int token) => _generationGuard.whenOutdated(token);
+
+  /// Whether any operation has started, even if it has finished since.
+  bool get hasStarted => _hasStarted;
 
   /// Whether a requested rebuild hasn't started yet.
   bool get hasPendingRebuild => _pendingRebuild != null;
@@ -321,6 +326,7 @@ final class AsyncBuildManager {
       return;
     }
 
+    _hasStarted = true;
     _activeOperation = operation;
     _runningOperations.add(operation);
 

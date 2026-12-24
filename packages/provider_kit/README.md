@@ -476,7 +476,7 @@ The following resources are available:
 - `futureTask()` and `streamTask()` — create a task that loads an `AsyncState` that is part of a larger state.
 - `debounce()` and `throttle()` — create a `Debounce` or a `Throttle` from [rate_kit](https://pub.dev/packages/rate_kit).
 
-A task starts loading as soon as it is created, so create it in the constructor rather than with `late final`, as shown in [Single state object](#single-state-object).
+A task loads nothing until it is started, for example with `startBuild()` in the constructor, as shown in [Single state object](#single-state-object).
 
 `ResourceNotifier` is a convenience base class that combines `ChangeNotifier` with `NotifierResourcesMixin`. For the `State` of a `StatefulWidget`, use `StateResourcesMixin`:
 
@@ -577,24 +577,24 @@ class ProductsNotifier extends StateNotifier<ProductsState>
     with NotifierResourcesMixin {
   ProductsNotifier(this.repository)
     : super((filters: (query: '', category: null), products: AsyncLoading())) {
-    _products = futureTask(
-      build: repository.fetchProducts,
-      getState: () => state.products,
-      setState: (products) =>
-          state = (filters: state.filters, products: products),
-    );
+    _products.startBuild();
   }
 
   final ProductRepository repository;
 
-  late final FutureTask<List<Product>> _products;
+  late final FutureTask<List<Product>> _products = futureTask(
+    build: repository.fetchProducts,
+    getState: () => state.products,
+    setState: (products) =>
+        state = (filters: state.filters, products: products),
+  );
 
   /// Lets views reload the products, without publishing or disposing.
   AsyncOperations get productsTask => _products;
 }
 ```
 
-Create the task in the constructor, or in `initState` when using `StateResourcesMixin`. A task starts loading as soon as it is created, while a `late final` initializer would delay it until first use. See [Tasks](https://pub.dev/packages/async_state#tasks) in the async_state documentation for details.
+Creating a task loads nothing. Call `startBuild()` in the constructor, or in `initState` when using `StateResourcesMixin`, to load the data right away. See [Tasks](https://pub.dev/packages/async_state#tasks) in the async_state documentation for details.
 
 Show the asynchronous data with `AsyncStateView`, and pass the task as its `operations` so that its empty and error widgets can reload it:
 

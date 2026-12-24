@@ -68,9 +68,9 @@ part 'stream_task.dart';
 /// waiting callers and, for [StreamTask], the active subscription. Tasks are
 /// not observable; listeners subscribe to the owner.
 ///
-/// The owner is responsible for its initial state. When the task starts its
-/// first build automatically, start the owner at [AsyncLoading]; otherwise
-/// start it at [AsyncInitial].
+/// The owner is responsible for its initial state. When the owner calls
+/// [startBuild] right away, start it at [AsyncLoading]; otherwise start it at
+/// [AsyncInitial].
 ///
 /// The owner can also publish states itself. The next task operation reads
 /// the latest state through `getState`. Within `build`, publish through
@@ -89,38 +89,39 @@ part 'stream_task.dart';
 ///   "Reporting errors" below.
 /// - `loadingMessage`: Optional message for loading states published by this
 ///   task.
-/// - `startInitialBuild`: Whether to start the initial build automatically.
-///   Defaults to `true`. Set to `false` to control when the first build
-///   starts manually.
 ///
-/// When `startInitialBuild` is `false`, call [refresh] or [rebuild] to start
-/// the initial build manually.
+/// Creating a task loads nothing. Call [startBuild] to start its first build.
 /// {@endtemplate}
 ///
 /// {@template async_state.async_task.lifecycle}
 /// ### Lifecycle
 ///
-/// The initial build is scheduled in a microtask when the task is
-/// constructed. This ensures that subclass construction, and the owner's own
-/// construction, have completed before `build` runs.
-///
-/// Create the task where the state lives, for example in a constructor or in
-/// a widget's `initState`, so it starts reliably:
+/// Create the task where the state lives, and call [startBuild] in the
+/// constructor, or in a widget's `initState`, to load the data right away:
 ///
 /// ```dart
-/// final FutureTask<List<Product>> productsTask = FutureTask<List<Product>>(
-///   build: repository.fetchProducts,
-///   getState: () => state,
-///   setState: (AsyncState<List<Product>> next) => state = next,
-/// );
+/// class ProductsController {
+///   ProductsController(this.repository) {
+///     productsTask.startBuild();
+///   }
 ///
-/// await productsTask.refresh();
+///   final ProductRepository repository;
 ///
-/// productsTask.dispose();
+///   AsyncState<List<Product>> state = const AsyncLoading<List<Product>>();
+///
+///   late final FutureTask<List<Product>> productsTask =
+///       FutureTask<List<Product>>(
+///         build: repository.fetchProducts,
+///         getState: () => state,
+///         setState: (AsyncState<List<Product>> next) => state = next,
+///       );
+///
+///   void dispose() => productsTask.dispose();
+/// }
 /// ```
 ///
-/// A task assigned to a `late final` field with an initializer is created
-/// only when the field is first read.
+/// Without [startBuild], the task loads nothing until the first call to
+/// [refresh], [rebuild], or [ensureLoaded].
 ///
 /// Call [dispose] when the owner is disposed.
 ///
@@ -158,8 +159,8 @@ part 'stream_task.dart';
 /// results and lifecycle:
 ///
 /// - Before a build, the task publishes [AsyncLoading] unless existing data
-///   can be preserved. The initial build and [refresh] preserve existing
-///   [AsyncData]; the initial build also preserves an [AsyncLoading] that the
+///   can be preserved. [startBuild] and [refresh] preserve existing
+///   [AsyncData]; [startBuild] also preserves an [AsyncLoading] that the
 ///   owner already set. A [rebuild] always publishes [AsyncLoading], because
 ///   existing data may no longer match the updated inputs.
 /// - Successful results are represented as [AsyncData]. Empty collections are
@@ -267,22 +268,44 @@ abstract interface class AsyncTask<T> implements AsyncOperations, Disposable {
   /// The task isn't observable: to follow the state, listen to the owner.
   AsyncState<T> get state;
 
-  /// Called once, in a microtask after construction, right before the
-  /// initial build starts.
+  /// Called once, right before the first build starts, or in a microtask
+  /// after construction when no build has started by then.
   ///
   /// Override it in a subclass or a mixin for setup that needs the finished
   /// task, such as registering it with a service, and undo that setup in
   /// [dispose]. Always call `super.onInitialize()`.
   ///
-  /// It runs even when `startInitialBuild` is `false`. It doesn't run when
-  /// the task is disposed first, so [dispose] must also work when it never
-  /// ran.
+  /// It runs even when nothing starts a build. It doesn't run when the task
+  /// is disposed first, so [dispose] must also work when it never ran.
   ///
-  /// An error it throws isn't caught: it's reported as an uncaught error,
-  /// and the initial build still starts.
+  /// An error it throws is reported as an uncaught error, and the build still
+  /// starts.
   @protected
   @mustCallSuper
   void onInitialize();
+
+  /// Starts the first build, unless a build has already started.
+  ///
+  /// Call it where the state is created, to load the data right away:
+  ///
+  /// ```dart
+  /// ProductsController(this.repository) {
+  ///   productsTask.startBuild();
+  /// }
+  /// ```
+  ///
+  /// - The build starts in a microtask, once the constructor that calls this
+  ///   has completed.
+  /// - It keeps an [AsyncData] or [AsyncLoading] that the owner started with.
+  /// - After the first build has started, this does nothing, even when that
+  ///   build failed or something else started it. Use [refresh] to load again.
+  /// - [invalidate] cancels a build that hasn't started yet.
+  ///
+  /// A failure becomes a state and is passed to `onError`. To wait for the
+  /// data, use [ensureLoaded].
+  ///
+  /// Calling this method after [dispose] has no effect.
+  void startBuild();
 
   /// Refreshes data using the current inputs.
   ///

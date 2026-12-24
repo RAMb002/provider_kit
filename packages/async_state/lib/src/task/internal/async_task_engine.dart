@@ -18,11 +18,10 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
     required this._setState,
     this._onError,
     this._loadingMessage,
-    bool startInitialBuild = true,
   }) {
     _buildManager.bindOperationInvalidator(_tokenGuard.invalidate);
 
-    scheduleMicrotask(() => _initialize(startInitialBuild));
+    scheduleMicrotask(_initialize);
   }
 
   final AsyncState<T> Function() _getState;
@@ -41,8 +40,11 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   /// belongs only to its own task.
   static final Object _buildZoneKey = Object();
 
-  /// Whether [_initialize] has finished.
+  /// Whether [onInitialize] has been called.
   bool _isInitialized = false;
+
+  /// Whether [startBuild] was called and hasn't started the build yet.
+  bool _isStartPending = false;
 
   bool _isDisposed = false;
 
@@ -61,12 +63,24 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   void onInitialize() {}
 
   @override
+  @nonVirtual
+  void startBuild() {
+    if (_isDisposed) return;
+
+    _host?.onStartBuild();
+    if (_isStartPending) return;
+
+    _isStartPending = true;
+    scheduleMicrotask(_startFirstBuild);
+  }
+
+  @override
   @mustCallSuper
   Future<void> refresh() {
     if (_isDisposed) return Future<void>.value();
 
     final Future<void> operation = _runOperation(
-      () => _buildManager.refresh(_execute),
+      () => _buildManager.refresh(_initializeAndExecute),
       isRebuild: false,
     );
 
@@ -80,7 +94,7 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   @nonVirtual
   Future<void> rebuild() {
     final Future<void> operation = _runOperation(
-      () => _buildManager.rebuild(_execute),
+      () => _buildManager.rebuild(_initializeAndExecute),
       isRebuild: true,
     );
 
@@ -106,6 +120,7 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   void invalidate() {
     if (_isDisposed) return;
 
+    _isStartPending = false;
     _buildManager.invalidate();
     _releaseBuildResources();
   }
@@ -154,23 +169,39 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
     _releaseBuildResources();
   }
 
-  /// Calls [onInitialize], then starts the initial build when
-  /// [startInitialBuild] is `true`, unless the task was disposed first.
+  /// Calls [onInitialize] once, unless the task was disposed first.
   ///
-  /// The initial build starts even when [onInitialize] throws, and the error
-  /// is left uncaught.
-  void _initialize(bool startInitialBuild) {
-    if (_isDisposed) return;
+  /// An error it throws is reported as uncaught, so it never stops a build.
+  void _initialize() {
+    if (_isInitialized || _isDisposed) return;
 
+    _isInitialized = true;
     try {
       onInitialize();
-    } finally {
-      if (startInitialBuild && !_isDisposed) {
-        _buildManager.startInitial(_execute).ignore();
-      }
-
-      _isInitialized = true;
+    } catch (error, stackTrace) {
+      Zone.current.handleUncaughtError(error, stackTrace);
     }
+  }
+
+  /// Runs a build, after [onInitialize] when it's the first one.
+  Future<void> _initializeAndExecute(int token, AsyncBuildReason reason) {
+    _initialize();
+
+    return _execute(token, reason);
+  }
+
+  /// Implements [startBuild], once the code that called it has finished.
+  void _startFirstBuild() {
+    if (!_isStartPending) return;
+    _isStartPending = false;
+
+    if (_buildManager.hasStarted || _buildManager.hasPendingRebuild) return;
+    if (_host?.hasPendingLoad ?? false) return;
+
+    _runOperation(
+      () => _buildManager.startInitial(_initializeAndExecute),
+      isRebuild: false,
+    ).ignore();
   }
 
   /// Starts [operation], unless a host decides when it may start.
@@ -186,9 +217,9 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
 
   /// Implements [ensureLoaded].
   Future<T> _waitForData() async {
-    // A task that was just created first starts its own initial build, in a
-    // microtask that is already scheduled.
-    if (!_isInitialized) await null;
+    // First run what is already scheduled in a microtask: onInitialize, which
+    // can restore data, and the first build, which this then joins.
+    if (!_isInitialized || _isStartPending) await null;
 
     bool hasWaited = false;
 

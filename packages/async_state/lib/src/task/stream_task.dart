@@ -143,7 +143,6 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
     required super.setState,
     super.onError,
     super.loadingMessage,
-    super.startInitialBuild,
   });
 
   /// The `build` callback passed to the constructor, if any.
@@ -159,8 +158,7 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
   /// States published through [publish] from within this method, including
   /// from an `async*` body, are protected against outdated builds.
   ///
-  /// The task calls this method; don't call it directly. It first runs in a
-  /// microtask after construction, so subclass fields are always initialized.
+  /// The task calls this method; don't call it directly.
   ///
   /// Throws an [UnimplementedError] when no callback was passed and the
   /// method is not overridden. The failure is handled like any other setup

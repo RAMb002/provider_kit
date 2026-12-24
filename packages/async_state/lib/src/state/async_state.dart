@@ -369,8 +369,7 @@ sealed class AsyncState<T> {
 /// {@template async_state.async_initial}
 /// Represents the initial state, before any work has been requested.
 ///
-/// Owners that start their task later, with `startInitialBuild: false`,
-/// typically begin in this state.
+/// Owners that don't load their data right away typically begin in this state.
 /// {@endtemplate}
 final class AsyncInitial<T> extends AsyncState<T> {
   /// {@macro async_state.async_initial}

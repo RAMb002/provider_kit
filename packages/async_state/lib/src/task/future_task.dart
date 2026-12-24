@@ -227,7 +227,7 @@ part of 'async_task.dart';
 /// }
 /// ```
 ///
-/// The initial build always starts after the subclass constructor has
+/// [startBuild] starts the first build after the subclass constructor has
 /// completed, so [build] can use the subclass's fields.
 /// {@endtemplate}
 ///
@@ -249,7 +249,6 @@ class FutureTask<T> extends _AsyncTaskEngine<T> {
     required super.setState,
     super.onError,
     super.loadingMessage,
-    super.startInitialBuild,
   });
 
   /// The `build` callback passed to the constructor, if any.
@@ -262,8 +261,7 @@ class FutureTask<T> extends _AsyncTaskEngine<T> {
   /// it, [publish] intermediate states, such as cached data; the task
   /// publishes the returned result automatically.
   ///
-  /// The task calls this method; don't call it directly. It first runs in a
-  /// microtask after construction, so subclass fields are always initialized.
+  /// The task calls this method; don't call it directly.
   ///
   /// Throws an [UnimplementedError] when no callback was passed and the
   /// method is not overridden. The failure is handled like any other build

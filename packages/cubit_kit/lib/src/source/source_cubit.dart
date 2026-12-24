@@ -102,7 +102,7 @@ abstract class SourceCubit<State> extends Cubit<State>
   /// ```dart
   /// class ShopCubit extends SourceCubit<ShopState> {
   ///   ShopCubit(this.repository) : super(const ShopState()) {
-  ///     productsTask.refresh();
+  ///     productsTask.startBuild();
   ///   }
   ///
   ///   final ProductRepository repository;
@@ -122,9 +122,9 @@ abstract class SourceCubit<State> extends Cubit<State>
   ///
   /// {@template cubit_kit.source_cubit.task}
   /// - [loadingMessage] is the message of the loading states it sets.
-  /// - [startInitialBuild] loads right after the task is created. A
-  ///   `late final` field creates its task on first use, so call `refresh()`
-  ///   in the constructor, as above, to load with the Cubit.
+  /// - Call `startBuild()` in the constructor, as above, to load with the
+  ///   Cubit. Without it, the task loads on the first call to `refresh()`,
+  ///   `rebuild()`, or `ensureLoaded()`.
   /// - Every failed load is passed to [addError], and then to [onError].
   /// {@endtemplate}
   @protected
@@ -134,7 +134,6 @@ abstract class SourceCubit<State> extends Cubit<State>
     required void Function(AsyncState<T> next) setState,
     void Function(Object error, StackTrace stackTrace)? onError,
     String? loadingMessage,
-    bool startInitialBuild = true,
   }) {
     return FutureTask<T>(
       build: build,
@@ -142,7 +141,6 @@ abstract class SourceCubit<State> extends Cubit<State>
       setState: setState,
       onError: reportTaskErrors(addError, onError),
       loadingMessage: loadingMessage,
-      startInitialBuild: startInitialBuild,
     ).disposeWith(this);
   }
 
@@ -159,7 +157,6 @@ abstract class SourceCubit<State> extends Cubit<State>
     required void Function(AsyncState<T> next) setState,
     void Function(Object error, StackTrace stackTrace)? onError,
     String? loadingMessage,
-    bool startInitialBuild = true,
   }) {
     return StreamTask<T>(
       build: build,
@@ -167,7 +164,6 @@ abstract class SourceCubit<State> extends Cubit<State>
       setState: setState,
       onError: reportTaskErrors(addError, onError),
       loadingMessage: loadingMessage,
-      startInitialBuild: startInitialBuild,
     ).disposeWith(this);
   }
 

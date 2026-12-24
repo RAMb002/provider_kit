@@ -6,6 +6,7 @@
 - Add `RetryCallback`, the type of `AsyncError.onRetry`.
 - Add `AsyncState.mapData` to derive a state by transforming its data.
 - Add `FutureTask` and `StreamTask`, and their common `AsyncTask` interface.
+- Add `AsyncTask.startBuild` to start a task's first build.
 - Add `AsyncTask.whenOutdated` to cancel work in `build`, such as a network
   request, once the build becomes outdated.
 - Add `AsyncTask.token` and `AsyncTaskToken` to detect outdated work outside

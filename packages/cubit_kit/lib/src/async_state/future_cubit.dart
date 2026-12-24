@@ -52,7 +52,5 @@ abstract class FutureCubit<T> extends AsyncCubit<T> {
   Future<T> build();
 
   @override
-  _CubitTask<T> _createTask(bool startInitialBuild) {
-    return _FutureCubitTask<T>(this, startInitialBuild: startInitialBuild);
-  }
+  _CubitTask<T> _createTask() => _FutureCubitTask<T>(this);
 }
