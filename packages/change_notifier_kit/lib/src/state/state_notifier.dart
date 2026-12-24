@@ -59,7 +59,8 @@ abstract class StateNotifier<State> extends NotifierBase<State>
       _state = newState;
       notifyListeners();
     } catch (error, stackTrace) {
-      dispatchError(error, stackTrace);
+      // A listener may have disposed this notifier, which causes the error.
+      if (mounted) dispatchError(error, stackTrace);
       rethrow;
     }
   }
