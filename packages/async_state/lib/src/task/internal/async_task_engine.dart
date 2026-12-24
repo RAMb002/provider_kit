@@ -21,35 +21,41 @@ void abandonAsyncTaskBuild(AsyncTask<Object?> task) {
 
 /// The engine shared by [FutureTask] and [StreamTask].
 ///
-/// It coordinates builds through an [AsyncBuildManager], applies the state
-/// rules and error policy, and protects publications against outdated builds.
+/// It implements [AsyncTask] by connecting its parts:
+///
+/// - [AsyncBuildManager] decides which build runs.
+/// - [AsyncStatePublisher] shows loading, data, and errors to the owner.
+/// - [AsyncBuildZone] knows which build the running code belongs to.
+/// - [AsyncTaskHost], if attached, decides when a build may start.
 sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   _AsyncTaskEngine({
-    required this._getState,
-    required this._setState,
-    this._onError,
-    this._loadingMessage,
+    required AsyncState<T> Function() getState,
+    required void Function(AsyncState<T> next) setState,
+    void Function(Object error, StackTrace stackTrace)? onError,
+    String? loadingMessage,
   }) {
+    _publisher = AsyncStatePublisher<T>(
+      builds: _buildManager,
+      zone: _zone,
+      getState: getState,
+      setState: setState,
+      onError: onError,
+      onRetry: _retry,
+      loadingMessage: loadingMessage,
+    );
     _buildManager.bindOperationInvalidator(_tokenGuard.invalidate);
 
     scheduleMicrotask(_initialize);
   }
 
-  final AsyncState<T> Function() _getState;
-  final void Function(AsyncState<T> next) _setState;
-  final void Function(Object error, StackTrace stackTrace)? _onError;
-  final String? _loadingMessage;
-
   final AsyncBuildManager _buildManager = AsyncBuildManager();
+
+  final AsyncBuildZone _zone = AsyncBuildZone();
+
+  late final AsyncStatePublisher<T> _publisher;
 
   /// Tracks the validity of tokens captured through [token].
   final GenerationGuard _tokenGuard = GenerationGuard();
-
-  /// The Zone key carrying the [_ZoneBuild] that the current code belongs to.
-  ///
-  /// Every task shares it, so a build started inside another task's build
-  /// belongs only to its own task.
-  static final Object _buildZoneKey = Object();
 
   /// Whether [onInitialize] has been called.
   bool _isInitialized = false;
@@ -61,16 +67,16 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   /// notices it.
   int _stopCount = 0;
 
-  bool _isDisposed = false;
-
   /// Decides when requested work may start, if attached.
   AsyncTaskHost? _host;
 
   @override
   bool get isDisposed => _isDisposed;
 
+  bool get _isDisposed => _buildManager.isDisposed;
+
   @override
-  AsyncState<T> get state => _getState();
+  AsyncState<T> get state => _publisher.state;
 
   @override
   @protected
@@ -92,42 +98,19 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   @override
   @mustCallSuper
   Future<void> refresh() {
-    if (_isDisposed) return Future<void>.value();
-
-    final Future<void> operation = _runOperation(
-      () => _buildManager.refresh(_initializeAndExecute),
-      isRebuild: false,
-    );
-
-    // Also support callers that intentionally do not await refresh.
-    operation.ignore();
-
-    return operation;
+    return _runOperation(_buildManager.refresh, isRebuild: false);
   }
 
   @override
   @nonVirtual
   Future<void> rebuild() {
-    final Future<void> operation = _runOperation(
-      () => _buildManager.rebuild(_initializeAndExecute),
-      isRebuild: true,
-    );
-
-    // Callers may await the original future to observe its error.
-    operation.ignore();
-
-    return operation;
+    return _runOperation(_buildManager.rebuild, isRebuild: true);
   }
 
   @override
   @nonVirtual
   Future<T> ensureLoaded() {
-    final Future<T> data = _waitForData();
-
-    // Callers may await the original future to observe its error.
-    data.ignore();
-
-    return data;
+    return _waitForData()..ignore();
   }
 
   @override
@@ -143,13 +126,8 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
 
     _buildManager.invalidate();
 
-    // Goes through an overridden refresh.
-    final Future<void> operation = refresh();
-
-    // An override can return a future of its own.
-    operation.ignore();
-
-    return operation;
+    // Goes through an overridden refresh, which can return its own future.
+    return refresh()..ignore();
   }
 
   @override
@@ -165,25 +143,21 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
 
   @override
   @nonVirtual
-  void publish(AsyncState<T> next) {
-    if (_isDisposed || _isInOutdatedBuild()) return;
-
-    _callOwner(() => _setState(next));
-  }
+  void publish(AsyncState<T> next) => _publisher.publish(next);
 
   @override
   @nonVirtual
   Future<void> get whenOutdated {
-    final int? generation = _zoneGeneration;
+    final int? token = _zone.currentToken;
 
-    if (generation == null) {
+    if (token == null) {
       throw StateError(
         'whenOutdated is only available inside build. '
         'Use token() for work outside build.',
       );
     }
 
-    return _buildManager.whenOutdated(generation);
+    return _buildManager.whenOutdated(token);
   }
 
   @override
@@ -198,7 +172,6 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   void dispose() {
     if (_isDisposed) return;
 
-    _isDisposed = true;
     _buildManager.dispose();
 
     // Outdate every token captured before disposal.
@@ -242,21 +215,28 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
 
     if (_isStarted) return;
 
-    _runOperation(
-      () => _buildManager.startInitial(_initializeAndExecute),
-      isRebuild: false,
-    ).ignore();
+    _runOperation(_buildManager.startInitial, isRebuild: false);
   }
 
-  /// Starts [operation], unless a host decides when it may start.
+  /// Calls [start], a method of [_buildManager], unless a host decides when
+  /// the work may start.
+  ///
+  /// Callers can ignore the returned future: its error is then not reported
+  /// as uncaught.
   Future<void> _runOperation(
-    Future<void> Function() operation, {
+    Future<void> Function(AsyncBuildExecutor execute) start, {
     required bool isRebuild,
   }) {
-    final AsyncTaskHost? host = _isDisposed ? null : _host;
-    if (host == null) return operation();
+    if (_isDisposed) return Future<void>.value();
 
-    return host.runOperation(operation, isRebuild: isRebuild);
+    Future<void> operation() => start(_initializeAndExecute);
+
+    final AsyncTaskHost? host = _host;
+    final Future<void> result = host == null
+        ? operation()
+        : host.runOperation(operation, isRebuild: isRebuild);
+
+    return result..ignore();
   }
 
   /// Implements [ensureLoaded].
@@ -302,7 +282,7 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
     }
 
     if (!_isDisposed) {
-      if (_getState() case AsyncError<T>(
+      if (_publisher.state case AsyncError<T>(
         :final Object error,
         :final StackTrace stackTrace,
       )) {
@@ -325,8 +305,8 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
     if (_buildManager.hasPendingRebuild) return null;
     if (_host?.hasPendingRebuild ?? false) return null;
 
-    final AsyncState<T> state = _getState();
-    return state is AsyncData<T> ? state : null;
+    final AsyncState<T> current = _publisher.state;
+    return current is AsyncData<T> ? current : null;
   }
 
   /// Waits for the load in progress, or returns `null` when there is none.
@@ -339,125 +319,12 @@ sealed class _AsyncTaskEngine<T> implements AsyncTask<T> {
   /// task is disposed.
   void _releaseBuildResources() {}
 
-  /// Whether [token] still belongs to the active build generation.
-  bool _isCurrent(int token) => !_isDisposed && _buildManager.isCurrent(token);
-
-  /// Runs [body] as part of the build for [token].
-  ///
-  /// The token follows the body's asynchronous execution, so [publish]
-  /// calls made inside it, including after `await`, are checked against
-  /// this build.
-  R _runInBuild<R>(int token, R Function() body) {
-    final _ZoneBuild build = (task: this, generation: token);
-    return runZoned(body, zoneValues: <Object?, Object?>{_buildZoneKey: build});
-  }
-
-  /// The generation of this task's build that the current code belongs to,
-  /// or `null` when it doesn't belong to one.
-  int? get _zoneGeneration {
-    final Object? build = Zone.current[_buildZoneKey];
-    return build is _ZoneBuild && identical(build.task, this)
-        ? build.generation
-        : null;
-  }
-
-  /// Whether the current code runs inside a build that is no longer current.
-  bool _isInOutdatedBuild() {
-    final int? generation = _zoneGeneration;
-    return generation != null && !_isCurrent(generation);
-  }
-
-  /// Calls owner code outside any build, so owner callbacks never inherit
-  /// the generation of the originating build.
-  void _callOwner(void Function() body) {
-    runZoned(body, zoneValues: <Object?, Object?>{_buildZoneKey: null});
-  }
-
-  /// Publishes [next] through the owner while [token] is current.
-  void _publish(int token, AsyncState<T> next) {
-    if (_isCurrent(token)) _callOwner(() => _setState(next));
-  }
-
-  /// Applies the default loading-state policy before executing a build.
-  void _prepareBuild(int token, AsyncBuildReason reason) {
-    final AsyncState<T> currentState = _getState();
-
-    // Initial builds and refreshes preserve existing data.
-    final bool preserveData =
-        reason != AsyncBuildReason.rebuild && currentState.isData;
-
-    // Preserve a custom loading state supplied by the owner.
-    final bool preserveInitialLoading =
-        reason == AsyncBuildReason.initial && currentState.isLoading;
-
-    if (preserveData || preserveInitialLoading) return;
-
-    final AsyncLoading<T> loadingState = AsyncLoading<T>(_loadingMessage);
-
-    if (currentState != loadingState) _publish(token, loadingState);
-  }
-
-  /// Applies the default error policy to a failure of the build for [token].
-  ///
-  /// Existing data or an existing error is preserved. Without either, the
-  /// failure is published as [AsyncError]. The failure is always passed to
-  /// `onError`, even when the owner throws while the state is published.
-  void _handleFailure(int token, Object error, StackTrace stackTrace) {
-    if (!_isCurrent(token)) return;
-
-    final AsyncState<T> currentState = _getState();
-
-    if (!currentState.isData && !currentState.isError) {
-      try {
-        _publish(token, AsyncError<T>(error, stackTrace, onRetry: _retry));
-      } catch (ownerError, ownerStackTrace) {
-        // The owner replaced or disposed the failing build.
-        if (!_isCurrent(token)) rethrow;
-
-        Zone.current.handleUncaughtError(ownerError, ownerStackTrace);
-      }
-    }
-
-    if (_isDisposed) return;
-    _notifyError(token, error, stackTrace);
-  }
-
-  /// Applies the default error policy, then rethrows the failure so an
-  /// explicitly awaited refresh or rebuild can receive it.
-  void _handleBuildFailure(int token, Object error, StackTrace stackTrace) {
-    _handleFailure(token, error, stackTrace);
-
-    // The owner and onError can synchronously trigger another operation.
-    if (!_isCurrent(token)) return;
-
-    Error.throwWithStackTrace(error, stackTrace);
-  }
+  /// Whether [token] still belongs to the current build.
+  bool _isCurrent(int token) => _buildManager.isCurrent(token);
 
   /// The default [AsyncError.onRetry] callback.
-  ///
-  /// A method tear-off, so error states published by the same task compare
-  /// equal.
   void _retry() => refresh().ignore();
-
-  /// Calls `onError` in the context of the failing build, so states it
-  /// publishes through [publish] are ignored once that build is outdated.
-  void _notifyError(int token, Object error, StackTrace stackTrace) {
-    final void Function(Object error, StackTrace stackTrace)? onError =
-        _onError;
-    if (onError == null) return;
-
-    _runInBuild(token, () {
-      try {
-        onError(error, stackTrace);
-      } catch (callbackError, callbackStackTrace) {
-        Zone.current.handleUncaughtError(callbackError, callbackStackTrace);
-      }
-    });
-  }
 }
-
-/// A build and the task it belongs to, carried by the build's Zone.
-typedef _ZoneBuild = ({_AsyncTaskEngine<Object?> task, int generation});
 
 /// The error thrown when a task has neither a `build` callback nor an
 /// overridden `build` method.

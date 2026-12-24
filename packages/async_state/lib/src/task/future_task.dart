@@ -285,18 +285,18 @@ class FutureTask<T> extends _AsyncTaskEngine<T> {
     if (!_isCurrent(token)) return;
 
     try {
-      _prepareBuild(token, reason);
+      _publisher.showLoading(token, reason);
 
       // The owner can synchronously replace or dispose the build.
       if (!_isCurrent(token)) return;
 
       // The build's generation follows its asynchronous execution, including
       // states published after await.
-      final T result = await _runInBuild(token, build);
+      final T result = await _zone.runInBuild(token, build);
 
-      _publish(token, AsyncData<T>(result));
+      _publisher.publishFor(token, AsyncData<T>(result));
     } catch (error, stackTrace) {
-      _handleBuildFailure(token, error, stackTrace);
+      _publisher.handleAndRethrow(token, error, stackTrace);
     }
   }
 }

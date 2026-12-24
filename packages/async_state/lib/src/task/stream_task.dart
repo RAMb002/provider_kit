@@ -188,7 +188,7 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
       // are already stale because the manager has issued a new generation.
       final StreamSubscription<T>? previousSubscription = _detachSubscription();
 
-      _prepareBuild(token, reason);
+      _publisher.showLoading(token, reason);
 
       // Always cancel the old subscription, even if the owner requested
       // another rebuild or disposed this task during the state change.
@@ -200,7 +200,7 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
       //
       // This matters for async* generators: their bodies execute as the
       // stream is listened to, and may publish states after an await.
-      await _runInBuild(token, () async {
+      await _zone.runInBuild(token, () async {
         final Stream<T> stream = build();
 
         // build() can synchronously trigger another rebuild or disposal.
@@ -209,7 +209,7 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
         await _subscribe(stream, token);
       });
     } catch (error, stackTrace) {
-      _handleBuildFailure(token, error, stackTrace);
+      _publisher.handleAndRethrow(token, error, stackTrace);
     }
   }
 
@@ -220,14 +220,14 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
     final StreamSubscription<T> subscription = stream.listen(
       (T data) {
         try {
-          _publishEvent(token, data);
+          _publisher.publishEvent(token, data);
         } finally {
           _completeOnce(firstEvent);
         }
       },
       onError: (Object error, StackTrace stackTrace) {
         try {
-          _handleFailure(token, error, stackTrace);
+          _publisher.handleFailure(token, error, stackTrace);
         } finally {
           _completeOnce(firstEvent);
         }
@@ -258,26 +258,6 @@ class StreamTask<T> extends _AsyncTaskEngine<T> {
         _buildManager.whenOutdated(token),
       ]),
     );
-  }
-
-  /// Publishes [data], and handles an error thrown by the owner as a failure
-  /// of the build for [token].
-  void _publishEvent(int token, T data) {
-    try {
-      _publish(token, AsyncData<T>(data));
-    } catch (error, stackTrace) {
-      if (_isCurrent(token) && _canReportFailure) {
-        _handleFailure(token, error, stackTrace);
-      } else {
-        Zone.current.handleUncaughtError(error, stackTrace);
-      }
-    }
-  }
-
-  /// Whether a failure reaches `onError` or becomes the state.
-  bool get _canReportFailure {
-    final AsyncState<T> state = _getState();
-    return _onError != null || !(state.isData || state.isError);
   }
 
   /// Also waits for the first event of a subscription that has none yet.
