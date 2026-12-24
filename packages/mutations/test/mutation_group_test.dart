@@ -413,6 +413,26 @@ void main() {
         expect(mutation.isDisposed, isTrue);
       });
 
+      test('keeps a reset mutation until its old execution ends', () async {
+        final MutationGroup<int> group = createGroup<int>();
+        final Mutation<int> mutation = group('key');
+        final Completer<int> action = Completer<int>();
+
+        final Future<MutationResult<int>> run = mutation.run(
+          () => action.future,
+        );
+        mutation.reset();
+        await flushMicrotasks();
+
+        expect(group('key'), same(mutation));
+
+        action.complete(1);
+        await run;
+        await flushMicrotasks();
+
+        expect(mutation.isDisposed, isTrue);
+      });
+
       test('disposes a kept success once it is reset', () async {
         final MutationGroup<int> group = createGroup<int>(
           keepAliveStates: <KeepAliveState>{KeepAliveState.success},

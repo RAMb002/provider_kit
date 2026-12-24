@@ -235,6 +235,10 @@ part 'mutation_state.dart';
 /// committed, and ignores queued executions. Their outcomes are ignored, and
 /// their operations can stop through [whenOutdated].
 ///
+/// The next [run] starts right away, with every concurrency policy. A request
+/// that was already sent isn't undone, so don't reset a mutation while it runs
+/// an operation that must not happen twice, such as a payment.
+///
 /// ### Disposing
 ///
 /// Dispose a mutation when the object that owns it is disposed:
@@ -474,6 +478,9 @@ final class Mutation<T> implements StateSource<MutationState<T>>, Disposable {
   /// Active executions whose outcomes haven't been committed, and queued
   /// executions, complete with [MutationIgnored] and
   /// [MutationIgnoreReason.reset], and their [whenOutdated] completes.
+  ///
+  /// The next [run] starts right away, even while an operation from before the
+  /// reset is still running.
   ///
   /// Must not be called after [dispose].
   void reset() {

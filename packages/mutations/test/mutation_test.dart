@@ -543,6 +543,167 @@ void main() {
         expect(mutation.data, 2);
       });
 
+      for (final MutationConcurrency concurrency
+          in MutationConcurrency.values) {
+        test('lets a new execution start right away under '
+            '${concurrency.name}', () async {
+          final Mutation<int> mutation = createMutation<int>(
+            concurrency: concurrency,
+          );
+          final Completer<int> first = Completer<int>();
+          final Completer<int> second = Completer<int>();
+          final List<int> successes = <int>[];
+
+          final Future<MutationResult<int>> firstRun = mutation.run(
+            () => first.future,
+            onSuccess: successes.add,
+          );
+          mutation.reset();
+          final Future<MutationResult<int>> secondRun = mutation.run(
+            () => second.future,
+            onSuccess: successes.add,
+          );
+
+          expect(mutation.isLoading, isTrue);
+
+          // The first operation still runs, and ends before the second one.
+          first.complete(1);
+          expectIgnored(await firstRun, MutationIgnoreReason.reset);
+          expect(mutation.isLoading, isTrue);
+
+          second.complete(2);
+          expect(await secondRun, isA<MutationSucceeded<int>>());
+          expect(mutation.data, 2);
+          expect(successes, <int>[2]);
+        });
+      }
+
+      test('a new execution keeps the mutation busy after the old one '
+          'ends', () async {
+        final Mutation<int> mutation = createMutation<int>(
+          concurrency: MutationConcurrency.ignoreIfBusy,
+        );
+        final Completer<int> first = Completer<int>();
+        final Completer<int> second = Completer<int>();
+
+        final Future<MutationResult<int>> firstRun = mutation.run(
+          () => first.future,
+        );
+        mutation.reset();
+        final Future<MutationResult<int>> secondRun = mutation.run(
+          () => second.future,
+        );
+
+        expectIgnored(
+          await mutation.run(() async => 3),
+          MutationIgnoreReason.busy,
+        );
+
+        first.complete(1);
+        await firstRun;
+        expectIgnored(
+          await mutation.run(() async => 4),
+          MutationIgnoreReason.busy,
+        );
+
+        second.complete(2);
+        await secondRun;
+        expect(
+          await mutation.run(() async => 5),
+          isA<MutationSucceeded<int>>(),
+        );
+      });
+
+      test('an old execution that ends does not start the queue of the new '
+          'ones', () async {
+        final Mutation<int> mutation = createMutation<int>(
+          concurrency: MutationConcurrency.queue,
+        );
+        final Completer<int> first = Completer<int>();
+        final Completer<int> second = Completer<int>();
+        final List<int> started = <int>[];
+
+        final Future<MutationResult<int>> firstRun = mutation.run(
+          () => first.future,
+        );
+        mutation.reset();
+        final Future<MutationResult<int>> secondRun = mutation.run(() {
+          started.add(2);
+          return second.future;
+        });
+        final Future<MutationResult<int>> thirdRun = mutation.run(() async {
+          started.add(3);
+          return 3;
+        });
+
+        first.complete(1);
+        await firstRun;
+        expect(started, <int>[2]);
+
+        second.complete(2);
+        expect(await secondRun, isA<MutationSucceeded<int>>());
+        expect(await thirdRun, isA<MutationSucceeded<int>>());
+        expect(started, <int>[2, 3]);
+      });
+
+      test('works again after several resets in a row', () async {
+        final Mutation<int> mutation = createMutation<int>(
+          concurrency: MutationConcurrency.ignoreIfBusy,
+        );
+        final List<Completer<int>> actions = <Completer<int>>[];
+        final List<Future<MutationResult<int>>> runs =
+            <Future<MutationResult<int>>>[];
+
+        for (int index = 0; index < 3; index++) {
+          final Completer<int> action = Completer<int>();
+          actions.add(action);
+          runs.add(mutation.run(() => action.future));
+          mutation.reset();
+        }
+
+        expect(
+          await mutation.run(() async => 42),
+          isA<MutationSucceeded<int>>(),
+        );
+
+        for (final Completer<int> action in actions) {
+          action.complete(0);
+        }
+        for (final MutationResult<int> result in await Future.wait(runs)) {
+          expectIgnored(result, MutationIgnoreReason.reset);
+        }
+        expect(mutation.data, 42);
+      });
+
+      for (final MutationConcurrency concurrency in <MutationConcurrency>[
+        MutationConcurrency.ignoreIfBusy,
+        MutationConcurrency.queue,
+      ]) {
+        test('does not wait for the callback of a committed execution under '
+            '${concurrency.name}', () async {
+          final Mutation<int> mutation = createMutation<int>(
+            concurrency: concurrency,
+          );
+          final Completer<void> callback = Completer<void>();
+
+          final Future<MutationResult<int>> firstRun = mutation.run(
+            () async => 1,
+            onSuccess: (_) => callback.future,
+          );
+          await flushMicrotasks();
+          mutation.reset();
+
+          expect(
+            await mutation.run(() async => 2),
+            isA<MutationSucceeded<int>>(),
+          );
+
+          callback.complete();
+          expect(await firstRun, isA<MutationSucceeded<int>>());
+          expect(mutation.data, 2);
+        });
+      }
+
       test('does not ignore an outcome that was committed', () async {
         final Mutation<int> mutation = createMutation<int>();
         final Completer<void> callback = Completer<void>();

@@ -244,6 +244,10 @@ Call `reset()` to return the mutation to `MutationIdle`, for example after showi
 signIn.reset();
 ```
 
+After a reset, the mutation works like a new one: the next `run()` starts right away, with every concurrency policy.
+
+> **Important:** `reset()` does not undo a request that was already sent. Do not reset a mutation while it runs an operation that must not happen twice, such as a payment.
+
 Call `dispose()` when the owner of the mutation is disposed. A disposed mutation cannot be used again.
 
 Both ignore the outcome of active executions that have not completed, and of queued executions, and complete their [`whenOutdated`](#cancelling-outdated-work). An outcome that is already committed still completes, and its callbacks still finish.
