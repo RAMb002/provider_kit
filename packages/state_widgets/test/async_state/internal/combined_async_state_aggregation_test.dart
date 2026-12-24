@@ -286,7 +286,7 @@ void main() {
       expect(builtStates, ['empty', 'empty', 'data']);
     });
 
-    testWidgets('reports rebuild errors and continues retrying other sources', (
+    testWidgets('reports refresh errors and continues retrying other sources', (
       tester,
     ) async {
       final List<FlutterErrorDetails> reportedErrors = [];
@@ -323,18 +323,19 @@ void main() {
         isA<StateError>().having(
           (error) => error.message,
           'message',
-          'Rebuild failed',
+          'Refresh failed',
         ),
       );
       expect(reportedErrors.single.library, 'state_widgets');
 
       final String context = reportedErrors.single.context.toString();
 
-      expect(context, contains('AsyncOperations.rebuild'));
+      expect(context, contains('AsyncOperations.refresh'));
       expect(context, contains(describeIdentity(throwingSource)));
 
-      // The second rebuild runs despite the first one failing.
-      expect(secondSource.rebuildCount, 1);
+      // The second refresh runs despite the first one failing.
+      expect(secondSource.refreshCount, 1);
+      expect(secondSource.rebuildCount, 0);
     });
 
     testWidgets(
@@ -754,7 +755,7 @@ void main() {
     );
 
     testWidgets(
-      'rebuilds a source in error that can rebuild when the error has no onRetry',
+      'refreshes a source in error that can refresh when the error has no onRetry',
       (tester) async {
         final ReloadableAsyncSource<String> source = ReloadableAsyncSource(
           AsyncError(
@@ -795,15 +796,16 @@ void main() {
 
         builderRetry!();
 
-        expect(source.rebuildCount, 1);
+        expect(source.refreshCount, 1);
 
         listenerRetry!();
 
-        expect(source.rebuildCount, 2);
+        expect(source.refreshCount, 2);
+        expect(source.rebuildCount, 0);
       },
     );
 
-    testWidgets('prefers the onRetry of AsyncError over a rebuild', (
+    testWidgets('prefers the onRetry of AsyncError over a refresh', (
       tester,
     ) async {
       int customRetryCalls = 0;
@@ -846,7 +848,38 @@ void main() {
       listenerRetry!();
 
       expect(customRetryCalls, 2);
+      expect(source.refreshCount, 0);
       expect(source.rebuildCount, 0);
+    });
+
+    testWidgets('a retry obtained earlier refreshes only the sources still in '
+        'error', (tester) async {
+      final ReloadableAsyncSource<String> recovered = ReloadableAsyncSource(
+        AsyncError(StateError('first'), StackTrace.empty),
+      );
+      final ReloadableAsyncSource<String> failed = ReloadableAsyncSource(
+        AsyncError(StateError('second'), StackTrace.empty),
+      );
+      VoidCallback? onRetry;
+
+      await tester.pumpWidget(
+        _buildConsumer(
+          sources: (_) => [recovered.watch, failed.watch],
+          onBuild: () {},
+          onListen: () {},
+          onErrorBuilder: (_, details) {
+            onRetry = details.onRetry;
+            return const SizedBox();
+          },
+        ),
+      );
+
+      // Retrying reads the states again: the first source has data by then.
+      recovered.state = const AsyncData('data');
+      onRetry!();
+
+      expect(recovered.refreshCount, 0);
+      expect(failed.refreshCount, 1);
     });
 
     testWidgets('a retry obtained earlier retries only the sources still in '
@@ -1002,10 +1035,10 @@ class _ThrowingSource extends TestAsyncSource<List<String>>
   _ThrowingSource() : super(AsyncError(StateError('first'), StackTrace.empty));
 
   @override
-  Future<void> refresh() async {}
+  Future<void> refresh() => throw StateError('Refresh failed');
 
   @override
-  Future<void> rebuild() => throw StateError('Rebuild failed');
+  Future<void> rebuild() async {}
 
   @override
   void invalidate() {}

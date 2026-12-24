@@ -238,8 +238,10 @@ void main() {
 
         report.onRetry!();
 
-        expect(second.rebuildCount, 2);
+        expect(second.rebuildCount, 1);
+        expect(second.refreshCount, 1);
         expect(first.rebuildCount, 0);
+        expect(first.refreshCount, 0);
       });
     });
   }

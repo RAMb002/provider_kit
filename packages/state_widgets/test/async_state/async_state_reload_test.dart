@@ -175,6 +175,21 @@ void main() {
             expect(source.rebuildCount, 1);
             expect(source.refreshCount, 0);
           });
+
+          testWidgets('leaves no uncaught error when the rebuild fails', (
+            tester,
+          ) async {
+            final VoidCallback? onReload = await _pumpEmpty(
+              tester,
+              variant,
+              FailingAsyncSource(const AsyncData(['data'])),
+            );
+
+            onReload!();
+            await tester.pump();
+
+            expect(tester.takeException(), isNull);
+          });
         } else {
           testWidgets('does not reload a source it does not read', (
             tester,

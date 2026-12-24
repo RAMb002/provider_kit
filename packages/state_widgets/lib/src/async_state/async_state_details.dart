@@ -43,7 +43,7 @@ final class ErrorStateDetails {
 
   /// Retries the failed operation, or `null` when there's nothing to retry.
   ///
-  /// The error's own `onRetry` comes first. Otherwise, it rebuilds the
+  /// The error's own `onRetry` comes first. Otherwise, it refreshes the
   /// widget's source, or `AsyncStateView.operations`, when it implements
   /// [AsyncOperations].
   final VoidCallback? onRetry;

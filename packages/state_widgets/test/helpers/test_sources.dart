@@ -128,6 +128,22 @@ class ReloadableAsyncSource<T> extends TestAsyncSource<T>
   void invalidate() {}
 }
 
+/// A source of [AsyncState] whose [refresh] and [rebuild] fail.
+class FailingAsyncSource<T> extends TestAsyncSource<T>
+    implements AsyncOperations {
+  /// Creates a source holding [initial], or [AsyncInitial] without it.
+  FailingAsyncSource([super.initial]);
+
+  @override
+  Future<void> refresh() async => throw StateError('refresh failed');
+
+  @override
+  Future<void> rebuild() async => throw StateError('rebuild failed');
+
+  @override
+  void invalidate() {}
+}
+
 /// A source whose state a [FutureTask] loads with [load], as an app's own
 /// state holder would.
 class TaskSource<T> extends TestAsyncSource<T> implements AsyncOperations {

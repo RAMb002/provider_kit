@@ -490,10 +490,10 @@ AsyncStateBuilder(
 `ErrorStateDetails.onRetry` reloads the data, in this order of precedence:
 
 1. The error's own `onRetry`. Errors published by the tasks of async_state always provide one.
-2. Otherwise, a rebuild of the notifier when it implements `AsyncOperations`, such as a notifier that forwards them to its task.
+2. Otherwise, a refresh of the notifier when it implements `AsyncOperations`, such as a notifier that forwards them to its task.
 3. Otherwise, `null`, so the UI can hide its retry button.
 
-A `.combine` widget retries every notifier in error. `AsyncStateView` has no notifier, so step 2 rebuilds its `operations`.
+A `.combine` widget retries every notifier in error. `AsyncStateView` has no notifier, so step 2 refreshes its `operations`.
 
 ### Slivers
 

@@ -125,7 +125,7 @@ final class _ErrorAggregate extends CombinedAsyncStateAggregate {
   }
 
   /// Retries every source in [retrySources] that is still in error: through
-  /// the error's own `onRetry`, or else by rebuilding the source.
+  /// the error's own `onRetry`, or else by refreshing the source.
   void _retry() {
     for (final AsyncStateSource source in retrySources) {
       final AsyncState<Object?> state = source.state;
@@ -141,8 +141,8 @@ final class _ErrorAggregate extends CombinedAsyncStateAggregate {
         );
       } else if (source case final AsyncOperations operations) {
         _guard(
-          () => operations.rebuild().ignore(),
-          'while calling AsyncOperations.rebuild for '
+          () => operations.refresh().ignore(),
+          'while calling AsyncOperations.refresh for '
           '${describeIdentity(source)}',
         );
       }

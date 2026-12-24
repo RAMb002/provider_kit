@@ -211,7 +211,7 @@ final class _AsyncStateListener<T> extends AsyncStateListener<T> {
         context,
         AsyncStatePresentation.single(
           state,
-          onReload: reloadCallback(resolved),
+          source: resolved,
           emptyWhen: emptyWhen,
         ),
       ),

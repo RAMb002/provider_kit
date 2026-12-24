@@ -175,7 +175,7 @@ class AsyncStateView<T> extends StatelessWidget {
       context,
       AsyncStatePresentation.single(
         state,
-        onReload: reloadCallback(operations),
+        source: operations,
         emptyWhen: emptyWhen,
       ),
       child,

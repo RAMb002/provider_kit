@@ -138,7 +138,7 @@ abstract class AsyncStateBuilder<T> extends StatelessWidget {
   ///
   /// The first source in error supplies the error details. Their retry
   /// callback retries every source in error: through the error's own
-  /// `onRetry`, or else by rebuilding the source when it implements
+  /// `onRetry`, or else by refreshing the source when it implements
   /// [AsyncOperations].
   ///
   /// The first loading source supplies the loading message. The progress is
@@ -302,7 +302,7 @@ final class _AsyncStateBuilder<T> extends AsyncStateBuilder<T> {
         context,
         AsyncStatePresentation.single(
           state,
-          onReload: reloadCallback(resolved),
+          source: resolved,
           emptyWhen: emptyWhen,
         ),
         child,

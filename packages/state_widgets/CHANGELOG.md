@@ -26,7 +26,7 @@
 - Add `operations` to `AsyncStateView`, which its empty widget reloads, and
   which retry an error without its own `onRetry`.
 - Add `LoadingStateDetails` and `ErrorStateDetails`. The retry callback uses
-  the error's own `onRetry`, or rebuilds a source that implements
+  the error's own `onRetry`, or refreshes a source that implements
   `AsyncOperations`.
 - Add `AsyncStateWidgetDefaults` for the app's default widgets and message
   resolvers, `AsyncStateWidgetDefaults.override` to change them in a

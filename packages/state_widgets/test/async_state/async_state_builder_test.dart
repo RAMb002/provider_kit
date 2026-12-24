@@ -578,7 +578,7 @@ void main() {
     // 3. onRetry resolution
     // -----------------------------------------------------------------------
     testWidgets(
-      'errorBuilder receives an onRetry that rebuilds a source implementing AsyncOperations',
+      'errorBuilder receives an onRetry that refreshes a source implementing AsyncOperations',
       (tester) async {
         final ReloadableAsyncSource<String> source = ReloadableAsyncSource(
           AsyncError(Exception('Test'), StackTrace.empty),
@@ -602,12 +602,13 @@ void main() {
 
         expect(capturedOnRetry, isNotNull);
         capturedOnRetry!();
-        expect(source.rebuildCount, 1);
+        expect(source.refreshCount, 1);
+        expect(source.rebuildCount, 0);
       },
     );
 
     testWidgets(
-      'errorBuilder receives the explicit onRetry of AsyncError, over the source rebuild',
+      'errorBuilder receives the explicit onRetry of AsyncError, over the source refresh',
       (tester) async {
         final ReloadableAsyncSource<String> source = ReloadableAsyncSource();
         int retryCalls = 0;
@@ -644,6 +645,7 @@ void main() {
         capturedOnRetry!();
 
         expect(retryCalls, 1);
+        expect(source.refreshCount, 0);
         expect(source.rebuildCount, 0);
       },
     );
@@ -709,6 +711,7 @@ void main() {
       capturedOnRetry!();
 
       expect(retryCalls, 1);
+      expect(source.refreshCount, 0);
       expect(source.rebuildCount, 0);
     });
 

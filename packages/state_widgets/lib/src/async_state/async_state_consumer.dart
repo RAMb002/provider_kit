@@ -301,7 +301,6 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
     final AsyncStatePresenter<T> presenter = _presenter;
     final AsyncStateListeners<T> listeners = _listeners;
     final StateSource<AsyncState<T>> resolved = source(context);
-    final VoidCallback? onReload = reloadCallback(resolved);
 
     return StateEngine<AsyncState<T>>(
       source: resolved,
@@ -309,7 +308,7 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
         context,
         AsyncStatePresentation.single(
           state,
-          onReload: onReload,
+          source: resolved,
           emptyWhen: emptyWhen,
         ),
       ),
@@ -320,7 +319,7 @@ final class _AsyncStateConsumer<T> extends AsyncStateConsumer<T> {
         context,
         AsyncStatePresentation.single(
           state,
-          onReload: onReload,
+          source: resolved,
           emptyWhen: emptyWhen,
         ),
         child,

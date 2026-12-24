@@ -21,23 +21,28 @@ final class AsyncStatePresentation<T> {
 
   /// Presents a single [state].
   ///
-  /// An error retries through its own `onRetry`, or else through
-  /// [onReload]. Data is empty when [emptyWhen] says so, or without it,
-  /// when it's an empty [Iterable] or [Map]. Empty data reloads through
-  /// [onReload].
+  /// An error retries through its own `onRetry`, or else by refreshing
+  /// [source]. Data is empty when [emptyWhen] says so, or without it, when
+  /// it's an empty [Iterable] or [Map]. Empty data reloads by rebuilding
+  /// [source]. A [source] that doesn't implement [AsyncOperations] does
+  /// neither.
   factory AsyncStatePresentation.single(
     AsyncState<T> state, {
-    VoidCallback? onReload,
+    required Object? source,
     EmptyWhen<T>? emptyWhen,
   }) {
     return switch (state) {
       AsyncError<T>(:final RetryCallback? onRetry) => AsyncStatePresentation(
         state,
-        onRetry: onRetry ?? onReload,
+        onRetry: onRetry ?? _refreshCallback(source),
       ),
       AsyncData<T>(:final T data)
           when emptyWhen?.call(data) ?? isEmptyData(data) =>
-        AsyncStatePresentation(state, isEmpty: true, onReload: onReload),
+        AsyncStatePresentation(
+          state,
+          isEmpty: true,
+          onReload: _rebuildCallback(source),
+        ),
       _ => AsyncStatePresentation(state),
     };
   }
@@ -65,16 +70,22 @@ bool isEmptyData(Object? data) {
   };
 }
 
-/// A callback that reloads [source] when it implements [AsyncOperations],
-/// or `null` otherwise.
+/// Retries an error of [source], when it implements [AsyncOperations].
 ///
-/// It rebuilds rather than refreshes: a refresh keeps the current data on
-/// screen, and the data it reloads from is empty or an error, so a rebuild
-/// shows the loading state until the result arrives. The rebuild isn't
-/// awaited, and its errors are ignored: the source reports them through its
-/// state.
-@internal
-VoidCallback? reloadCallback(Object? source) {
+/// The refresh isn't awaited, and its errors are ignored: the source reports
+/// them through its state.
+VoidCallback? _refreshCallback(Object? source) {
+  if (source is! AsyncOperations) return null;
+
+  return () => source.refresh().ignore();
+}
+
+/// Reloads the empty data of [source], when it implements [AsyncOperations].
+///
+/// It rebuilds rather than refreshes, because a refresh keeps the current
+/// data on screen, and that data is empty. A rebuild shows the loading state
+/// until the result arrives.
+VoidCallback? _rebuildCallback(Object? source) {
   if (source is! AsyncOperations) return null;
 
   return () => source.rebuild().ignore();

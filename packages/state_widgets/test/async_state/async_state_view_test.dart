@@ -194,7 +194,8 @@ void main() {
 
         captured!.onRetry!();
 
-        expect(operations.rebuildCount, 1);
+        expect(operations.refreshCount, 1);
+        expect(operations.rebuildCount, 0);
       });
 
       testWidgets('give way to the onRetry of the error', (tester) async {
@@ -224,6 +225,7 @@ void main() {
         captured!.onRetry!();
 
         expect(retryCount, 1);
+        expect(operations.refreshCount, 0);
         expect(operations.rebuildCount, 0);
       });
     });
