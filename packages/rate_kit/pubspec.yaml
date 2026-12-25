@@ -1,8 +1,8 @@
 name: rate_kit
 description: Lightweight, pure-Dart utilities for controlling the timing and frequency of operations.
 version: 0.0.1
-repository: https://github.com/RAMb002/provider_kit/tree/main/packages/rate_kit
-issue_tracker: https://github.com/RAMb002/provider_kit/issues
+repository: https://github.com/RAMb002/state_kit/tree/main/packages/rate_kit
+issue_tracker: https://github.com/RAMb002/state_kit/issues
 
 environment:
   sdk: ^3.12.2

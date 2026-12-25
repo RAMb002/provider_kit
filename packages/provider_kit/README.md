@@ -7,8 +7,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml"><img src="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml/badge.svg" alt="Build"></a>
-  <a href="https://app.codecov.io/gh/RAMb002/provider_kit?flags%5B0%5D=provider_kit"><img src="https://codecov.io/gh/RAMb002/provider_kit/branch/main/graph/badge.svg?flag=provider_kit" alt="codecov"></a>
+  <a href="https://github.com/RAMb002/state_kit/actions/workflows/build.yml"><img src="https://github.com/RAMb002/state_kit/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://app.codecov.io/gh/RAMb002/state_kit?flags%5B0%5D=provider_kit"><img src="https://codecov.io/gh/RAMb002/state_kit/branch/main/graph/badge.svg?flag=provider_kit" alt="codecov"></a>
   <a href="https://opensource.org/license/bsd-2-clause/"><img src="https://img.shields.io/badge/License-BSD%202--Clause-blue.svg" alt="License: BSD 2-Clause"></a>
 </p>
 
@@ -232,7 +232,7 @@ Set `startInitialBuild` to `false` to start in `AsyncInitial` and load once you 
 
 Use `refresh()` to rerun `build()` with the same inputs, for example for pull to refresh. Use `rebuild()` when an input that determines the result changes, such as a search query or a filter.
 
-When the current state is `AsyncData`, `refresh()` keeps the existing data visible while loading. `rebuild()` shows the loading state until the new result arrives, because the existing data belongs to the previous inputs. To keep the previous results visible instead, see [Showing the previous data](https://github.com/RAMb002/provider_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md#showing-the-previous-data).
+When the current state is `AsyncData`, `refresh()` keeps the existing data visible while loading. `rebuild()` shows the loading state until the new result arrives, because the existing data belongs to the previous inputs. To keep the previous results visible instead, see [Showing the previous data](https://github.com/RAMb002/state_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md#showing-the-previous-data).
 
 ```dart
 class SearchNotifier extends FutureNotifier<List<Product>> {
@@ -260,9 +260,9 @@ Future<void> addProduct(Product product) async {
 }
 ```
 
-Use `stopBuild()` to stop loading and `startBuild()` to start it again, for example to stop listening to a stream while the app is in the background. See [Reloading](https://github.com/RAMb002/provider_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md#reloading) for details.
+Use `stopBuild()` to stop loading and `startBuild()` to start it again, for example to stop listening to a stream while the app is in the background. See [Reloading](https://github.com/RAMb002/state_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md#reloading) for details.
 
-> **Outdated builds:** The results of outdated builds are ignored automatically, so a slow response never overwrites newer state. To cancel an outdated request, see [Outdated work](https://github.com/RAMb002/provider_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md#outdated-work).
+> **Outdated builds:** The results of outdated builds are ignored automatically, so a slow response never overwrites newer state. To cancel an outdated request, see [Outdated work](https://github.com/RAMb002/state_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md#outdated-work).
 
 Inside the notifier, use these helpers to update the current state:
 
@@ -283,7 +283,7 @@ When a build fails, the notifier publishes an `AsyncError` with a retry callback
 
 Besides the original error and stack trace, `AsyncError` contains an `ErrorInfo` object with user-facing details, such as a message and an error code. This allows your UI to display `errorInfo.message` without needing to understand individual exception types. The message is created by the `errorInfoMapper` set through the [configuration](#configuration).
 
-To react to errors inside the notifier, override `onError`. See [Error handling](https://github.com/RAMb002/provider_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md#error-handling) for details.
+To react to errors inside the notifier, override `onError`. See [Error handling](https://github.com/RAMb002/state_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md#error-handling) for details.
 
 ### AsyncStateNotifier
 
@@ -650,15 +650,15 @@ tearDown(ProviderKit.resetForTesting);
 
 ## Learn more
 
-- [In depth](https://github.com/RAMb002/provider_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md) — how an async notifier starts, reloads, handles errors, and shows previous data, as well as reusable mixins and custom notifiers.
-- [Recipes](https://github.com/RAMb002/provider_kit/blob/main/packages/change_notifier_kit/doc/recipes.md) — pagination and optimistic updates.
+- [In depth](https://github.com/RAMb002/state_kit/blob/main/packages/change_notifier_kit/doc/in_depth.md) — how an async notifier starts, reloads, handles errors, and shows previous data, as well as reusable mixins and custom notifiers.
+- [Recipes](https://github.com/RAMb002/state_kit/blob/main/packages/change_notifier_kit/doc/recipes.md) — pagination and optimistic updates.
 
 ---
 
 ### 🛠 Features & Bug Reports
 
 Have a feature request or found a bug? Open an issue in the
-[GitHub Issue Tracker](https://github.com/RAMb002/provider_kit/issues).
+[GitHub Issue Tracker](https://github.com/RAMb002/state_kit/issues).
 
 ### 🤝 Contributing
 

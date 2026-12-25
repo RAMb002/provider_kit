@@ -1,7 +1,7 @@
-[![Build](https://github.com/RAMb002/provider_kit/actions/workflows/build.yml/badge.svg)](https://github.com/RAMb002/provider_kit/actions/workflows/build.yml)
-<a href="https://codecov.io/gh/RAMb002/provider_kit"><img src="https://codecov.io/gh/RAMb002/provider_kit/branch/main/graph/badge.svg" alt="codecov">
+[![Build](https://github.com/RAMb002/state_kit/actions/workflows/build.yml/badge.svg)](https://github.com/RAMb002/state_kit/actions/workflows/build.yml)
+<a href="https://codecov.io/gh/RAMb002/state_kit"><img src="https://codecov.io/gh/RAMb002/state_kit/branch/main/graph/badge.svg" alt="codecov">
 [![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-blue.svg)](https://opensource.org/license/bsd-2-clause/)
-[![Widgetbook](https://img.shields.io/badge/Widgetbook-Live%20Demo-blue?logo=flutter)](https://RAMb002.github.io/provider_kit/widgetbook/)
+[![Widgetbook](https://img.shields.io/badge/Widgetbook-Live%20Demo-blue?logo=flutter)](https://RAMb002.github.io/state_kit/widgetbook/)
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/76d037a7-16b0-4d77-92f0-18fa7d815ba9"
@@ -1073,7 +1073,7 @@ Type `pk` in a Dart file to discover the available snippets.
 
 ### 🛠 Features & Bug Reports
 Have a feature request or found a bug? Open an issue in the
-[GitHub Issue Tracker](https://github.com/RAMb002/provider_kit/issues).
+[GitHub Issue Tracker](https://github.com/RAMb002/state_kit/issues).
 
 ### 🤝 Contributing
 

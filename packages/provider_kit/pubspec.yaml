@@ -1,8 +1,8 @@
 name: provider_kit
 description: change_notifier_kit for apps that use provider. Notifiers, async state, mutations, resources, and state widgets, with provided notifiers looked up through context.source.
 version: 0.6.0
-repository: https://github.com/RAMb002/provider_kit/tree/main/packages/provider_kit
-issue_tracker: https://github.com/RAMb002/provider_kit/issues
+repository: https://github.com/RAMb002/state_kit/tree/main/packages/provider_kit
+issue_tracker: https://github.com/RAMb002/state_kit/issues
 
 topics:
   - flutter

@@ -115,8 +115,8 @@ ProviderKit Snippets follows a **minimalist, developer-first** approach:
 ## Related Links
 
 - **ProviderKit on pub.dev**: [provider_kit](https://pub.dev/packages/provider_kit)
-- **ProviderKit GitHub**: [github.com/RAMb002/provider_kit](https://github.com/RAMb002/provider_kit)
-- **Report an issue**: [GitHub Issues](https://github.com/RAMb002/provider_kit/issues)
+- **ProviderKit GitHub**: [github.com/RAMb002/state_kit](https://github.com/RAMb002/state_kit)
+- **Report an issue**: [GitHub Issues](https://github.com/RAMb002/state_kit/issues)
 
 ---
 
@@ -124,7 +124,7 @@ ProviderKit Snippets follows a **minimalist, developer-first** approach:
 
 Found a bug or have a suggestion for a new snippet? We welcome contributions!
 
-Please open an issue or submit a pull request on the [ProviderKit GitHub repository](https://github.com/RAMb002/provider_kit). When reporting snippet issues, include the exact prefix and the generated code.
+Please open an issue or submit a pull request on the [ProviderKit GitHub repository](https://github.com/RAMb002/state_kit). When reporting snippet issues, include the exact prefix and the generated code.
 
 ---
 

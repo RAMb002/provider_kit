@@ -49,7 +49,7 @@ jobs:
         run: |
           flutter build web \
             --release \
-            --base-href /provider_kit/widgetbook/ \
+            --base-href /state_kit/widgetbook/ \
             -t lib/main.dart
 
       - name: Prepare website

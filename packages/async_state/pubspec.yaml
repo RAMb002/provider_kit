@@ -1,7 +1,7 @@
 name: async_state
 description: Framework-independent asynchronous state models and execution tasks for Dart state management.
 version: 0.1.0
-repository: https://github.com/RAMb002/provider_kit/tree/main/packages/async_state
+repository: https://github.com/RAMb002/state_kit/tree/main/packages/async_state
 publish_to: none
 
 environment:

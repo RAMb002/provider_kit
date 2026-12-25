@@ -1,7 +1,7 @@
 name: state_widgets
 description: Flutter widgets that build from, listen to, and consume any StateSource, and show AsyncState with app-wide defaults and localized messages.
 version: 0.1.0
-repository: https://github.com/RAMb002/provider_kit/tree/main/packages/state_widgets
+repository: https://github.com/RAMb002/state_kit/tree/main/packages/state_widgets
 publish_to: none
 
 environment:

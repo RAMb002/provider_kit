@@ -7,8 +7,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml"><img src="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml/badge.svg" alt="Build"></a>
-  <a href="https://app.codecov.io/gh/RAMb002/provider_kit?flags%5B0%5D=async_state"><img src="https://codecov.io/gh/RAMb002/provider_kit/branch/main/graph/badge.svg?flag=async_state" alt="codecov"></a>
+  <a href="https://github.com/RAMb002/state_kit/actions/workflows/build.yml"><img src="https://github.com/RAMb002/state_kit/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://app.codecov.io/gh/RAMb002/state_kit?flags%5B0%5D=async_state"><img src="https://codecov.io/gh/RAMb002/state_kit/branch/main/graph/badge.svg?flag=async_state" alt="codecov"></a>
   <a href="https://opensource.org/license/bsd-2-clause/"><img src="https://img.shields.io/badge/License-BSD%202--Clause-blue.svg" alt="License: BSD 2-Clause"></a>
 </p>
 
@@ -579,7 +579,7 @@ test('loads products', () async {
 ### 🛠 Features & Bug Reports
 
 Have a feature request or found a bug? Open an issue in the
-[GitHub Issue Tracker](https://github.com/RAMb002/provider_kit/issues).
+[GitHub Issue Tracker](https://github.com/RAMb002/state_kit/issues).
 
 ### 🤝 Contributing
 
