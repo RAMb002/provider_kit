@@ -1,11 +1,11 @@
 {
-    "name": "example",
-    "short_name": "example",
+    "name": "provider_kit_example",
+    "short_name": "provider_kit_example",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "One small example page for each feature of provider_kit.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

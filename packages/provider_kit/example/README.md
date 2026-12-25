@@ -1,16 +1,39 @@
-# example
+# provider_kit examples
 
-A new Flutter project.
+A small shop app with one feature of [provider_kit](../) per page.
 
-## Getting Started
+```sh
+flutter run
+```
 
-This project is a starting point for a Flutter application.
+Pages that load data have a **Simulate** menu with only the network conditions their feature reacts to: going offline, a slow network, a failed request, or no results. **Reopen page** applies them to the first load. Each page has its own simulated network, so a condition never carries over to another page.
 
-A few resources to get you started if this is your first Flutter project:
+| Page | Shows |
+| --- | --- |
+| Cart | `StateNotifier`, `context.source`, `StateBuilder.select` |
+| Checkout | Several provided notifiers, `StateField`, `StateBuilder.combine` |
+| Catalog | `FutureNotifier`, refresh, retry, empty data |
+| Search | `debounceRun`, `rebuild`, `ExAsyncStateCacheMixin` |
+| Order tracking | `StreamNotifier` |
+| Order history | A notifier that depends on another one, with `ChangeNotifierProxyProvider` |
+| Write a review | `ResourceNotifier`, `stateField`, `mutation`, `StateBuilder.combine` |
+| Browse by category | `StateNotifier` with `futureTask`, `AsyncStateView` |
+| Infinite scroll | Pagination with a mutation |
+| Wishlist | Optimistic updates, with a `mutationGroup` |
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+```
+lib/
+├── main.dart        ProviderKit.configure with an observer and error messages
+├── examples/        One file per page: the notifier, and how the page uses it
+│   ├── state/
+│   ├── async/
+│   ├── resources/
+│   └── recipes/
+├── app/             The app, the home screen, and the pages with their conditions
+├── data/            A fake shop API, its network conditions, and models
+└── widgets/         The UI that the examples share
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Each page provides its notifier with a `ChangeNotifierProvider`, which also disposes it. The console prints every notifier's changes, through `DebugNotifierObserver`.
+
+For more pages, such as mixins that add a feature to every async notifier, see the [change_notifier_kit examples](../../change_notifier_kit/example).
