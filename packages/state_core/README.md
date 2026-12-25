@@ -1,4 +1,16 @@
-# state_core
+<p align="center">
+  <img src="../../assets/banners/state_core.png"
+   width="100%"
+   alt="state_core"
+   style="border-radius: 16px;"
+   />
+</p>
+
+<p align="center">
+  <a href="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml"><img src="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://app.codecov.io/gh/RAMb002/provider_kit?flags%5B0%5D=state_core"><img src="https://codecov.io/gh/RAMb002/provider_kit/branch/main/graph/badge.svg?flag=state_core" alt="codecov"></a>
+  <a href="https://opensource.org/license/bsd-2-clause/"><img src="https://img.shields.io/badge/License-BSD%202--Clause-blue.svg" alt="License: BSD 2-Clause"></a>
+</p>
 
 Shared, framework-independent building blocks for Dart state-management
 packages.

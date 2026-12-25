@@ -1,7 +1,16 @@
-# mutations
+<p align="center">
+  <img src="../../assets/banners/mutations.png"
+   width="100%"
+   alt="mutations"
+   style="border-radius: 16px;"
+   />
+</p>
 
-[![pub package](https://img.shields.io/pub/v/mutations.svg)](https://pub.dev/packages/mutations)
-[![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-blue.svg)](https://opensource.org/license/bsd-2-clause/)
+<p align="center">
+  <a href="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml"><img src="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://app.codecov.io/gh/RAMb002/provider_kit?flags%5B0%5D=mutations"><img src="https://codecov.io/gh/RAMb002/provider_kit/branch/main/graph/badge.svg?flag=mutations" alt="codecov"></a>
+  <a href="https://opensource.org/license/bsd-2-clause/"><img src="https://img.shields.io/badge/License-BSD%202--Clause-blue.svg" alt="License: BSD 2-Clause"></a>
+</p>
 
 **mutations** is a pure Dart package for operations that change data, such as signing in, submitting a form, or deleting an item. A `Mutation` runs your operation, publishes its idle, loading, success, and error states, and returns the outcome of each execution. Mutations work with plain Dart classes, Flutter's `ChangeNotifier`, and any state-management package.
 

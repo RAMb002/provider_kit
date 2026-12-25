@@ -1,17 +1,16 @@
-# provider_kit
-
-[![pub package](https://img.shields.io/pub/v/provider_kit.svg)](https://pub.dev/packages/provider_kit)
-[![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-blue.svg)](https://opensource.org/license/bsd-2-clause/)
-
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/76d037a7-16b0-4d77-92f0-18fa7d815ba9"
+  <img src="../../assets/banners/provider_kit.png"
    width="100%"
-   alt="ProviderKit"
+   alt="provider_kit"
    style="border-radius: 16px;"
    />
 </p>
 
----
+<p align="center">
+  <a href="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml"><img src="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://app.codecov.io/gh/RAMb002/provider_kit?flags%5B0%5D=provider_kit"><img src="https://codecov.io/gh/RAMb002/provider_kit/branch/main/graph/badge.svg?flag=provider_kit" alt="codecov"></a>
+  <a href="https://opensource.org/license/bsd-2-clause/"><img src="https://img.shields.io/badge/License-BSD%202--Clause-blue.svg" alt="License: BSD 2-Clause"></a>
+</p>
 
 **provider_kit** is a Flutter toolkit built on Flutter's `ChangeNotifier`, providing reusable notifiers, reactive widgets, mutations, and lifecycle utilities to help you write less code while keeping your application architecture simple, predictable, and maintainable. It works alongside the [provider](https://pub.dev/packages/provider) package for dependency injection and accessing notifiers from the widget tree.
 

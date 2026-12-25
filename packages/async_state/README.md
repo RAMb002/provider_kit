@@ -1,7 +1,16 @@
-# async_state
+<p align="center">
+  <img src="../../assets/banners/async_state.png"
+   width="100%"
+   alt="async_state"
+   style="border-radius: 16px;"
+   />
+</p>
 
-[![pub package](https://img.shields.io/pub/v/async_state.svg)](https://pub.dev/packages/async_state)
-[![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-blue.svg)](https://opensource.org/license/bsd-2-clause/)
+<p align="center">
+  <a href="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml"><img src="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://app.codecov.io/gh/RAMb002/provider_kit?flags%5B0%5D=async_state"><img src="https://codecov.io/gh/RAMb002/provider_kit/branch/main/graph/badge.svg?flag=async_state" alt="codecov"></a>
+  <a href="https://opensource.org/license/bsd-2-clause/"><img src="https://img.shields.io/badge/License-BSD%202--Clause-blue.svg" alt="License: BSD 2-Clause"></a>
+</p>
 
 **async_state** is a pure Dart package for loading asynchronous data into your application state. It provides a sealed `AsyncState<T>` model and two tasks, `FutureTask` and `StreamTask`, that run your futures and streams, publish the matching states, and protect you from outdated results. Tasks do not store the state themselves, so they work with plain Dart classes, Flutter's `ChangeNotifier`, and any state-management package.
 

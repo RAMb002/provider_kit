@@ -1,7 +1,16 @@
-# state_widgets
+<p align="center">
+  <img src="../../assets/banners/state_widgets.png"
+   width="100%"
+   alt="state_widgets"
+   style="border-radius: 16px;"
+   />
+</p>
 
-[![pub package](https://img.shields.io/pub/v/state_widgets.svg)](https://pub.dev/packages/state_widgets)
-[![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-blue.svg)](https://opensource.org/license/bsd-2-clause/)
+<p align="center">
+  <a href="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml"><img src="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://app.codecov.io/gh/RAMb002/provider_kit?flags%5B0%5D=state_widgets"><img src="https://codecov.io/gh/RAMb002/provider_kit/branch/main/graph/badge.svg?flag=state_widgets" alt="codecov"></a>
+  <a href="https://opensource.org/license/bsd-2-clause/"><img src="https://img.shields.io/badge/License-BSD%202--Clause-blue.svg" alt="License: BSD 2-Clause"></a>
+</p>
 
 **state_widgets** is a Flutter package of widgets for building UI from application state and responding to its changes. It provides builders, listeners, and consumers for plain state, dedicated widgets for asynchronous data with loading, error, empty, and data presentations, and app-wide default widgets that are configured once. The widgets work with any state source, including notifiers, mutations, and your own classes.
 

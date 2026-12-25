@@ -1,7 +1,16 @@
-# cubit_kit
+<p align="center">
+  <img src="../../assets/banners/cubit_kit.png"
+   width="100%"
+   alt="cubit_kit"
+   style="border-radius: 16px;"
+   />
+</p>
 
-[![pub package](https://img.shields.io/pub/v/cubit_kit.svg)](https://pub.dev/packages/cubit_kit)
-[![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-blue.svg)](https://opensource.org/license/bsd-2-clause/)
+<p align="center">
+  <a href="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml"><img src="https://github.com/RAMb002/provider_kit/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://app.codecov.io/gh/RAMb002/provider_kit?flags%5B0%5D=cubit_kit"><img src="https://codecov.io/gh/RAMb002/provider_kit/branch/main/graph/badge.svg?flag=cubit_kit" alt="codecov"></a>
+  <a href="https://opensource.org/license/bsd-2-clause/"><img src="https://img.shields.io/badge/License-BSD%202--Clause-blue.svg" alt="License: BSD 2-Clause"></a>
+</p>
 
 **cubit_kit** is a Flutter toolkit built on [flutter_bloc](https://pub.dev/packages/flutter_bloc), providing Cubits and Blocs that load their own data, reactive widgets, mutations, and lifecycle utilities to help you write less code while keeping your application architecture simple, predictable, and maintainable. Every class is a regular `Cubit` or `Bloc`, so it works with `BlocProvider`, `Bloc.observer`, event transformers, and the other packages of the Bloc ecosystem.
 
