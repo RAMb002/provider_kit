@@ -454,3 +454,15 @@ throttle.dispose(key: 'users');
 The `Throttle` instance remains usable.
 
 Calling `dispose()` without a key disposes the entire instance, including all keyed throttles it manages.
+
+---
+
+<!-- #include root:contribute -->
+
+### Contribute and connect
+
+- **Bugs and features:** Open an issue in the [issue tracker](https://github.com/RAMb002/state_kit/issues).
+- **Contributing:** Pull requests are welcome. Please read the [contributing guide](https://github.com/RAMb002/state_kit/blob/main/CONTRIBUTING.md) first.
+- **Connect with me:** [ramprasanth.dev](https://ramprasanth.dev)
+
+<!-- #endinclude -->

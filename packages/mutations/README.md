@@ -411,23 +411,12 @@ test('creates a todo', () async {
 
 ---
 
-### 🛠 Features & Bug Reports
+<!-- #include root:contribute -->
 
-Have a feature request or found a bug? Open an issue in the
-[GitHub Issue Tracker](https://github.com/RAMb002/state_kit/issues).
+### Contribute and connect
 
-### 🤝 Contributing
+- **Bugs and features:** Open an issue in the [issue tracker](https://github.com/RAMb002/state_kit/issues).
+- **Contributing:** Pull requests are welcome. Please read the [contributing guide](https://github.com/RAMb002/state_kit/blob/main/CONTRIBUTING.md) first.
+- **Connect with me:** [ramprasanth.dev](https://ramprasanth.dev)
 
-Contributions are welcome. You can open an issue or submit a pull request to
-fix bugs, add features, or improve the documentation.
-
-Please make sure your changes are tested and follow the existing project
-conventions.
-
-### Connect with Me
-
-Stay updated and reach out for collaborations!
-
-**Website:** [Ram Prasanth](https://ramprasanth.web.app/)
-
-[![Buy Me a Coffee](https://www.buymeacoffee.com/assets/img/guidelines/download-assets-sm-3.svg)](https://buymeacoffee.com/ramprasanth)
+<!-- #endinclude -->

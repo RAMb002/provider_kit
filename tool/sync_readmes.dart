@@ -23,6 +23,11 @@
 //
 //   <!-- #include state_widgets:state-widgets notifier=Cubit -->
 //
+// The name `root` stands for the README of the repository. Its sections are
+// copied without the closing link:
+//
+//   <!-- #include root:contribute -->
+//
 //   dart run tool/sync_readmes.dart          Updates every include.
 //   dart run tool/sync_readmes.dart --check  Fails when an include is stale.
 
@@ -39,7 +44,11 @@ final RegExp _relativeLink = RegExp(r'\]\((?!https?://|#|mailto:)([^)]+)\)');
 final RegExp _heading = RegExp(r'^#{1,6} (.+)$');
 final RegExp _fence = RegExp(r'^\s*(```|~~~)');
 
-/// The repository root, for paths in messages.
+/// The name that stands for the README of the repository in an include.
+const String _rootName = 'root';
+
+const String _repositoryUrl = 'https://github.com/RAMb002/state_kit';
+
 final Directory _root = File.fromUri(Platform.script).parent.parent;
 
 void main(List<String> args) {
@@ -134,6 +143,8 @@ String _sync(String content, File file, Directory packages) {
 }
 
 /// The [region] of [package]'s README, with in-page links pointing at it.
+///
+/// A region of a package ends with a link to the heading above it.
 String _section(
   Directory packages,
   String package,
@@ -141,7 +152,10 @@ String _section(
   File includer,
   int includeLine,
 ) {
-  final File source = File('${packages.path}/$package/README.md');
+  final bool isRoot = package == _rootName;
+  final File source = File(
+    isRoot ? '${_root.path}/README.md' : '${packages.path}/$package/README.md',
+  );
   if (!source.existsSync()) {
     _fail(includer, includeLine, 'No README for package "$package".');
   }
@@ -155,7 +169,11 @@ String _section(
       if (_regionStart.firstMatch(lines[index])?.group(1) == region) index,
   ];
   if (starts.isEmpty) {
-    _fail(includer, includeLine, 'No region "$region" in $package/README.md.');
+    _fail(
+      includer,
+      includeLine,
+      'No region "$region" in ${_relative(source)}.',
+    );
   }
   if (starts.length > 1) {
     _fail(source, starts[1], 'Region "$region" is declared twice.');
@@ -182,14 +200,17 @@ String _section(
     }
   }
 
-  final String? heading = _headingAbove(lines, start);
-  if (heading == null) _fail(source, start, 'No heading above "$region".');
-
-  final String url = 'https://pub.dev/packages/$package';
+  final String url = isRoot
+      ? _repositoryUrl
+      : 'https://pub.dev/packages/$package';
   final String text = body
       .join('\n')
       .trim()
       .replaceAllMapped(_anchorLink, (match) => ']($url#${match.group(1)})');
+  if (isRoot) return text;
+
+  final String? heading = _headingAbove(lines, start);
+  if (heading == null) _fail(source, start, 'No heading above "$region".');
   return '$text\n\n'
       'See [$heading]($url#${_anchor(heading)}) in the $package documentation '
       'for details.';
